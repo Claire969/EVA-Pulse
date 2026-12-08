@@ -1280,6 +1280,23 @@ MainViewModel (composition / binding facade)
 - Not extracted in r4 (remaining debt): Classic monitoring and Pulse supervision are still inside `MainViewModel`
   (Classic start / stop / settings, diagnostics, public IP, Pulse Dock summaries).
 
+## Phase 6.5-r5.1 — Interface Stability
+
+- **Shell Z-order:** `IsShellTopmost = LauncherPinned && compact`. The expanded Workspace is an ordinary window.
+- **Interfaces:** `InterfaceContext(…, notifier)` invalidates on every Windows notification. `Refresh(includeAll)` is
+  the bounded manual read (`ManualRefreshFloor` 500 ms). The Classic selector owns an `InterfaceSelection`.
+- **Workspace geometry:** `_layout.Topology` = the user's base (saved, edited). `Topology` = what is shown:
+  `AdaptedTopology ?? base`, recomputed by `SyncGeometry` (layout, metrics or viewport change), suspended while editing
+  or dragging. Adaptation, per occupied zone in base order: wanted height (stacked sum, `ZoneWantedHeightDips`) above
+  the zone's height → one horizontal separator with exactly this zone on one side and one **empty** zone of the same
+  column on the other, not in an aligned junction, is moved by the missing height (donor keeps `EmptyZoneDips`); the
+  move is kept only if every other zone rectangle and separator segment is identical. Hard minimums
+  (`ZoneMinimumDips`, divider limits): widest `MinWidth`; tallest `MinHeight` (measured, current state) + chrome.
+  The view applies only the width minimum to the area; zones scroll locally (bar shown when needed).
+- **Module windows:** `HostedModule.Sizing` (`ModuleSizing(StretchHeight, MaxContentWidth)`); `FloatingModuleWindow`
+  re-enables `SizeToContent=Height` after a manual resize for content-fit modules (deferred, loop-free), caps the width,
+  and restores the height of stretch modules.
+
 ## Requirements traceability
 
 | # | Requirement | Where |
