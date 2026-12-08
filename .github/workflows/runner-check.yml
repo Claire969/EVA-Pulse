@@ -1,0 +1,120 @@
+# SYNTHETIC runner check (branch ci/runner-test) — a throwaway .NET project, no EVA Pulse code.
+# Same steps as the EVA Pulse workflow proposal; one test fails on purpose to check annotations.
+#
+# Restore → Release build (warnings are errors, as locally) → every test suite (one TRX each) → summary
+# and annotations (readable through the GitHub API) → portable ZIP only when everything passed.
+# Runs on a standard GitHub-hosted Windows runner. No secrets are used; nothing confidential is uploaded
+# (TRX files, plain-text logs and the portable app only — no MSBuild binary log, which records the
+# runner's environment).
+name: Synthetic runner check (Windows)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [ci/runner-test]
+
+# Minimal token: read the code. Annotations come from workflow commands and need no extra permission.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+  CONFIGURATION: Release
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4          # pin to a full commit SHA before merging (supply-chain hardening)
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET (from global.json)
+        uses: actions/setup-dotnet@v4      # also registers the MSBuild problem matcher: compile errors become annotations
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          dotnet restore tests/Synthetic.Tests/Synthetic.Tests.csproj --nologo 2>&1 | Tee-Object -FilePath restore.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build (Release, warnings as errors)
+        shell: pwsh
+        run: |
+          dotnet build tests/Synthetic.Tests/Synthetic.Tests.csproj -c $env:CONFIGURATION --no-restore --nologo 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test (all suites, one TRX each)
+        id: test
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($project in Get-ChildItem tests -Filter *.csproj -Recurse) {
+            $name = $project.BaseName
+            dotnet test $project.FullName -c $env:CONFIGURATION --no-build --nologo `
+              --logger "trx;LogFileName=$name.trx" --results-directory TestResults `
+              --blame-hang-timeout 10m 2>&1 | Tee-Object -FilePath "TestResults/$name.log" -Append
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Test summary and annotations
+        if: always()
+        shell: pwsh
+        run: |
+          $rows = @(); $total = 0; $passed = 0; $failedCount = 0
+          foreach ($trx in Get-ChildItem TestResults -Filter *.trx -ErrorAction SilentlyContinue) {
+            [xml]$doc = Get-Content $trx.FullName
+            $c = $doc.TestRun.ResultSummary.Counters
+            $rows += "| $($trx.BaseName) | $($c.total) | $($c.passed) | $($c.failed) |"
+            $total += [int]$c.total; $passed += [int]$c.passed; $failedCount += [int]$c.failed
+            foreach ($r in $doc.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' }) {
+              $message = ($r.Output.ErrorInfo.Message -replace '\r?\n', ' ')
+              if ($message.Length -gt 400) { $message = $message.Substring(0, 400) + '…' }
+              Write-Output "::error title=Test failed: $($r.testName)::$message"
+            }
+          }
+          Write-Output "::notice title=Tests::$passed / $total passed, $failedCount failed"
+          "## Tests`n| Suite | Total | Passed | Failed |`n|---|---|---|---|`n$($rows -join "`n")`n`n**$passed / $total passed**" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload test results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.run_number }}
+          path: |
+            TestResults/*.trx
+            TestResults/*.log
+            restore.log
+            build.log
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Publish portable app (only when everything passed)
+        if: success()
+        shell: pwsh
+        run: |
+          dotnet publish src/Synthetic/Synthetic.csproj -c $env:CONFIGURATION --no-restore --nologo -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path publish/* -DestinationPath "Synthetic-${{ github.run_number }}.zip"
+
+      - name: Upload portable ZIP
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Synthetic-portable-${{ github.run_number }}
+          path: Synthetic-${{ github.run_number }}.zip
+          retention-days: 14
