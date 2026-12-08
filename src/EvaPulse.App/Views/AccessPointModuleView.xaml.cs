@@ -7,14 +7,12 @@ using EvaPulse.Presentation.Workspace;
 
 namespace EvaPulse.App.Views;
 
-/// <summary>Module 01 — Access Point, compact. Dragged by its grip handle; adapts to narrow zones.</summary>
+/// <summary>Module 01 — Access Point, compact; adapts to narrow zones. Header, grip and menus: <see cref="ModuleShellHeader"/>.</summary>
 public partial class AccessPointModuleView : UserControl
 {
     /// <summary>Drag-and-drop data format carrying a module id.</summary>
     public const string ModuleFormat = "EvaPulse.ModuleId";
 
-    private Point _dragStart;
-    private bool _pressed;
     private AccessPointModuleViewModel? _viewModel;
 
     public AccessPointModuleView()
@@ -44,14 +42,12 @@ public partial class AccessPointModuleView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged -= OnViewModelChanged;
-            _viewModel.SettingsRequested -= OnSettingsRequested;
         }
 
         _viewModel = e.NewValue as AccessPointModuleViewModel;
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelChanged;
-            _viewModel.SettingsRequested += OnSettingsRequested;
             UpdateStrip();
         }
     }
@@ -128,54 +124,6 @@ public partial class AccessPointModuleView : UserControl
         catch (System.Runtime.InteropServices.ExternalException)
         {
             // Clipboard busy: the BSSID can still be selected and copied by hand.
-        }
-    }
-
-    /// <summary>Header Settings: the module's own options (display style, Wi-Fi refresh, sound, names, zone).</summary>
-    private void OnSettingsRequested(object? sender, EventArgs e)
-    {
-        if (IsVisible && HeaderActions.ContextMenu is { } menu) // Phase 6.3.2: the menu opens on the active presentation only
-        {
-            menu.DataContext = DataContext;
-            menu.PlacementTarget = HeaderActions.SettingsAnchor;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
-    }
-
-    private void OnHandleDown(object sender, MouseButtonEventArgs e)
-    {
-        // Phase 6.3: floating — the grip moves the window and can dock it into a workspace zone.
-        if (_viewModel is { IsWindowed: true } floating && Window.GetWindow(this) is { } window)
-        {
-            e.Handled = true;
-            ModuleDragging.MoveFloating(window, floating);
-            return;
-        }
-
-        _dragStart = e.GetPosition(this);
-        _pressed = true;
-    }
-
-    private void OnHandleMove(object sender, MouseEventArgs e)
-    {
-        if (!_pressed || e.LeftButton != MouseButtonState.Pressed)
-        {
-            _pressed = false;
-            return;
-        }
-
-        var delta = e.GetPosition(this) - _dragStart;
-        if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance
-            && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance)
-        {
-            return;
-        }
-
-        _pressed = false;
-        if (_viewModel is { IsWindowed: false } docked)
-        {
-            ModuleDragging.StartDockedDrag(DragHandle, docked); // zone → move; outside the shell → detach
         }
     }
 }

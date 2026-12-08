@@ -254,9 +254,7 @@ public sealed class WorkspaceViewModel : ObservableObject
 
         // Phase 6.2.2: Access Point placement (docked / floating, pin, window) follows the layout and is saved with it.
         // Phase 6.3.2-a1: one presentation (docked / window / hidden, recalled, minimised), whatever the shell mode.
-        accessPoint.LoadPresentation(_layout.AccessPointFloating, _layout.AccessPointRecalled, _layout.AccessPointHidden, _layout.AccessPointMinimized);
-        accessPoint.IsPinned = _layout.AccessPointPinned;
-        accessPoint.Bounds = _layout.AccessPointBounds;
+        accessPoint.ApplyWindowState(_layout.AccessPointWindowState); // 6.5-r2: the common window contract
         accessPoint.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == HostedModule.PresentationProperty && _layout.AccessPointVisible

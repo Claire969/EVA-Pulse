@@ -1196,6 +1196,40 @@ MainViewModel.Pulsators (ObservableCollection<PulsatorViewModel>, "pulsators" se
 - Transports: ICMP = the shared instance ICMP (same reference as Classic / IP → sharing); DNS = the DNS probe.
 - No new scheduler, cap or transport: everything goes through Pulse Core.
 
+## Phase 6.5-r2 — InterfaceContext, ModuleShell and the window contract
+
+```
+MainViewModel.Interfaces : InterfaceContext            (shared, passive; Presentation/Interfaces)
+  ├─ Current : InterfaceSnapshot (generation, read time, default list, full list when needed) — immutable
+  ├─ Tick()  : publishes the finished background read, starts the next one when due (5 s; Invalidate → sooner)
+  └─ CreateSelection(adapterId) → InterfaceSelection   (one per module instance; Dispose on close)
+        AdapterId / Select(id)  — this instance only (no global module selection)
+        Poll()                  — the newer read, once per instance
+        ReadNow()               — synchronous passive read (opening, list-view change)
+
+HostedModule.WindowState / ApplyWindowState(ModuleWindowState)   (Presentation/Workspace)
+  ModuleWindowState(Floating, Recalled, Hidden, Minimized, Pinned, Bounds)
+    WriteTo / ReadFrom: the existing keys (floating, pinned, bounds; recalled, hidden, minimized when set)
+    Normalized(supportsDocking): recalled only in a window, minimised only when shown, window-only → detached
+  ModuleStateVersion ("stateVersion", current 1) on Pulsator entries and the Probe Launcher section
+
+App/Views/ModuleShellHeader (DataContext = HostedModule)
+  grip | Icon | Heading ........ ModuleHeaderActions (More, Minimize, Pin, Close)
+  More = ModuleMenu (module entries) + common window section (Dock / Detach, Move to zone; CanDock only)
+```
+
+- Threading: the context is used on the UI thread; only the list read runs in the background, and its result is
+  published whole by the next tick. Several instances may tick it in one UI tick; only the first can start a read.
+- No probe: the context never sends anything and never selects an interface for anyone. The Classic monitoring
+  selection, IP write safety and the Pulse Core route constraint are unchanged.
+- Window lifetime is unchanged (`ModuleWindowHost`: one window per windowed module, hidden ≠ closed, minimised kept,
+  taskbar button in both shell modes, work-area clamp). r2 only gives every module the same state record.
+- Persistence: the Access Point and IP placements stay in the `workspace` section (format 2, unchanged); the Pulsator
+  and Probe Launcher sections use the contract plus `stateVersion`. A newer `stateVersion` → backup copy before the
+  first rewrite; backup failure → those sections are not written this session.
+- Not yet: the module registry and generic Dock / Workspace hosting (r3), the coordinator split, sample module and
+  Module Kit guide (r4). Modules are trusted in-process code: these contracts are conventions, not a sandbox.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

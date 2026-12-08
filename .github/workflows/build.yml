@@ -1,7 +1,10 @@
 # EVA Pulse — Windows build and test
 #
 # Restore → Release build (warnings are errors, as locally) → every test suite (one TRX each) → summary
-# and annotations (readable through the GitHub API) → portable ZIP only when everything passed.
+# and annotations (readable through the GitHub API) → when everything passed: ONE delivery artifact named from
+# release.json ("Eva Pulse - <edition> V<version>") with Application/, Source/ (git archive of the built commit),
+# TestResults/, README, CHANGELOG, LICENSE, THIRD-PARTY-NOTICES and BUILD-MANIFEST.json. On failure: a
+# diagnostic-only artifact (TRX and logs), never a runnable application.
 # Runs on a standard GitHub-hosted Windows runner. No secrets are used; nothing confidential is uploaded
 # (TRX files, plain-text logs and the portable app only — no MSBuild binary log, which records the
 # runner's environment).
@@ -10,7 +13,7 @@ name: Build and test (Windows)
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, 'ci/**']  # 'ci/**': dependent PRs stacked on a branch that is not merged yet
   push:
     branches: [main]
 
@@ -38,6 +41,9 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           persist-credentials: false
+          # Build the pull request's own head commit (not the temporary merge commit), so the delivery's
+          # Source/ and BUILD-MANIFEST.json name a commit that exists on the branch.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up .NET (from global.json)
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1  # v5.4.0 — also registers the MSBuild problem matcher (compile errors become annotations)
@@ -90,11 +96,38 @@ jobs:
           Write-Output "::notice title=Tests::$passed / $total passed, $failedCount failed"
           "## Tests`n| Suite | Total | Passed | Failed |`n|---|---|---|---|`n$($rows -join "`n")`n`n**$passed / $total passed**" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload test results and logs
-        if: always()
+      - name: Publish application (only when everything passed)
+        if: success()
+        shell: pwsh
+        run: |
+          dotnet publish src/EvaPulse.App/EvaPulse.App.csproj -c $env:CONFIGURATION --no-restore --nologo -o publish 2>&1 | Tee-Object -FilePath publish.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage and check the delivery
+        id: delivery
+        if: success()
+        shell: pwsh
+        run: |
+          ./tools/delivery/New-Delivery.ps1 -Repository . -Application publish -TestResults TestResults -Output dist `
+            -Configuration $env:CONFIGURATION -Ref "${{ github.head_ref || github.ref_name }}" `
+            -PullRequest "${{ github.event.pull_request.number }}" `
+            -RunUrl "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" `
+            -RunNumber "${{ github.run_number }}"
+
+      - name: Upload the delivery (one artifact, one download)
+        if: success()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
         with:
-          name: test-results-${{ github.run_number }}
+          name: ${{ steps.delivery.outputs.name }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload diagnostics (failure only, no application)
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
+        with:
+          name: diagnostics-${{ github.run_number }}
           path: |
             TestResults/*.trx
             TestResults/*.log
@@ -102,19 +135,3 @@ jobs:
             build.log
           retention-days: 7
           if-no-files-found: warn
-
-      - name: Publish portable app (only when everything passed)
-        if: success()
-        shell: pwsh
-        run: |
-          dotnet publish src/EvaPulse.App/EvaPulse.App.csproj -c $env:CONFIGURATION --no-restore --nologo -o publish
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Path publish/* -DestinationPath "EVA-Pulse-${{ github.run_number }}.zip"
-
-      - name: Upload portable ZIP
-        if: success()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
-        with:
-          name: EVA-Pulse-portable-${{ github.run_number }}
-          path: EVA-Pulse-${{ github.run_number }}.zip
-          retention-days: 14

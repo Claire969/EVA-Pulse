@@ -58,22 +58,21 @@
 
     <Border Background="{StaticResource ProbePanel}" BorderBrush="{StaticResource ProbeBorder}" BorderThickness="1" CornerRadius="8">
         <StackPanel Margin="10,6,10,10">
-            <!-- Header: grip (window caption), title, standard actions (More, Minimize, Pin, Close) -->
-            <DockPanel>
-                <Path Margin="0,0,6,0" Style="{StaticResource IconPath}" Data="{StaticResource Icon.Grip}" StrokeThickness="2.2"
-                      Stroke="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" ToolTip="Drag to move" />
-                <views:ModuleHeaderActions x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <views:ModuleHeaderActions.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="{Binding Monitor.PauseAllLabel}" Command="{Binding PauseAllCommand}" />
-                            <MenuItem Header="Open Probe _Manager…" Command="{Binding OpenManagerCommand}" />
-                        </ContextMenu>
-                    </views:ModuleHeaderActions.ContextMenu>
-                </views:ModuleHeaderActions>
-                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{StaticResource ProbeCyan}" VerticalAlignment="Center" />
-                <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Text="PROBE LAUNCHER"
-                           Foreground="{StaticResource TextBrush}" />
-            </DockPanel>
+            <!-- 6.5-r2 ModuleShell header: grip, satellite icon, title | More (Pause all, Probe Manager), Minimize, Pin, Close -->
+            <views:ModuleShellHeader GripToolTip="Drag to move">
+                <views:ModuleShellHeader.Icon>
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{StaticResource ProbeCyan}" />
+                </views:ModuleShellHeader.Icon>
+                <views:ModuleShellHeader.Heading>
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="PROBE LAUNCHER" Foreground="{StaticResource TextBrush}" />
+                </views:ModuleShellHeader.Heading>
+                <views:ModuleShellHeader.ModuleMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{Binding Monitor.PauseAllLabel}" Command="{Binding PauseAllCommand}" />
+                        <MenuItem Header="Open Probe _Manager…" Command="{Binding OpenManagerCommand}" />
+                    </ContextMenu>
+                </views:ModuleShellHeader.ModuleMenu>
+            </views:ModuleShellHeader>
 
             <!-- Summary (definitions in the tooltip) -->
             <TextBlock Margin="0,6,0,2" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding Monitor.SummaryText}"

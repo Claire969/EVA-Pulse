@@ -151,6 +151,26 @@ public abstract class HostedModule : ObservableObject, IWorkspaceModule
     /// <summary>Last desktop window bounds (DIPs), one memory for every window of this widget; null: first placement.</summary>
     public WindowBounds? Bounds { get; set; }
 
+    /// <summary>
+    /// 6.5-r2 — the module's window state in the common contract (presentation, pin, desktop placement). What every
+    /// module saves; restored with <see cref="ApplyWindowState"/>.
+    /// </summary>
+    public ModuleWindowState WindowState => new(_isFloating, _isRecalled, _isHidden, _isMinimized, _isPinned, Bounds);
+
+    /// <summary>
+    /// 6.5-r2 — restores a saved window state (start-up, configuration restore, reopening) without activation. The
+    /// state is normalised for this module type first (a window-only module is always a detached window).
+    /// </summary>
+    /// <param name="state">Saved state.</param>
+    public void ApplyWindowState(ModuleWindowState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var normalized = state.Normalized(SupportsDocking);
+        IsPinned = normalized.Pinned;
+        Bounds = normalized.Bounds;
+        LoadPresentation(normalized.Floating, normalized.Recalled, normalized.Hidden, normalized.Minimized);
+    }
+
     /// <summary>Presentation (floating, recalled, hidden, minimised) changed: the application saves it.</summary>
     public const string PresentationProperty = "Presentation";
 

@@ -1,4 +1,3 @@
-using System;
 using System.Windows;
 using System.Windows.Controls;
 using EvaPulse.Presentation.Probes;
@@ -26,17 +25,7 @@ public partial class ProbeLauncherView : UserControl
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         SetAttached(false);
-        if (_viewModel is not null)
-        {
-            _viewModel.SettingsRequested -= OnMoreRequested;
-        }
-
         _viewModel = e.NewValue as ProbeLauncherViewModel;
-        if (_viewModel is not null)
-        {
-            _viewModel.SettingsRequested += OnMoreRequested;
-        }
-
         SyncAttachment();
     }
 
@@ -57,18 +46,6 @@ public partial class ProbeLauncherView : UserControl
         else if (_viewModel is not null)
         {
             ProbeRefreshPump.Detach(_viewModel.Monitor);
-        }
-    }
-
-    /// <summary>Header More (⋯): Pause / Resume all, Probe Manager.</summary>
-    private void OnMoreRequested(object? sender, EventArgs e)
-    {
-        if (IsVisible && HeaderActions.ContextMenu is { } menu)
-        {
-            menu.DataContext = DataContext;
-            menu.PlacementTarget = HeaderActions.SettingsAnchor;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            menu.IsOpen = true;
         }
     }
 }

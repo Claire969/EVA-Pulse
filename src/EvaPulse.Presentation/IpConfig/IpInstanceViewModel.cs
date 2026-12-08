@@ -6,6 +6,7 @@ using EvaPulse.Core.Ipv4;
 using EvaPulse.Core.Models;
 using EvaPulse.Core.Monitoring;
 using EvaPulse.Core.Pulse;
+using EvaPulse.Presentation.Interfaces;
 using EvaPulse.Presentation.Probes;
 using EvaPulse.Presentation.Workspace;
 
@@ -19,6 +20,12 @@ public sealed record IpInstanceServices
 
     /// <summary>Every interface (advanced view).</summary>
     public required Func<IReadOnlyList<NetworkAdapterInfo>> AllInterfaces { get; init; }
+
+    /// <summary>
+    /// 6.5-r2: shared passive interface context (one list read for every instance). Null: each instance reads through
+    /// its own context built from <see cref="Adapters"/> and <see cref="AllInterfaces"/> (same behaviour, tests).
+    /// </summary>
+    public EvaPulse.Presentation.Interfaces.InterfaceContext? Interfaces { get; init; }
 
     public required AdapterOperationGate Gate { get; init; }
 
@@ -87,16 +94,13 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
     public const string DefaultPingTarget = "1.1.1.1";
     public static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan PingTimeout = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan AdapterListInterval = TimeSpan.FromSeconds(5);
 
     private readonly IpInstanceServices _s;
     private readonly RefreshScheduler _scheduler = new();
     private readonly PingTracker _ping = new();
     private int _notified;
     private PendingRead? _pendingRead;
-    private IReadOnlyList<NetworkAdapterInfo>? _pendingAdapters;
-    private TimeSpan? _lastAdapterList;
-    private int _adapterListBusy;
+    private readonly InterfaceSelection _interfaces; // r2: this instance's adapter selection on the shared interface context
     private PulseProbeConsumer? _pingConsumer; // the shared Pulse Core consumer component (lease, cursor, states)
     private bool _pulseWaiting;
     private bool _reconfiguring;
@@ -155,6 +159,7 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         _s = services ?? throw new ArgumentNullException(nameof(services));
         InstanceId = instanceId;
         AdapterId = adapterId;
+        _interfaces = (services.Interfaces ?? new InterfaceContext(services.Adapters, services.AllInterfaces, services.Clock)).CreateSelection(adapterId);
 
         ExpandCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
         ShowActiveCommand = new RelayCommand(() => View = AdapterView.Active);
@@ -195,7 +200,7 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
             _s.DnsFlush.Completed += OnFlushCompleted;
         }
 
-        LoadAdapters(_s.Adapters());
+        LoadAdapters(_interfaces.ReadNow());
         if (adapterId is not null && _known.FirstOrDefault(a => Same(a.Id, adapterId)) is { } initial)
         {
             Bind(initial, announce: false);
@@ -278,7 +283,8 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         {
             if (SetProperty(ref _view, value))
             {
-                LoadAdapters(value == AdapterView.All ? _s.AllInterfaces() : _s.Adapters());
+                _interfaces.IncludeAllInterfaces = value == AdapterView.All;
+                LoadAdapters(_interfaces.ReadNow());
             }
         }
     }
@@ -365,6 +371,7 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         var now = _s.Clock.Elapsed;
         _adapter = adapter;
         AdapterId = adapter.Id;
+        _interfaces.Select(adapter.Id); // this instance only (never the global selection)
         _scheduler.Rebind(now);
         ReleasePingLease(); // another interface: another measurement (nothing in flight is counted)
         _ping.Reset();
@@ -422,10 +429,12 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         if (Interlocked.Exchange(ref _notified, 0) == 1)
         {
             _scheduler.Notify(now);
-            _lastAdapterList = null; // adapters may have appeared or gone
+            _interfaces.Context.Invalidate(); // adapters may have appeared or gone
         }
 
-        if (Interlocked.Exchange(ref _pendingAdapters, null) is { } adapters)
+        // r2: the shared interface context reads the lists (bounded rate, one read for every instance); this instance
+        // takes each newer read once.
+        if (_interfaces.Poll() is { } adapters)
         {
             LoadAdapters(adapters);
         }
@@ -433,23 +442,6 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         if (Interlocked.Exchange(ref _pendingRead, null) is { } read && _scheduler.Complete(read.Generation))
         {
             Apply(read, now);
-        }
-
-        if ((_lastAdapterList is not { } last || now - last >= AdapterListInterval) && Interlocked.CompareExchange(ref _adapterListBusy, 1, 0) == 0)
-        {
-            _lastAdapterList = now;
-            var all = _view == AdapterView.All;
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    _pendingAdapters = all ? _s.AllInterfaces() : _s.Adapters();
-                }
-                finally
-                {
-                    Volatile.Write(ref _adapterListBusy, 0);
-                }
-            });
         }
 
         if (AdapterId is { } id && _s.Reader is { } reader && _scheduler.TryStart(now, out var generation))
@@ -1735,6 +1727,7 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         _disposed = true;
         _ping.Stop();
         ReleasePingLease();
+        _interfaces.Dispose();
         if (_s.Notifier is not null)
         {
             _s.Notifier.Changed -= OnWindowsChanged;

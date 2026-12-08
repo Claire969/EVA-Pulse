@@ -867,3 +867,22 @@ Wireshark / pktmon capture on both adapters.
 - [ ] Unplug the Pulsator's adapter: probes Waiting, no loss counted; replug: resumes.
 - [ ] Quit and restart: Pulsators reopen with their interface and probe settings, **stopped**.
 
+## 34. Phase 6.5-r2 — ModuleShell, InterfaceContext and window state
+
+- [ ] Access Point, IP instance, Probe Launcher and Pulsator: same header (grip, icon, title, More, Minimize, Pin,
+      Close); tooltips after ~1.5 s; Pin fills the pin icon.
+- [ ] More menu: the module's entries, then Dock / Detach and Move to zone (Access Point, IP only; not shown for Probe
+      Launcher and Pulsator). Every former entry still works (AP history, display, refresh, sound, rename; IP details,
+      adapter views, profiles; Pulsator Play / Pause / Stop; Launcher Pause all / Probe Manager).
+- [ ] Grip: docked AP / IP → drag to another zone moves it; drag outside the shell detaches it near the cursor. Floating
+      AP / IP → the grip moves the window; release over a visible zone docks it. Probe Launcher / Pulsator → the grip
+      only moves the window (no zone highlight).
+- [ ] Two IP instances (Ethernet, Wi-Fi) and a Pulsator: each keeps its own interface; changing one changes no other and
+      not the Classic adapter. Plug a USB adapter: it appears in the IP list (≤ 5 s) and in the Pulsator list without
+      reopening. A capture shows no traffic from opening modules or from adapter list reads.
+- [ ] Quit with: AP detached + pinned, an IP instance minimised, a Pulsator hidden and another minimised, Probe Launcher
+      pinned at a custom place. Restart: same placements; the Probe Launcher is closed but reopens pinned at its place;
+      Pulsators are stopped.
+- [ ] Start once with a settings file from 6.5-r1: everything restored as before; no `before-6.5-r2-module-state` backup
+      is written (no newer state).
+

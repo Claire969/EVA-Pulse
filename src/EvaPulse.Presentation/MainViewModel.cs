@@ -11,6 +11,7 @@ using EvaPulse.Core.Monitoring;
 using EvaPulse.Core.Pulse;
 using EvaPulse.Core.Settings;
 using EvaPulse.Presentation.Chart;
+using EvaPulse.Presentation.Interfaces;
 using EvaPulse.Presentation.IpConfig;
 using EvaPulse.Presentation.Probes;
 using EvaPulse.Presentation.Pulsator;
@@ -257,8 +258,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             _log.Add(Severity.Warning, EventCategory.Settings, warning);
         }
 
+        // 6.5-r2: one passive interface context shared by every module instance (each keeps its own selection).
+        Interfaces = new InterfaceContext(services.Adapters.GetAdapters, services.AllAdapters, services.Clock);
         _ipServices = new IpInstanceServices
         {
+            Interfaces = Interfaces,
             Adapters = services.Adapters.GetAdapters,
             AllInterfaces = services.AllAdapters,
             Gate = new AdapterOperationGate(),
@@ -303,9 +307,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         // ----- Phase 6.4.1: Probe Launcher / Probe Manager (read side of Pulse Core; hidden at every launch) -----
         ProbeMonitor = new ProbeMonitorViewModel(Pulse, services.Confirm);
         ProbeLauncher = new ProbeLauncherViewModel(ProbeMonitor);
-        ProbeLauncher.Bounds = ReadProbeLauncherBounds(services.Settings.ReadSection(ProbeLauncherSection), out var probePinned);
-        ProbeLauncher.IsPinned = probePinned;
-        ProbeLauncher.LoadPresentation(floating: true, recalled: false, hidden: true, minimized: false);
+        // 6.5-r2: the common window contract; the Launcher is still closed (hidden) at every launch.
+        var probeLauncherNode = services.Settings.ReadSection(ProbeLauncherSection) as JsonObject;
+        CheckModuleStateVersions(probeLauncherNode, services.Settings.ReadSection(PulsatorsSection));
+        ProbeLauncher.ApplyWindowState(ModuleWindowState.ReadFrom(probeLauncherNode, ModuleWindowState.Window, out _) with { Hidden = true });
         ProbeLauncher.SetMode(IsCompactMode);
         ProbeLauncher.HideRequested += (_, _) => CloseProbeLauncher();
         ProbeLauncher.PropertyChanged += (_, e) =>
@@ -324,6 +329,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _pulsatorServices = new PulsatorServices
         {
             Pulse = Pulse,
+            Interfaces = Interfaces,
             Adapters = services.Adapters.GetAdapters,
             Reader = services.Ipv4Reader,
             Icmp = services.InstanceIcmp ?? services.Probes.FirstOrDefault(p => p.Kind == ProbeKind.Internet),
@@ -356,6 +362,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     public const string WorkspaceSection = "workspace";
+
+    /// <summary>
+    /// 6.5-r2: shared passive interface context of the modules (adapter lists read once for every instance, bounded
+    /// rate). There is no global module selection: each instance owns an <see cref="InterfaceSelection"/>. The Classic
+    /// monitoring selection is separate and unchanged.
+    /// </summary>
+    public InterfaceContext Interfaces { get; }
 
     /// <summary>Phase 6.4.1: Probe Launcher window memory (bounds, pin). Never its open state: hidden at every launch.</summary>
     public const string ProbeLauncherSection = "probeLauncher";
@@ -457,7 +470,58 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         SavePulsators();
     }
 
-    private void SavePulsators() => SaveSection(PulsatorsSection, new JsonArray(Pulsators.Select(p => (JsonNode)p.ToJson()).ToArray()));
+    private void SavePulsators()
+    {
+        if (CanWriteModuleState())
+        {
+            SaveSection(PulsatorsSection, new JsonArray(Pulsators.Select(p => (JsonNode)p.ToJson()).ToArray()));
+        }
+    }
+
+    // 6.5-r2: module state written by a newer build is protected: a backup copy of the settings file is written once
+    // before anything is saved over it; if that copy cannot be written, those sections are left untouched this session.
+    private bool _newerModuleState;
+    private bool _newerModuleStateBackedUp;
+    private bool _newerModuleStateBlocked;
+
+    /// <summary>Checks the module sections read at start-up for a state version newer than this build.</summary>
+    private void CheckModuleStateVersions(JsonNode? probeLauncher, JsonNode? pulsators)
+    {
+        _newerModuleState = ModuleStateVersion.IsNewer(probeLauncher as JsonObject)
+                            || (pulsators is JsonArray list && list.OfType<JsonObject>().Any(ModuleStateVersion.IsNewer));
+        if (_newerModuleState)
+        {
+            _log.Add(Severity.Warning, EventCategory.Settings,
+                "Module windows: some saved module state comes from a newer EVA Pulse version; a backup copy of the settings is kept before it is rewritten.");
+        }
+    }
+
+    private bool CanWriteModuleState()
+    {
+        if (!_newerModuleState || _newerModuleStateBackedUp)
+        {
+            return true;
+        }
+
+        if (_newerModuleStateBlocked)
+        {
+            return false;
+        }
+
+        try
+        {
+            _services.Settings.SaveBackupCopy("before-6.5-r2-module-state");
+            _newerModuleStateBackedUp = true;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _newerModuleStateBlocked = true;
+            _log.Add(Severity.Warning, EventCategory.Settings,
+                $"Module windows: the backup copy could not be written ({ex.Message}); module state from the newer version is left untouched this session.");
+            return false;
+        }
+    }
 
     /// <summary>Phase 6.4.1: Pulse Core read model shared by the Probe Launcher, the Probe Manager and the Dock icon.</summary>
     public ProbeMonitorViewModel ProbeMonitor { get; }
@@ -510,21 +574,19 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         RaiseModulesChanged();
     }
 
+    /// <summary>
+    /// Probe Launcher window memory: the common window contract without its open state (it is closed at every launch),
+    /// stamped with the module state version.
+    /// </summary>
     private void SaveProbeLauncherWindow()
     {
-        var node = new JsonObject { ["pinned"] = ProbeLauncher.IsPinned };
-        if (ProbeLauncher.Bounds is { } b)
+        if (!CanWriteModuleState())
         {
-            node["bounds"] = new JsonObject { ["left"] = b.Left, ["top"] = b.Top, ["width"] = b.Width, ["height"] = b.Height };
+            return;
         }
 
-        SaveSection(ProbeLauncherSection, node);
-    }
-
-    private static WindowBounds? ReadProbeLauncherBounds(JsonNode? node, out bool pinned)
-    {
-        pinned = node is JsonObject o && o["pinned"] is JsonValue p && p.TryGetValue(out bool value) && value;
-        return node is JsonObject obj && obj["bounds"] is JsonObject bounds ? WorkspaceLayout.ReadBounds(bounds) : null;
+        var node = (ProbeLauncher.WindowState with { Hidden = false, Minimized = false }).WriteTo(new JsonObject());
+        SaveSection(ProbeLauncherSection, ModuleStateVersion.Stamp(node));
     }
     public const string AccessPointsSection = "accessPoints";
     public const string IpProfilesSection = "ipProfiles";
@@ -1176,11 +1238,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         var vm = new IpInstanceViewModel(entry.InstanceId, entry.AdapterId, _ipServices)
         {
-            IsPinned = entry.Pinned,
-            Bounds = entry.Bounds,
             PingTarget = entry.PingTarget,
         };
-        vm.LoadPresentation(entry.Floating, entry.Recalled, entry.Hidden, entry.Minimized);
+        vm.ApplyWindowState(entry.WindowState); // 6.5-r2: the common window contract
         vm.EditorRequested += (_, editor) => Ipv4EditorRequested?.Invoke(this, editor);
         vm.ProfilesRequested += (_, profiles) => IpProfilesRequested?.Invoke(this, profiles);
         vm.FocusOtherRequested += (_, adapterId) =>
@@ -1197,10 +1257,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             if (e.PropertyName is HostedModule.PresentationProperty or nameof(IpInstanceViewModel.IsPinned)
                 or nameof(IpInstanceViewModel.AdapterId) or nameof(IpInstanceViewModel.PingTarget))
             {
-                Workspace.UpdateIp(vm.InstanceId, l => l with
+                Workspace.UpdateIp(vm.InstanceId, l => l.WithWindowState(vm.WindowState with { Bounds = l.Bounds }) with
                 {
-                    Floating = vm.IsFloating, Recalled = vm.IsRecalled, Hidden = vm.IsHidden, Minimized = vm.IsMinimized,
-                    Pinned = vm.IsPinned, AdapterId = vm.AdapterId, PingTarget = vm.PingTarget, Zone = vm.Zone,
+                    AdapterId = vm.AdapterId, PingTarget = vm.PingTarget, Zone = vm.Zone,
                 });
                 if (e.PropertyName == nameof(IpInstanceViewModel.AdapterId))
                 {

@@ -5,6 +5,7 @@ using EvaPulse.Core.Abstractions;
 using EvaPulse.Core.Ipv4;
 using EvaPulse.Core.Models;
 using EvaPulse.Core.Pulse;
+using EvaPulse.Presentation.Interfaces;
 using EvaPulse.Presentation.IpConfig;
 using EvaPulse.Presentation.Workspace;
 
@@ -17,6 +18,12 @@ public sealed class PulsatorServices
 
     /// <summary>Interfaces offered (Ethernet / Wi-Fi / others with IPv4).</summary>
     public required Func<IReadOnlyList<NetworkAdapterInfo>> Adapters { get; init; }
+
+    /// <summary>
+    /// 6.5-r2: shared passive interface context (one list read for every module instance). Null: each Pulsator reads
+    /// through its own context built from <see cref="Adapters"/> (same behaviour, tests).
+    /// </summary>
+    public InterfaceContext? Interfaces { get; init; }
 
     /// <summary>IPv4 state of an interface (address, gateway, DNS); read in the background.</summary>
     public IIpv4ConfigurationReader? Reader { get; init; }
@@ -50,6 +57,7 @@ public enum PulsatorRunState
 public sealed class PulsatorViewModel : HostedModule, IDisposable
 {
     private readonly IMonotonicClock _clock;
+    private readonly InterfaceSelection _interfaces; // r2: this Pulsator's own adapter selection
     private DockZone _zone = DockZone.Right;
     private string? _adapterId;
     private NetworkAdapterInfo? _adapter;
@@ -66,6 +74,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         Services = services ?? throw new ArgumentNullException(nameof(services));
         _clock = services.Pulse.Clock;
         _adapterId = adapterId;
+        _interfaces = (services.Interfaces ?? new InterfaceContext(services.Adapters, null, _clock)).CreateSelection(adapterId);
         var saved = (slots ?? []).ToDictionary(s => s.Kind);
         foreach (var kind in new[] { PulsatorSlotKind.Gateway, PulsatorSlotKind.Upstream, PulsatorSlotKind.Internet })
         {
@@ -113,6 +122,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             }
 
             _adapterId = value;
+            _interfaces.Select(value); // this Pulsator only
             _snapshot = null;
             _lastRead = null;
             RefreshAdapters();
@@ -245,6 +255,11 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             _reading = Task.Run(() => reader.Read(id)); // passive OS read, never a probe
         }
 
+        if (_interfaces.Poll() is { } adapters)
+        {
+            ApplyAdapters(adapters); // r2: interfaces appearing or going away are offered without reopening
+        }
+
         SyncSlots();
         OnPropertyChanged(nameof(ChartNow));
     }
@@ -266,9 +281,10 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     }
 
     /// <summary>Refreshes the interface choices (adapters that are up first; the selected one is always kept).</summary>
-    public void RefreshAdapters()
+    public void RefreshAdapters() => ApplyAdapters(_interfaces.ReadNow());
+
+    private void ApplyAdapters(IReadOnlyList<NetworkAdapterInfo> adapters)
     {
-        var adapters = Services.Adapters();
         var wanted = adapters.Where(a => a.IsUp || a.Id == _adapterId).ToList();
         if (!AdapterChoices.SequenceEqual(wanted))
         {
@@ -277,6 +293,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             {
                 AdapterChoices.Add(adapter);
             }
+
+            OnPropertyChanged(nameof(AdapterId)); // the selector shows the selection again after its list changed
         }
 
         _adapter = adapters.FirstOrDefault(a => string.Equals(a.Id, _adapterId, StringComparison.OrdinalIgnoreCase));
@@ -293,19 +311,17 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         {
             ["id"] = InstanceId.ToString("N"),
             ["adapterId"] = _adapterId,
-            ["pinned"] = IsPinned,
-            ["hidden"] = IsHidden,
             ["slots"] = new JsonArray(Slots.Select(s => (JsonNode)s.Config.ToJson()).ToArray()),
         };
-        if (Bounds is { } b)
-        {
-            node["bounds"] = new JsonObject { ["left"] = b.Left, ["top"] = b.Top, ["width"] = b.Width, ["height"] = b.Height };
-        }
-
-        return node;
+        WindowState.WriteTo(node); // 6.5-r2: the common window contract (pinned, bounds, hidden, minimised…)
+        return ModuleStateVersion.Stamp(node);
     }
 
-    /// <summary>Restores a saved Pulsator (stopped: monitoring never resumes by itself). Invalid parts fall back to defaults.</summary>
+    /// <summary>
+    /// Restores a saved Pulsator (stopped: monitoring never resumes by itself). Invalid parts fall back to defaults.
+    /// 6.5-r2: state version 0 (6.5-m1 / r1, no version key) and 1 are read with the common window contract; a window-only
+    /// Pulsator is always restored as a detached window.
+    /// </summary>
     public static PulsatorViewModel? FromJson(JsonNode? node, PulsatorServices services)
     {
         if (node is not JsonObject o || o["id"] is not JsonValue idValue || !idValue.TryGetValue(out string? idText) || !Guid.TryParse(idText, out var id))
@@ -322,13 +338,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             slots.Add(PulsatorSlotConfig.FromJson(kind, match));
         }
 
-        var vm = new PulsatorViewModel(id, adapterId, services, slots)
-        {
-            IsPinned = o["pinned"] is JsonValue p && p.TryGetValue(out bool pinned) && pinned,
-            Bounds = o["bounds"] is JsonObject bounds ? WorkspaceLayout.ReadBounds(bounds) : null,
-        };
-        var hidden = o["hidden"] is JsonValue h && h.TryGetValue(out bool isHidden) && isHidden;
-        vm.LoadPresentation(floating: true, recalled: false, hidden: hidden, minimized: false);
+        var vm = new PulsatorViewModel(id, adapterId, services, slots);
+        vm.ApplyWindowState(ModuleWindowState.ReadFrom(o, ModuleWindowState.Window, out _));
         return vm;
     }
 
@@ -349,5 +360,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         {
             slot.Release();
         }
+
+        _interfaces.Dispose();
     }
 }

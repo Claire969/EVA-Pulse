@@ -33,6 +33,21 @@ public sealed record IpInstanceLayout(Guid InstanceId, string? AdapterId, DockZo
 
     /// <summary>The same placement as a fresh opening shows it (not hidden, not minimised).</summary>
     public IpInstanceLayout Reopened() => this with { Hidden = false, Minimized = false };
+
+    /// <summary>6.5-r2: this instance's window state in the common module contract.</summary>
+    public ModuleWindowState WindowState => new(Floating, Recalled, Hidden, Minimized, Pinned, Bounds);
+
+    /// <summary>6.5-r2: the same placement with another window state (zone, adapter and ping target unchanged).</summary>
+    /// <param name="state">Window state.</param>
+    public IpInstanceLayout WithWindowState(ModuleWindowState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return this with
+        {
+            Floating = state.Floating, Recalled = state.Recalled, Hidden = state.Hidden, Minimized = state.Minimized,
+            Pinned = state.Pinned, Bounds = state.Bounds,
+        };
+    }
 }
 
 /// <summary>Immutable list of IP instance placements with value equality (keeps <see cref="WorkspaceLayout"/> comparable).</summary>
@@ -113,6 +128,22 @@ public sealed record WorkspaceLayout
 
     /// <summary>Phase 6.3.2-a1: the Access Point window is minimised.</summary>
     public bool AccessPointMinimized { get; init; }
+
+    /// <summary>6.5-r2: the Access Point window state in the common module contract.</summary>
+    public ModuleWindowState AccessPointWindowState =>
+        new(AccessPointFloating, AccessPointRecalled, AccessPointHidden, AccessPointMinimized, AccessPointPinned, AccessPointBounds);
+
+    /// <summary>6.5-r2: the same layout with another Access Point window state (zone and options unchanged).</summary>
+    /// <param name="state">Window state.</param>
+    public WorkspaceLayout WithAccessPointWindowState(ModuleWindowState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return this with
+        {
+            AccessPointFloating = state.Floating, AccessPointRecalled = state.Recalled, AccessPointHidden = state.Hidden,
+            AccessPointMinimized = state.Minimized, AccessPointPinned = state.Pinned, AccessPointBounds = state.Bounds,
+        };
+    }
 
     /// <summary>IP Configuration instances (one per interface), docked or floating.</summary>
     public IpInstanceList IpInstances { get; init; } = IpInstanceList.Empty;
