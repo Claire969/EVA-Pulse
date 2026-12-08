@@ -1,0 +1,353 @@
+using System.Collections.ObjectModel;
+using System.Net;
+using System.Text.Json.Nodes;
+using EvaPulse.Core.Abstractions;
+using EvaPulse.Core.Ipv4;
+using EvaPulse.Core.Models;
+using EvaPulse.Core.Pulse;
+using EvaPulse.Presentation.IpConfig;
+using EvaPulse.Presentation.Workspace;
+
+namespace EvaPulse.Presentation.Pulsator;
+
+/// <summary>Services of the Pulsator instances (application-scoped, shared).</summary>
+public sealed class PulsatorServices
+{
+    public required PulseCore Pulse { get; init; }
+
+    /// <summary>Interfaces offered (Ethernet / Wi-Fi / others with IPv4).</summary>
+    public required Func<IReadOnlyList<NetworkAdapterInfo>> Adapters { get; init; }
+
+    /// <summary>IPv4 state of an interface (address, gateway, DNS); read in the background.</summary>
+    public IIpv4ConfigurationReader? Reader { get; init; }
+
+    /// <summary>ICMP transport (shared with Classic and IP instances so equivalent requests share one stream).</summary>
+    public IProbe? Icmp { get; init; }
+
+    /// <summary>DNS transport (genuine DNS queries).</summary>
+    public IProbe? Dns { get; init; }
+
+    public Func<string, bool> Confirm { get; init; } = _ => false;
+
+    /// <summary>How often the interface's IPv4 state is re-read while the Pulsator is open.</summary>
+    public TimeSpan ReadInterval { get; init; } = TimeSpan.FromSeconds(2);
+}
+
+/// <summary>Monitoring state of a Pulsator instance (explicit: nothing runs before Play).</summary>
+public enum PulsatorRunState
+{
+    Stopped,
+    Running,
+    Paused,
+}
+
+/// <summary>
+/// Phase 6.5 — Pulsator: a heartbeat instrument for one interface (several instances: Ethernet, Wi-Fi, VPN…). Three
+/// editable probes (Gateway, Upstream, Internet), each a Pulse Core lease constrained to the selected interface while
+/// monitoring runs. Play / Pause / Stop are explicit and per instance; opening, hiding or moving the widget never sends
+/// anything. 6.5-m1: hosted in its own window (Workspace docking arrives later in 6.5).
+/// </summary>
+public sealed class PulsatorViewModel : HostedModule, IDisposable
+{
+    private readonly IMonotonicClock _clock;
+    private DockZone _zone = DockZone.Right;
+    private string? _adapterId;
+    private NetworkAdapterInfo? _adapter;
+    private Ipv4Snapshot? _snapshot;
+    private Task<Ipv4Snapshot?>? _reading;
+    private TimeSpan? _lastRead;
+    private PulsatorRunState _run = PulsatorRunState.Stopped;
+    private string _historyChoice = "1 min";
+    private bool _disposed;
+
+    public PulsatorViewModel(Guid instanceId, string? adapterId, PulsatorServices services, IEnumerable<PulsatorSlotConfig>? slots = null)
+    {
+        InstanceId = instanceId;
+        Services = services ?? throw new ArgumentNullException(nameof(services));
+        _clock = services.Pulse.Clock;
+        _adapterId = adapterId;
+        var saved = (slots ?? []).ToDictionary(s => s.Kind);
+        foreach (var kind in new[] { PulsatorSlotKind.Gateway, PulsatorSlotKind.Upstream, PulsatorSlotKind.Internet })
+        {
+            Slots.Add(new PulsatorSlotViewModel(this, saved.TryGetValue(kind, out var config) ? config : PulsatorSlotConfig.Default(kind)));
+        }
+
+        PlayCommand = new RelayCommand(Play, () => _run != PulsatorRunState.Running && _adapterId is not null);
+        PauseCommand = new RelayCommand(Pause, () => _run == PulsatorRunState.Running);
+        StopCommand = new RelayCommand(Stop, () => _run != PulsatorRunState.Stopped);
+        RefreshAdapters();
+    }
+
+    public Guid InstanceId { get; }
+
+    internal PulsatorServices Services { get; }
+
+    public override string Id => "pulsator:" + InstanceId.ToString("N");
+
+    public override string TypeId => "pulsator";
+
+    public override string Title => _adapter is { } a ? $"Pulsator — {a.Name}" : "Pulsator";
+
+    public override DockZone Zone
+    {
+        get => _zone;
+        set => _zone = value;
+    }
+
+    protected override bool SupportsDocking => false; // 6.5-m1: window only (Workspace docking later in 6.5)
+
+    protected override WidgetMetrics DeclaredMetrics => new(360, 300, 520, 520);
+
+    public ObservableCollection<PulsatorSlotViewModel> Slots { get; } = [];
+
+    public ObservableCollection<NetworkAdapterInfo> AdapterChoices { get; } = [];
+
+    public string? AdapterId
+    {
+        get => _adapterId;
+        set
+        {
+            if (value == _adapterId || value is null)
+            {
+                return;
+            }
+
+            _adapterId = value;
+            _snapshot = null;
+            _lastRead = null;
+            RefreshAdapters();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(Title));
+            ConfigChanged?.Invoke(this, EventArgs.Empty);
+            SyncSlots(); // a different interface: every lease moves (new series), or waits for its address
+        }
+    }
+
+    public string AdapterText => _adapter is { } a ? $"{a.Name} · {_snapshot?.PrimaryAddress?.Address.ToString() ?? "no IPv4 address"}" : "Choose an interface";
+
+    public PulsatorRunState RunState => _run;
+
+    public string RunText => _run switch
+    {
+        PulsatorRunState.Running => "Monitoring",
+        PulsatorRunState.Paused => "Paused (this Pulsator only)",
+        _ => "Stopped — press Play to start",
+    };
+
+    public RelayCommand PlayCommand { get; }
+
+    public RelayCommand PauseCommand { get; }
+
+    public RelayCommand StopCommand { get; }
+
+    /// <summary>Chart history shown (6.5-m1: the existing 15 min RAM history; the full timeline arrives in m3).</summary>
+    public IReadOnlyList<string> HistoryChoices { get; } = ["1 min", "5 min", "15 min"];
+
+    public string HistoryChoice
+    {
+        get => _historyChoice;
+        set
+        {
+            if (SetProperty(ref _historyChoice, HistoryChoices.Contains(value) ? value : "1 min"))
+            {
+                OnPropertyChanged(nameof(History));
+            }
+        }
+    }
+
+    public TimeSpan History => _historyChoice switch
+    {
+        "5 min" => TimeSpan.FromMinutes(5),
+        "15 min" => TimeSpan.FromMinutes(15),
+        _ => TimeSpan.FromMinutes(1),
+    };
+
+    public TimeSpan ChartNow => _clock.Elapsed;
+
+    public PulsatorSlotViewModel Gateway => Slots[0];
+
+    public PulsatorSlotViewModel Upstream => Slots[1];
+
+    public PulsatorSlotViewModel Internet => Slots[2];
+
+    /// <summary>Configuration changed (interface, a slot edited): the application saves the Pulsator layout.</summary>
+    public event EventHandler? ConfigChanged;
+
+    // ----- Commands -------------------------------------------------------------------------------------------------
+
+    public void Play()
+    {
+        if (_adapterId is null || _disposed)
+        {
+            return;
+        }
+
+        _run = PulsatorRunState.Running;
+        RaiseRun();
+        SyncSlots();
+    }
+
+    /// <summary>Pause: the leases stay (consumer pause): nothing is attributed to this Pulsator; other consumers continue.</summary>
+    public void Pause()
+    {
+        if (_run != PulsatorRunState.Running)
+        {
+            return;
+        }
+
+        _run = PulsatorRunState.Paused;
+        RaiseRun();
+        SyncSlots();
+    }
+
+    /// <summary>Stop: every lease is released (the shared streams stop if this was their last consumer).</summary>
+    public void Stop()
+    {
+        _run = PulsatorRunState.Stopped;
+        RaiseRun();
+        SyncSlots();
+    }
+
+    private void RaiseRun()
+    {
+        OnPropertyChanged(nameof(RunState));
+        OnPropertyChanged(nameof(RunText));
+        PlayCommand.RaiseCanExecuteChanged();
+        PauseCommand.RaiseCanExecuteChanged();
+        StopCommand.RaiseCanExecuteChanged();
+    }
+
+    // ----- Tick (application UI tick) -------------------------------------------------------------------------------
+
+    /// <summary>Re-reads the interface state in the background (bounded rate) and keeps the probes in step.</summary>
+    public void Tick()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var now = _clock.Elapsed;
+        if (_reading is { IsCompleted: true } done)
+        {
+            _reading = null;
+            var snapshot = done.IsCompletedSuccessfully ? done.Result : null;
+            if (snapshot != _snapshot)
+            {
+                _snapshot = snapshot;
+                OnPropertyChanged(nameof(AdapterText));
+            }
+        }
+
+        if (_reading is null && _adapterId is { } id && Services.Reader is { } reader && (_lastRead is not { } last || now - last >= Services.ReadInterval))
+        {
+            _lastRead = now;
+            _reading = Task.Run(() => reader.Read(id)); // passive OS read, never a probe
+        }
+
+        SyncSlots();
+        OnPropertyChanged(nameof(ChartNow));
+    }
+
+    private void SyncSlots()
+    {
+        var running = _run != PulsatorRunState.Stopped && _adapterId is not null;
+        var source = _snapshot?.PrimaryAddress?.Address;
+        foreach (var slot in Slots)
+        {
+            slot.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, _adapter?.Name ?? _adapterId ?? string.Empty, source, _snapshot);
+        }
+    }
+
+    internal void OnSlotConfigChanged(PulsatorSlotViewModel slot)
+    {
+        ConfigChanged?.Invoke(this, EventArgs.Empty);
+        SyncSlots();
+    }
+
+    /// <summary>Refreshes the interface choices (adapters that are up first; the selected one is always kept).</summary>
+    public void RefreshAdapters()
+    {
+        var adapters = Services.Adapters();
+        var wanted = adapters.Where(a => a.IsUp || a.Id == _adapterId).ToList();
+        if (!AdapterChoices.SequenceEqual(wanted))
+        {
+            AdapterChoices.Clear();
+            foreach (var adapter in wanted)
+            {
+                AdapterChoices.Add(adapter);
+            }
+        }
+
+        _adapter = adapters.FirstOrDefault(a => string.Equals(a.Id, _adapterId, StringComparison.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(AdapterText));
+        OnPropertyChanged(nameof(Title));
+        PlayCommand.RaiseCanExecuteChanged();
+    }
+
+    // ----- Persistence ----------------------------------------------------------------------------------------------
+
+    public JsonObject ToJson()
+    {
+        var node = new JsonObject
+        {
+            ["id"] = InstanceId.ToString("N"),
+            ["adapterId"] = _adapterId,
+            ["pinned"] = IsPinned,
+            ["hidden"] = IsHidden,
+            ["slots"] = new JsonArray(Slots.Select(s => (JsonNode)s.Config.ToJson()).ToArray()),
+        };
+        if (Bounds is { } b)
+        {
+            node["bounds"] = new JsonObject { ["left"] = b.Left, ["top"] = b.Top, ["width"] = b.Width, ["height"] = b.Height };
+        }
+
+        return node;
+    }
+
+    /// <summary>Restores a saved Pulsator (stopped: monitoring never resumes by itself). Invalid parts fall back to defaults.</summary>
+    public static PulsatorViewModel? FromJson(JsonNode? node, PulsatorServices services)
+    {
+        if (node is not JsonObject o || o["id"] is not JsonValue idValue || !idValue.TryGetValue(out string? idText) || !Guid.TryParse(idText, out var id))
+        {
+            return null;
+        }
+
+        var adapterId = o["adapterId"] is JsonValue a && a.TryGetValue(out string? adapter) ? adapter : null;
+        var slots = new List<PulsatorSlotConfig>();
+        var saved = o["slots"] as JsonArray;
+        foreach (var kind in new[] { PulsatorSlotKind.Gateway, PulsatorSlotKind.Upstream, PulsatorSlotKind.Internet })
+        {
+            var match = saved?.OfType<JsonObject>().FirstOrDefault(s => s["kind"] is JsonValue k && k.TryGetValue(out string? text) && text == kind.ToString());
+            slots.Add(PulsatorSlotConfig.FromJson(kind, match));
+        }
+
+        var vm = new PulsatorViewModel(id, adapterId, services, slots)
+        {
+            IsPinned = o["pinned"] is JsonValue p && p.TryGetValue(out bool pinned) && pinned,
+            Bounds = o["bounds"] is JsonObject bounds ? WorkspaceLayout.ReadBounds(bounds) : null,
+        };
+        var hidden = o["hidden"] is JsonValue h && h.TryGetValue(out bool isHidden) && isHidden;
+        vm.LoadPresentation(floating: true, recalled: false, hidden: hidden, minimized: false);
+        return vm;
+    }
+
+    /// <summary>Close: monitoring of this Pulsator stops (asks first while it runs).</summary>
+    protected override bool TryPrepareClose() =>
+        _run == PulsatorRunState.Stopped
+        || Services.Confirm($"Close this Pulsator ({_adapter?.Name ?? "no interface"})? Its monitoring stops; its probe settings are discarded.");
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        foreach (var slot in Slots)
+        {
+            slot.Release();
+        }
+    }
+}

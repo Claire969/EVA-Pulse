@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- EVA Pulse desktop application: WPF views, chart control, notification-area icon. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Windows Forms is used only for the notification-area icon (NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Explicit usings: WPF and Windows Forms share type names (Application, MessageBox, Color...). -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>EvaPulse.App</RootNamespace>
+    <AssemblyName>EvaPulse</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WFO0003 is a Windows Forms rule (use Application.SetHighDpiMode instead of the manifest). This is a WPF
+         application: WinForms only provides the NotifyIcon and Application.Run is never called, so the WinForms API
+         would not apply. WPF reads Per-Monitor V2 awareness from the manifest, which must stay. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- Explorer / taskbar icon (project icon pack (generated artwork), 16–256 px). -->
+    <ApplicationIcon>Assets\Icons\EvaPulse.ico</ApplicationIcon>
+    <Description>EVA Pulse — Network Monitoring Tools</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Window and notification-area icons, loaded from the assembly (works in a single-file portable build). -->
+    <Resource Include="Assets\Icons\*.ico" />
+    <!-- Native WPF splash: shown by the generated Main before WPF starts, closed as soon as the
+         main window is loaded. No artificial delay. -->
+    <SplashScreen Include="Assets\Splash\Splash.png" />
+    <!-- IEEE manufacturer listings (downloaded with tools\Update-MacVendors.ps1), read at start-up. -->
+    <None Update="MacVendors\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EvaPulse.Core\EvaPulse.Core.csproj" />
+    <ProjectReference Include="..\EvaPulse.Platform.Windows\EvaPulse.Platform.Windows.csproj" />
+    <ProjectReference Include="..\EvaPulse.Presentation\EvaPulse.Presentation.csproj" />
+    <!-- Phase 6.2: elevated IPv4 helper, copied next to EvaPulse.exe (started only through UAC, one change at a time). -->
+    <ProjectReference Include="..\EvaPulse.NetConfig\EvaPulse.NetConfig.csproj" />
+  </ItemGroup>
+
+</Project>

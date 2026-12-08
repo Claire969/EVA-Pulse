@@ -1,0 +1,214 @@
+<Window x:Class="EvaPulse.App.Ipv4EditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title, StringFormat='EVA Pulse — {0}'}"
+        Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
+        Width="760" Height="720" MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BackgroundBrush}"
+        Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True">
+
+    <Window.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,4,10,4" />
+        </Style>
+        <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <DataTemplate x:Key="ErrorLine">
+            <TextBlock Text="{Binding}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
+        </DataTemplate>
+        <DataTemplate x:Key="WarningLine">
+            <TextBlock Text="{Binding}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
+        </DataTemplate>
+        <DataTemplate x:Key="NoteLine">
+            <TextBlock Text="{Binding}" Foreground="{StaticResource CyanBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel Margin="12">
+        <!-- Exact target (fixed for the life of this dialog) and current state -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="10,8" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Label}" Text="TARGET ADAPTER (fixed for this dialog)" FontSize="10" />
+                <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding TargetText}" TextWrapping="Wrap" TextTrimming="None" />
+                <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}">
+                    <Run Text="{Binding TargetState, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding TargetGuid, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" />
+                </TextBlock>
+                <TextBlock Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap" TextTrimming="None">
+                    <Run Text="Now: " Foreground="{StaticResource TextSecondaryBrush}" /><Run Text="{Binding CurrentText, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding Ipv6Note}" />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <!-- ===== Step 1: edit the draft ===== -->
+                <StackPanel Visibility="{Binding IsEditing, Converter={StaticResource VisibleWhen}}">
+                    <DockPanel Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Left" Content="_Use current DHCP configuration" Command="{Binding UseCurrentCommand}" Padding="10,3"
+                                ToolTip="Copies the address, mask, gateway and DNS servers in use into a static draft. Nothing is changed on the network." />
+                        <TextBlock Margin="10,0,0,0" Style="{StaticResource Label}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="Then usually only the last part of the address changes." />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteLine}" Focusable="False" Margin="0,0,0,6" />
+
+                    <CheckBox Content="_Obtain an IPv4 address automatically (DHCP)" IsChecked="{Binding AddressAutomatic}" Margin="0,4" />
+                    <Grid Margin="20,2,0,6" IsEnabled="{Binding IsStatic}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="IPv4 address" />
+                        <TextBox x:Name="AddressBox" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="IPv4 address" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                            <Button Content="_Check address" Command="{Binding CheckAddressCommand}" Padding="8,2" VerticalAlignment="Center"
+                                    ToolTip="Best effort: one ARP request on the current link (never a scan). No answer does not prove the address is free." />
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding CheckText}"
+                                   TextWrapping="Wrap" TextTrimming="None" Visibility="{Binding CheckText, Converter={StaticResource VisibleWhen}}" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Subnet mask or prefix" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding PrefixText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Subnet mask or prefix" ToolTip="255.255.255.0, /24 or 24" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" Margin="8,0,0,0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                   Text="{Binding SubnetText}" TextWrapping="Wrap" TextTrimming="None" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Default gateway" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding GatewayText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Default gateway" ToolTip="Leave empty for no gateway (isolated equipment)" />
+                        <TextBlock Grid.Row="3" Grid.Column="2" Margin="8,0,0,0" Style="{StaticResource Label}" VerticalAlignment="Center" Text="empty = none" />
+                        <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="Gateway metric" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding GatewayMetricText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Gateway metric" ToolTip="Leave empty for Windows' automatic metric" />
+                        <TextBlock Grid.Row="4" Grid.Column="2" Margin="8,0,0,0" Style="{StaticResource Label}" VerticalAlignment="Center" Text="empty = automatic" />
+                    </Grid>
+
+                    <CheckBox Content="Obtain _DNS server addresses automatically" IsChecked="{Binding DnsAutomatic}" IsEnabled="{Binding CanUseAutomaticDns}" Margin="0,4"
+                              ToolTip="Only possible with an automatic address (Windows does not get DNS servers from DHCP for a static address)" />
+                    <DockPanel Margin="20,2,0,6" IsEnabled="{Binding IsDnsManual}">
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Text="DNS servers&#x0a;(one per line)" />
+                        <TextBox Style="{StaticResource Field}" Height="72" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"
+                                 Text="{Binding DnsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="DNS servers"
+                                 ToolTip="IPv4 DNS servers in order of preference; empty = no DNS server (isolated equipment)" />
+                    </DockPanel>
+
+                    <ItemsControl ItemsSource="{Binding Errors}" ItemTemplate="{StaticResource ErrorLine}" Focusable="False" Margin="0,4,0,0" />
+                    <ItemsControl ItemsSource="{Binding Warnings}" ItemTemplate="{StaticResource WarningLine}" Focusable="False" Margin="0,4,0,0" />
+
+                    <DockPanel Margin="0,10,0,0" Visibility="{Binding CanSaveProfile, Converter={StaticResource VisibleWhen}}">
+                        <Button DockPanel.Dock="Right" Content="Save as _profile" Command="{Binding SaveProfileCommand}" Padding="8,2" Margin="6,0,0,0"
+                                ToolTip="Keeps this draft as a named profile. Nothing is applied." />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource FieldLabel}" Text="Profile name" />
+                        <TextBox Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" AutomationProperties.Name="Profile name" />
+                    </DockPanel>
+                    <TextBlock FontSize="11" Foreground="{StaticResource CyanBrush}" Text="{Binding ProfileText}" TextWrapping="Wrap" TextTrimming="None"
+                               Visibility="{Binding ProfileText, Converter={StaticResource VisibleWhen}}" />
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button Content="_Review…" Command="{Binding ReviewCommand}" Style="{StaticResource PrimaryButton}" Padding="14,4" IsDefault="True" />
+                        <Button Content="Cancel" Command="{Binding CloseCommand}" Padding="14,4" Margin="8,0,0,0" IsCancel="True" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- ===== Step 2: review before / after and confirm ===== -->
+                <StackPanel Visibility="{Binding IsReviewing, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock Style="{StaticResource Label}" Text="REVIEW — nothing has been changed yet" FontSize="10" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Diff}" Focusable="False" Grid.IsSharedSizeScope="True">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Field" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Field}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Before}" TextWrapping="Wrap" TextTrimming="None" />
+                                    <TextBlock Grid.Column="2" Text="  →  " Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="After" Grid.Column="3" Text="{Binding After}" TextWrapping="Wrap" TextTrimming="None" />
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Changed}" Value="True">
+                                        <Setter TargetName="After" Property="Foreground" Value="{StaticResource CyanBrush}" />
+                                        <Setter TargetName="After" Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Warnings}" ItemTemplate="{StaticResource WarningLine}" Focusable="False" Margin="0,8,0,0" />
+
+                    <!-- Pre-write address check: local duplicates, then one ping + one ARP on this interface's link -->
+                    <Border Margin="0,8,0,0" Padding="8,4" CornerRadius="6" BorderThickness="1" Visibility="{Binding ConflictText, Converter={StaticResource VisibleWhen}}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ConflictBlocks}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding NeedsConflictAck}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{StaticResource WarningBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding ConflictText}" TextWrapping="Wrap" TextTrimming="None" />
+                    </Border>
+                    <CheckBox Margin="0,6,0,0" IsChecked="{Binding ConflictAck}" Visibility="{Binding NeedsConflictAck, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock TextWrapping="Wrap" TextTrimming="None" Text="The address could not be verified. I want to proceed anyway (a conflict is possible)." />
+                    </CheckBox>
+
+                    <CheckBox Margin="0,8,0,0" IsChecked="{Binding LeaseAck}" Visibility="{Binding NeedsLeaseAck, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock TextWrapping="Wrap" TextTrimming="None" Text="I understand this is the address currently leased by DHCP and that it can conflict unless it is reserved or outside the DHCP pool." />
+                    </CheckBox>
+                    <CheckBox Margin="0,6,0,0" IsChecked="{Binding RouteAck}" Visibility="{Binding NeedsRouteAck, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock TextWrapping="Wrap" TextTrimming="None" Text="I understand the default gateway (default route) changes and that connections through it may drop." />
+                    </CheckBox>
+                    <CheckBox Margin="0,6,0,0" IsChecked="{Binding DhcpAck}" Visibility="{Binding NeedsDhcpAck, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock TextWrapping="Wrap" TextTrimming="None" Text="I want to replace the static configuration by DHCP (the address may change or stay self-assigned if no DHCP server answers)." />
+                    </CheckBox>
+
+                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Label}" TextWrapping="Wrap" TextTrimming="None"
+                               Text="Apply asks Windows for administrator permission (UAC) for this change only. Monitoring pauses during the change and restarts with new measurement contexts; connectivity may be briefly interrupted. If a step fails, the previous configuration is restored automatically and read back." />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button Content="_Back" Command="{Binding BackCommand}" Padding="14,4" />
+                        <Button Content="_Apply" Command="{Binding ApplyCommand}" Style="{StaticResource PrimaryButton}" Padding="14,4" Margin="8,0,0,0" />
+                        <Button Content="Cancel" Command="{Binding CloseCommand}" Padding="14,4" Margin="8,0,0,0" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- ===== Step 3: applying ===== -->
+                <StackPanel Visibility="{Binding IsApplying, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock FontSize="14" Text="{Binding ResultText}" TextWrapping="Wrap" TextTrimming="None" />
+                    <ProgressBar IsIndeterminate="True" Height="4" Margin="0,8,0,0" />
+                </StackPanel>
+
+                <!-- ===== Step 4: result and read-back ===== -->
+                <StackPanel Visibility="{Binding IsDone, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding ResultText}" TextWrapping="Wrap" TextTrimming="None" />
+                    <TextBlock Margin="0,8,0,0" Style="{StaticResource Label}" Text="READ BACK FROM WINDOWS" FontSize="10"
+                               Visibility="{Binding AfterText, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Text="{Binding AfterText}" TextWrapping="Wrap" TextTrimming="None" Visibility="{Binding AfterText, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Margin="0,8,0,0" Style="{StaticResource Label}" Text="STEPS" FontSize="10" Visibility="{Binding StepsText, Converter={StaticResource VisibleWhen}}" />
+                    <TextBox Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource TextBrush}"
+                             FontFamily="Cascadia Mono, Consolas" FontSize="11" TextWrapping="Wrap" Text="{Binding StepsText, Mode=OneWay}"
+                             Visibility="{Binding StepsText, Converter={StaticResource VisibleWhen}}" />
+                    <Button HorizontalAlignment="Right" Margin="0,12,0,0" Content="Close" Command="{Binding CloseCommand}" Padding="14,4" IsDefault="True" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -1,0 +1,174 @@
+<UserControl x:Class="EvaPulse.App.Views.PulsatorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:EvaPulse.App.Views"
+             xmlns:controls="clr-namespace:EvaPulse.App.Controls"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+             MinWidth="340" VerticalAlignment="Top"
+             AutomationProperties.Name="Pulsator">
+    <!--
+        Phase 6.5-m1 — Pulsator (DataContext: PulsatorViewModel). Interface, Play / Pause / Stop, three editable probes
+        (Gateway green, Upstream amber, Internet cyan) with their statistics, and the live chart (15 min RAM history;
+        the full timeline arrives in m3). Opening or hiding this view sends nothing.
+    -->
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="PulsePanel" Color="#101820" />
+        <SolidColorBrush x:Key="PulseTile" Color="#1B2733" />
+        <SolidColorBrush x:Key="PulseBorder" Color="#344454" />
+        <SolidColorBrush x:Key="SlotGateway" Color="#71D9A0" />
+        <SolidColorBrush x:Key="SlotUpstream" Color="#E8B45E" />
+        <SolidColorBrush x:Key="SlotInternet" Color="#55CBD8" />
+        <Style x:Key="Small" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="ChromeButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Padding" Value="10,2" />
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        </Style>
+
+        <!-- One probe card; the colour bar is set by the container below (Gateway / Upstream / Internet). -->
+        <DataTemplate x:Key="SlotCard">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Edit" Command="{Binding EditCommand}" Padding="8,0"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Edit this probe" />
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding Label}" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Margin="8,2,0,0" FontSize="11" Text="{Binding StateText}" Foreground="{StaticResource TextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding StateText}" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Small}">
+                    <Run Text="{Binding TargetText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Method, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Small}" Text="{Binding CadenceText}" />
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Small}" Margin="0,0,8,0" Text="Last" />
+                    <TextBlock Grid.Column="1" FontSize="14" FontWeight="SemiBold" Text="{Binding LastText}" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource Small}" Margin="0,0,8,0" Text="Min / avg / max" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" FontSize="11" Text="{Binding MinAvgMax}" Foreground="{StaticResource TextBrush}" ToolTip="Last 60 s" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource Small}" Margin="0,0,8,0" Text="Jitter" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" FontSize="11" Text="{Binding Jitter}" Foreground="{StaticResource TextBrush}" ToolTip="Last 60 s" />
+                    <TextBlock Grid.Row="3" Style="{StaticResource Small}" Margin="0,0,8,0" Text="Loss" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" FontSize="11" Text="{Binding RollingLoss}" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding SessionLoss}" />
+                </Grid>
+                <TextBlock Style="{StaticResource Small}" Text="{Binding RouteText}" />
+
+                <!-- Editor -->
+                <Border Margin="0,6,0,0" Padding="8" BorderBrush="{StaticResource PulseBorder}" BorderThickness="1" CornerRadius="5"
+                        Visibility="{Binding IsEditing, Converter={StaticResource VisibleWhen}}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Small}" Margin="0,4,8,0" Text="Label" />
+                            <TextBox Grid.Column="1" Margin="0,2" Text="{Binding EditLabel, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Probe label" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Target (IPv4)" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2" Text="{Binding EditTarget, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Empty = automatic (gateway of this interface; Internet: 1.1.1.1). For a DNS check: the resolver."
+                                     AutomationProperties.Name="Target address, empty for automatic" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Protocol" />
+                            <CheckBox Grid.Row="2" Grid.Column="1" Margin="0,4" IsChecked="{Binding EditDns}"
+                                      Content="DNS check (a real DNS query to the target as resolver — not a ping)" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Grid.Row="3" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Query name" />
+                            <TextBox Grid.Row="3" Grid.Column="1" Margin="0,2" Text="{Binding EditQuery, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding EditDns}" AutomationProperties.Name="DNS query name" />
+                            <TextBlock Grid.Row="4" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Timeout (ms)" />
+                            <TextBox Grid.Row="4" Grid.Column="1" Margin="0,2" Text="{Binding EditTimeout, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Timeout in milliseconds" />
+                            <TextBlock Grid.Row="5" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Cadence (ms)" />
+                            <TextBox Grid.Row="5" Grid.Column="1" Margin="0,2" Text="{Binding EditInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Cadence in milliseconds" />
+                        </Grid>
+                        <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Text="{Binding EditError}"
+                                   Visibility="{Binding EditError, Converter={StaticResource VisibleWhen}}" />
+                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
+                            <Button Style="{StaticResource ChromeButton}" Content="Apply" Command="{Binding ApplyEditCommand}" />
+                            <Button Style="{StaticResource ChromeButton}" Content="Cancel" Command="{Binding CancelEditCommand}" />
+                            <Button Style="{StaticResource ChromeButton}" Content="Restore default" Command="{Binding RestoreDefaultCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border Background="{StaticResource PulsePanel}" BorderBrush="{StaticResource PulseBorder}" BorderThickness="1" CornerRadius="8">
+        <StackPanel Margin="10,6,10,10">
+            <!-- Header: grip (caption), title, standard actions -->
+            <DockPanel>
+                <Path Margin="0,0,6,0" Style="{StaticResource IconPath}" Data="{StaticResource Icon.Grip}" StrokeThickness="2.2"
+                      Stroke="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" ToolTip="Drag to move" />
+                <views:ModuleHeaderActions x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <views:ModuleHeaderActions.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="_Play" Command="{Binding PlayCommand}" />
+                            <MenuItem Header="P_ause" Command="{Binding PauseCommand}" />
+                            <MenuItem Header="_Stop" Command="{Binding StopCommand}" />
+                        </ContextMenu>
+                    </views:ModuleHeaderActions.ContextMenu>
+                </views:ModuleHeaderActions>
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Heartbeat}" Stroke="{StaticResource CyanBrush}" VerticalAlignment="Center" />
+                <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Text="PULSATOR" Foreground="{StaticResource TextBrush}" />
+            </DockPanel>
+
+            <!-- Interface and monitoring controls -->
+            <DockPanel Margin="0,8,0,0">
+                <ComboBox DockPanel.Dock="Left" MinWidth="150" ItemsSource="{Binding AdapterChoices}" SelectedValuePath="Id"
+                          SelectedValue="{Binding AdapterId}" shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Interface">
+                    <!-- r1: explicit template (the selection box showed the raw NetworkAdapterInfo record) -->
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource ChromeButton}" Content="▶ Play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play monitoring" />
+                    <Button Style="{StaticResource ChromeButton}" Content="❚❚ Pause" Command="{Binding PauseCommand}" AutomationProperties.Name="Pause monitoring" />
+                    <Button Style="{StaticResource ChromeButton}" Content="■ Stop" Command="{Binding StopCommand}" AutomationProperties.Name="Stop monitoring" Margin="0" />
+                </StackPanel>
+                <TextBlock />
+            </DockPanel>
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource Small}">
+                <Run Text="{Binding AdapterText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RunText, Mode=OneWay}" />
+            </TextBlock>
+
+            <!-- Three probes -->
+            <Border Margin="0,8,0,0" Padding="8" Background="{StaticResource PulseTile}" CornerRadius="5" BorderBrush="{StaticResource SlotGateway}" BorderThickness="3,0,0,0">
+                <ContentPresenter Content="{Binding Gateway}" ContentTemplate="{StaticResource SlotCard}" />
+            </Border>
+            <Border Margin="0,6,0,0" Padding="8" Background="{StaticResource PulseTile}" CornerRadius="5" BorderBrush="{StaticResource SlotUpstream}" BorderThickness="3,0,0,0">
+                <ContentPresenter Content="{Binding Upstream}" ContentTemplate="{StaticResource SlotCard}" />
+            </Border>
+            <Border Margin="0,6,0,0" Padding="8" Background="{StaticResource PulseTile}" CornerRadius="5" BorderBrush="{StaticResource SlotInternet}" BorderThickness="3,0,0,0">
+                <ContentPresenter Content="{Binding Internet}" ContentTemplate="{StaticResource SlotCard}" />
+            </Border>
+
+            <!-- Live chart (existing RAM history, ≤ 15 min) -->
+            <DockPanel Margin="0,10,0,2">
+                <ComboBox DockPanel.Dock="Right" Width="90" ItemsSource="{Binding HistoryChoices}" SelectedItem="{Binding HistoryChoice}"
+                          shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Chart history" />
+                <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center"
+                           Text="Latency (ms) · green gateway · amber upstream · cyan Internet · up to 15 min kept in memory" />
+            </DockPanel>
+            <controls:LatencyChart Height="170" Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
+                                   GatewayBrush="{StaticResource SlotGateway}" DnsBrush="{StaticResource SlotUpstream}" InternetBrush="{StaticResource SlotInternet}"
+                                   GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
+                                   InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}" History="{Binding History}"
+                                   EmptyText="Press Play to start this Pulsator" AutomationProperties.Name="Pulsator latency chart" />
+        </StackPanel>
+    </Border>
+</UserControl>

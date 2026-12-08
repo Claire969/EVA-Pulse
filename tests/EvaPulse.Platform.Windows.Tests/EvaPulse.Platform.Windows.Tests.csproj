@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Windows tests: pure parsers plus local integration tests of the real probes
+    (ICMP to 127.0.0.1 / ::1, DNS against a fake server on loopback). No Internet access needed,
+    no admin rights, nothing changed on the machine.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>EvaPulse.Platform.Windows.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EvaPulse.Core\EvaPulse.Core.csproj" />
+    <ProjectReference Include="..\..\src\EvaPulse.Platform.Windows\EvaPulse.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

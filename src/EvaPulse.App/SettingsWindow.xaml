@@ -1,0 +1,137 @@
+<Window x:Class="EvaPulse.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EVA Pulse — Settings"
+        Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
+        Width="560" SizeToContent="Height" MaxHeight="820"
+        ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BackgroundBrush}"
+        Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True"
+        FocusManager.FocusedElement="{Binding ElementName=FirstField}">
+
+    <Window.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Label}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="12">
+        <!-- Buttons -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="_Reset to defaults" Command="{Binding ResetCommand}"
+                    ToolTip="Restores default values in this form (the monitored adapter is kept). Nothing is saved until Apply." />
+            <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" />
+            <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="_Apply" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="OnApply" />
+        </DockPanel>
+
+        <!-- Validation errors -->
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,8,0,0" BorderBrush="{StaticResource ErrorBrush}"
+                Visibility="{Binding HasErrors, Converter={StaticResource VisibleWhen}}">
+            <ItemsControl ItemsSource="{Binding Errors}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding StringFormat='• {0}'}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" TextTrimming="None" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <!-- Probes -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.ColumnSpan="2" Style="{StaticResource SectionTitle}" Text="PROBES" />
+
+                        <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="Enabled" />
+                        <WrapPanel Grid.Row="1" Grid.Column="1" Margin="0,4">
+                            <CheckBox x:Name="FirstField" IsChecked="{Binding GatewayProbe}" Content="Gateway" />
+                            <CheckBox IsChecked="{Binding InternetProbe}" Content="Internet" />
+                            <CheckBox IsChecked="{Binding DnsProbe}" Content="DNS" />
+                        </WrapPanel>
+
+                        <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="ICMP interval (ms)" />
+                        <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,2" ItemsSource="{Binding IcmpIntervalOptions}" SelectedItem="{Binding IcmpIntervalMs}"
+                                  AutomationProperties.Name="ICMP interval in milliseconds" />
+
+                        <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="DNS interval (ms)" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding DnsIntervalMs, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="DNS interval in milliseconds" />
+
+                        <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="Timeout (ms)" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding TimeoutMs, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Timeout in milliseconds" />
+
+                        <TextBlock Grid.Row="5" Style="{StaticResource FieldLabel}" Text="Internet target (IP)" />
+                        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding InternetTarget, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Internet target IP address" />
+
+                        <TextBlock Grid.Row="6" Style="{StaticResource FieldLabel}" Text="Gateway override (IP)" />
+                        <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding GatewayOverride, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Leave empty to use the adapter's default gateway" AutomationProperties.Name="Gateway override" />
+
+                        <TextBlock Grid.Row="7" Style="{StaticResource FieldLabel}" Text="DNS server override (IP)" />
+                        <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding DnsServerOverride, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Leave empty to use the adapter's first DNS server" AutomationProperties.Name="DNS server override" />
+
+                        <TextBlock Grid.Row="8" Style="{StaticResource FieldLabel}" Text="DNS query name" />
+                        <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding DnsQueryName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="DNS query name" />
+                    </Grid>
+                </Border>
+
+                <!-- Diagnostics -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.ColumnSpan="2" Style="{StaticResource SectionTitle}" Text="DIAGNOSTICS" />
+
+                        <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="Failures before 'not responding'" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding FailureThreshold, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Consecutive failure threshold" />
+
+                        <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Degraded above (% loss)" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DegradedPercent, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Degraded loss percentage" />
+
+                        <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Minimum samples" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding DegradedMinimumSamples, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Minimum samples before degraded" />
+                    </Grid>
+                </Border>
+
+                <!-- Display and privacy -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="DISPLAY AND PRIVACY" />
+                        <DockPanel Margin="0,2">
+                            <TextBlock Width="190" Style="{StaticResource FieldLabel}" Text="Default chart history (s)" />
+                            <ComboBox ItemsSource="{Binding ChartHistoryOptions}" SelectedItem="{Binding ChartHistorySeconds}" AutomationProperties.Name="Default chart history in seconds" />
+                        </DockPanel>
+                        <CheckBox Margin="0,8,0,0" IsChecked="{Binding PublicIp}" Content="Look up the public IP address (HTTPS request to api.ipify.org)" />
+                        <TextBlock Margin="22,0,0,0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="Off by default. When on, one request at start and after a network change, cached 5 minutes. Nothing else ever leaves this computer." />
+                        <CheckBox Margin="0,8,0,0" IsChecked="{Binding AudibleAlert}" Content="Audible alert setting (stored; not used by this version)" />
+                    </StackPanel>
+                </Border>
+
+                <!-- File -->
+                <Border Style="{StaticResource Card}" Margin="0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="SETTINGS FILE" />
+                        <TextBlock Style="{StaticResource Value}" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding LocationText}" TextWrapping="Wrap" TextTrimming="None" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
