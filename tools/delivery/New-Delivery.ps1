@@ -181,6 +181,8 @@ foreach ($file in 'EvaPulse.exe', 'EvaPulse.dll', 'EvaPulse.NetConfig.exe', 'Eva
 
 $appFiles = @(Get-ChildItem $app -Recurse -File)
 $srcFiles = @(Get-ChildItem $src -Recurse -File)
+$resultFiles = @(Get-ChildItem $results -File | Sort-Object Name | ForEach-Object Name)
+$rootFiles = @('README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'BUILD-MANIFEST.json')
 $manifest = [ordered]@{
     name = $name
     product = $release.product
@@ -208,6 +210,8 @@ $manifest = [ordered]@{
         bytes = ($appFiles | Measure-Object -Property Length -Sum).Sum
         sha256 = $hashes
     }
+    testResults = $resultFiles
+    root = $rootFiles
     source = [ordered]@{
         files = $srcFiles.Count
         bytes = ($srcFiles | Measure-Object -Property Length -Sum).Sum
@@ -218,6 +222,13 @@ $json = $manifest | ConvertTo-Json -Depth 6
 [IO.File]::WriteAllText((Join-Path $out 'BUILD-MANIFEST.json'), $json, [Text.UTF8Encoding]::new($false))
 
 $total = (Get-ChildItem $out -Recurse -File | Measure-Object -Property Length -Sum).Sum
+$count = @(Get-ChildItem $out -Recurse -File).Count
+$expected = $appFiles.Count + $srcFiles.Count + $resultFiles.Count + $rootFiles.Count
+if ($count -ne $expected) {
+    Stop-Delivery "the folder holds $count files, $expected expected (Application + Source + TestResults + root)"
+}
+
+Write-Output "::notice title=Delivery layout::$count files — Application/ $($appFiles.Count) · Source/ $($srcFiles.Count) · TestResults/ $($resultFiles -join ', ') · root: $($rootFiles -join ', ')"
 $mb = [Math]::Round($total / 1MB, 2)
 Write-Output "::notice title=Delivery::$name — commit $commit — $($appFiles.Count) application files, $($srcFiles.Count) source files, $($suites.Count) TRX — $mb MB uncompressed"
 if ($env:GITHUB_OUTPUT) {
