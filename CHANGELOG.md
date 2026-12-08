@@ -5,6 +5,51 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Fixed — Phase 6.5-r5.4 addendum: bounded Workspace
+- **The Workspace is a finite space.** Before, the zones area took a minimum width = for every zone, its widest
+  module's minimum width ÷ the zone's share (r5.1 kept this width rule). A module wider than its zone (for example a
+  window dropped into a narrow zone) therefore made the whole canvas wider than the window, with a global horizontal
+  scroll bar; separators were then limited against that enlarged canvas, so the layout could not be brought back. Now
+  the zones always fill exactly the visible area (no global scroll bars, the canvas never grows on either axis):
+  - a zone narrower than its widest module first **borrows width from a directly adjacent empty zone of the same row**
+    (the r5.1 local rule, now on both axes: one local separator, never welded or shared, every other zone and separator
+    unchanged, the donor keeps its small minimum; temporary, never saved);
+  - otherwise the zone's content keeps its useful width and **scrolls inside the zone** (headers and actions reachable);
+    a note says "Some modules have less room than they need: they scroll inside their zone";
+  - resizes, monitor / DPI changes and restored layouts are projected from the saved shares (no drift; temporary
+    adaptation never saved); a previously oversized saved layout loads bounded and its separators move again — no reset.
+
+### Added — Phase 6.5-r5.4: Space Shipyard (theme editor)
+- **Space Shipyard** (new single module, Module Kit path; wrench icon; "Theme Editor — Create and customize EVA Pulse
+  themes"): opened from the Theme Gallery (Space Shipyard… button, Edit in Space Shipyard on any card, module menu) and
+  the Modules menu; no new Dock tile. Opens as a resizable window (two columns from ~720 DIPs: settings left, previews
+  right; one column with local scrolling below, also when docked).
+- **Draft of a theme:** source (official or personal), name, author. Official themes are never written: saving an
+  official source creates a new personal theme; "Save" updates a personal source in place (same id). Save, Save as new,
+  Save & apply (saving is not applying), Export (the draft, not saved), Reset to source and Discard (ask first when
+  changed). The state line says source, draft, applied theme and test in words.
+- **Colours:** the 25 schema-1 keys in groups (surfaces, lines, text, accent, status, series) with swatch, hex box,
+  Required / Override / Derived, "derive again" for an override and "revert to source"; an HSL picker for the selected
+  colour. Changing a required colour recomputes every colour that is not overridden. **Appearance:** the six schema-1
+  values with their ranges, units and defaults. Every value is validated by the same builder as files
+  (`ThemeFile.Build`); problems (contrast pairs, ranges, name) are listed; an invalid draft cannot be saved or tested
+  and the previews keep the last valid draft. Typography and per-module settings are not part of schema 1 and are not
+  offered.
+- **Live previews** (illustrative data, documentation addresses 192.0.2.x): Dock icons (shown with glow, hidden, activity
+  dot), WiFi Comms dial, IP Navigator rows, Probe Launcher orbit with satellites (decorative rotation; still with
+  animations off), Pulsator chart series, buttons, text box and tooltip. They use the draft's resources scoped to the
+  preview (the application's theme is untouched), rebuilt after a short pause while a slider moves.
+- **Test on Workspace:** applies the valid draft to every window temporarily through the theme service (one session;
+  never saved; follows the draft after slider drags pause). Stop from the editor, the Gallery banner or the Dock's TEST
+  button (shown only during a test). A Gallery choice ends the test and wins; closing the editor, Discard or quitting
+  ends it; a restart shows the saved theme.
+- **Files:** a theme file now keeps the colours the theme states (required + overrides) — derived ones are derived again
+  by the reader, so the palette and the overrides read back identically.
+- **Polish:** Probe Launcher orbit tracks use the theme's `muted` colour (contrast-checked, adjustable) instead of a
+  faint border. Pulsator adapter selector: it showed an empty box when the saved id differed in spelling (case) from the
+  adapter's id, or after a list refresh; the selector now uses the adapter's own id and is re-synchronised after every
+  read (a missing selected adapter stays listed as last known).
+
 ### Added — Development tool: Ship Update (6.5-r5.3-ship1, Kura's request; not for the published release)
 - `tools/dev/Update-EvaPulse.ps1` (+ `.cmd` launcher): installs the newest green GitHub build of EVA-Pulse over the local
   copy and restarts it with the same settings. Uses the GitHub CLI signed in with your own account (no token stored);

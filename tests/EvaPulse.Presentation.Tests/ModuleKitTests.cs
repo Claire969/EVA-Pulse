@@ -22,7 +22,8 @@ public sealed class ModuleKitTests
         var vm = harness.ViewModel;
 
         // only types with a factory open through the generic path (r5.3: the Theme Gallery joined the sample)
-        Assert.Equal(new[] { ModuleKitSampleViewModel.ModuleTypeId, EvaPulse.Presentation.Themes.ThemeGalleryViewModel.ModuleTypeId },
+        Assert.Equal(new[] { ModuleKitSampleViewModel.ModuleTypeId, EvaPulse.Presentation.Themes.ThemeGalleryViewModel.ModuleTypeId,
+            EvaPulse.Presentation.Themes.ThemeEditorViewModel.ModuleTypeId },
             vm.ModuleKit.Catalogue.Select(e => e.TypeId));
         var entry = vm.ModuleKit.Catalogue[0];
         Assert.True(entry.OpenCommand.CanExecute(entry.TypeId));

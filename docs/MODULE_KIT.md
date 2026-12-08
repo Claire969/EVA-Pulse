@@ -112,6 +112,10 @@ Themes (r5.3): use the theme's resource keys through `DynamicResource` (`Deck.*`
 that draws reads `Palette` and redraws on `Palette.Changed` while loaded. A module that needs the theme service gets it
 from `ModuleServices.Themes`.
 
+Theme editing (r5.4): edit themes only through `ThemeFile.Build` and `ThemeService` (`Save`, `BeginPreview` /
+`EndPreview`); never write an official theme, never apply globally without an explicit user action, and scope preview
+resources to the preview element.
+
 ## Extension points and limits (this version)
 
 - Pulse Dock tiles for AP, IP, Probe Launcher and Pulsator remain dedicated. New modules appear in the **Modules** menu.

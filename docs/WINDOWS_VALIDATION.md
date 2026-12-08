@@ -999,3 +999,33 @@ below needs a real Windows machine.
       new build is installed and EVA Pulse reopens with the same layout and settings; decline: it reopens unchanged.
 - [ ] On a computer without GitHub CLI: the script installs it (winget) and opens the sign-in once; next time it skips.
 
+## 42. Phase 6.5-r5.4 — Space Shipyard
+
+CI tests the editor's rules (draft isolation, overrides, validation, save / update / export, the reversible test, state
+preservation). Real rendering, pickers, keyboard and DPI need Windows:
+
+- [ ] Open from the Gallery (button, card "Edit in Space Shipyard"), from Modules; window resizable; two columns wide,
+      one column narrow and when docked; local scrolling; keyboard reaches every control (Tab, sliders with arrows).
+- [ ] Colours: swatch selects; the HSL picker and the hex box change the colour; Required / Override / Derived words;
+      derive again; revert; a contrast problem is listed and blocks Save / Test.
+- [ ] Previews follow at once (sliders smooth), in all three source themes; orbit still with animations off.
+- [ ] Test on Workspace: every window, detached ones included, takes the draft; Stop from the editor, the Gallery banner
+      and the Dock TEST button; choose a theme in the Gallery during a test: it wins; close the editor during a test:
+      back to the saved theme; restart during a test: the saved theme.
+- [ ] During a test: IP draft, adapters, modes, monitoring, Pulsator and history unchanged; no layout drift after
+      several radius / spacing changes.
+- [ ] Save an official copy, update it, Save & apply, Export and re-import (overrides kept), duplicate names.
+- [ ] Probe Launcher orbit tracks visible in Clear Lab and Crystal Blue.
+- [ ] Pulsator adapter selector shows the interface (also after refresh / replug).
+
+## 43. Phase 6.5-r5.4 addendum — bounded Workspace
+
+- [ ] Reproduce Kura's case: drag a large module window into a narrow zone. The Workspace stays inside the window (no
+      global scroll bar); the zone borrows from an empty neighbour, or its module scrolls inside the zone with the note.
+- [ ] Edit layout: drag separators in and out repeatedly; the canvas never grows; the zone shrinks back.
+- [ ] An older settings file saved with an oversized layout (6.5-r5.3-ship1): loads inside the window; separators move.
+- [ ] Two monitors with different resolution / scaling / taskbar side: move, maximize / restore, resize; every zone
+      reachable; back on the first monitor the layout is as before (no drift).
+- [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
+- [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
+

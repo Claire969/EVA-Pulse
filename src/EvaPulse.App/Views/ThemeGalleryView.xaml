@@ -40,6 +40,7 @@
                 <Button.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="_Apply" Command="{Binding ApplyCommand}" />
+                        <MenuItem Header="Edit in Space _Shipyard…" Command="{Binding EditCommand}" />
                         <MenuItem Header="_Export…" Command="{Binding ExportCommand}" />
                         <MenuItem Header="_Duplicate to My collection" Command="{Binding DuplicateCommand}" />
                         <MenuItem Header="_Remove from My collection" Command="{Binding RemoveCommand}"
@@ -119,6 +120,7 @@
                 </views:ModuleShellHeader.Heading>
                 <views:ModuleShellHeader.ModuleMenu>
                     <ContextMenu>
+                        <MenuItem Header="Open Space _Shipyard (theme editor)…" Command="{Binding OpenEditorCommand}" />
                         <MenuItem Header="_Import theme…" Command="{Binding ImportCommand}" />
                         <MenuItem Header="_Restore default (Upper Deck)" Command="{Binding RestoreDefaultCommand}" />
                     </ContextMenu>
@@ -140,6 +142,8 @@
                     </TextBlock.Style>
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                    <Button Padding="10,3" Margin="0,0,6,0" Content="Space Shipyard…" Command="{Binding OpenEditorCommand}"
+                            ToolTip="Theme Editor — Create and customize EVA Pulse themes" AutomationProperties.Name="Open Space Shipyard, the theme editor" />
                     <Button Padding="10,3" Content="Restore default" Command="{Binding RestoreDefaultCommand}"
                             ToolTip="Apply Upper Deck (the default theme)" AutomationProperties.Name="Restore the default theme" />
                     <Button Padding="10,3" Margin="6,0,0,0" Content="Import…" Command="{Binding ImportCommand}"
@@ -149,6 +153,15 @@
             </StackPanel>
 
             <TextBlock DockPanel.Dock="Top" Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource Deck.Secondary}" Text="{Binding ActiveText}" />
+            <!-- r5.4: a Space Shipyard draft under test on the Workspace (temporary) -->
+            <Border DockPanel.Dock="Top" Margin="0,6,0,0" Padding="8,4" CornerRadius="6" Background="{DynamicResource Deck.Notice}"
+                    BorderBrush="{DynamicResource Status.Warning}" BorderThickness="1" Visibility="{Binding IsTesting, Converter={StaticResource VisibleWhen}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Padding="8,2" Content="Stop test" Command="{Binding StopTestCommand}"
+                            AutomationProperties.Name="Stop the theme test" />
+                    <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Deck.Foreground}" Text="{Binding TestText}" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
 
             <!-- The lists scroll inside the module when it is small -->
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" MaxHeight="520">

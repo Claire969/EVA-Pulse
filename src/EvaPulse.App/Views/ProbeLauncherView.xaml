@@ -75,8 +75,8 @@
                  list); the system's reduced-motion setting turns the flashes off. No timer per satellite, nothing sent. -->
             <StackPanel Margin="0,6,0,0" Visibility="{Binding IsSimple, Converter={StaticResource VisibleWhen}}">
                 <Grid Width="270" Height="230" HorizontalAlignment="Center">
-                    <Ellipse Width="222" Height="186" Stroke="{DynamicResource Deck.Border}" StrokeThickness="1" Opacity="0.7" />
-                    <Ellipse Width="120" Height="100" Stroke="{DynamicResource Deck.Border}" StrokeThickness="1" Opacity="0.45" StrokeDashArray="2 4" />
+                    <Ellipse Width="222" Height="186" Stroke="{DynamicResource Deck.Muted}" StrokeThickness="1" Opacity="0.8" /> <!-- r5.4: orbit tracks = the theme's "muted" colour (contrast-checked) -->
+                    <Ellipse Width="120" Height="100" Stroke="{DynamicResource Deck.Muted}" StrokeThickness="1" Opacity="0.6" StrokeDashArray="2 4" />
                     <Path HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource HeartbeatGeometry}"
                           Stroke="{DynamicResource Deck.Accent}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                           ToolTip="{Binding Monitor.EngineText}" AutomationProperties.Name="Pulse Core" />

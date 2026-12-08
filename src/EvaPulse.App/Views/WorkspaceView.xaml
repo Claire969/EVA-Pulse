@@ -31,7 +31,8 @@
             <!-- r5.1 (UX-03): a zone whose content does not fit (no adjacent empty zone to borrow from) shows its own
                  scroll bar only then; the whole Workspace never scrolls because of one widget -->
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+            <!-- r5.4 (bounded Workspace): a zone narrower than its widest module scrolls across too, inside the zone -->
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
             <Setter Property="Focusable" Value="False" />
         </Style>
 
@@ -221,13 +222,14 @@
             </TextBlock>
         </DockPanel>
 
-        <!-- Phase 6.3.1: explicit feedback when the zones need more room than the window (the whole area scrolls) -->
-        <TextBlock DockPanel.Dock="Top" Margin="10,0,10,2" FontSize="11" Foreground="{DynamicResource WarningBrush}"
-                   Text="The workspace needs more room than this window: scroll to reach every zone (or enlarge the window)."
+        <!-- r5.4 (bounded Workspace): the Workspace never grows beyond the window; modules that lack room scroll inside their zone -->
+        <TextBlock DockPanel.Dock="Top" Margin="10,0,10,2" FontSize="11" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
+                   Text="Some modules have less room than they need: they scroll inside their zone. Widen the zone (Edit layout) or the window."
                    Visibility="{Binding IsOverflowing, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
 
-        <!-- Zones: shares of the work area; below what the content needs the whole area scrolls instead of squeezing zones -->
-        <ScrollViewer x:Name="AreaScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <!-- Zones: shares of the work area. r5.4: a finite space — the zones always fill exactly the visible area (no global
+             scroll bars, never wider or taller than the window); content that does not fit scrolls inside its zone. -->
+        <ScrollViewer x:Name="AreaScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Focusable="False">
             <Grid x:Name="Area">
                 <ItemsControl x:Name="ZoneItems" ItemsSource="{Binding Zones}" Focusable="False"
                               Visibility="{Binding ZonesVisible, Converter={StaticResource VisibleWhen}}">
@@ -268,8 +270,10 @@
                                     <Grid>
                                         <TextBlock Style="{StaticResource Label}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Drop a module here"
                                                    Visibility="{Binding Modules.Count, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
-                                        <ScrollViewer Style="{StaticResource ZoneScroll}">
-                                            <ItemsControl ItemsSource="{Binding Modules}" ItemsPanel="{StaticResource ZonePanel}" ItemContainerStyle="{StaticResource ModuleSlot}" Focusable="False" />
+                                        <ScrollViewer x:Name="ZoneScroller" Style="{StaticResource ZoneScroll}">
+                                            <!-- the zone's width, but never less than its widest module (then it scrolls across, inside the zone) -->
+                                            <ItemsControl ItemsSource="{Binding Modules}" ItemsPanel="{StaticResource ZonePanel}" ItemContainerStyle="{StaticResource ModuleSlot}" Focusable="False"
+                                                          Width="{Binding ViewportWidth, ElementName=ZoneScroller}" MinWidth="{Binding ContentMinWidth}" HorizontalAlignment="Left" />
                                         </ScrollViewer>
                                     </Grid>
                                 </DockPanel>

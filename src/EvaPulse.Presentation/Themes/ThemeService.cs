@@ -34,6 +34,7 @@ public sealed class ThemeService
     private readonly List<JsonObject> _unreadable = [];
     private IThemeApplier? _applier;
     private ThemeDefinition _active = OfficialThemes.UpperDeck;
+    private ThemeDefinition? _preview;
     private string? _message;
 
     public ThemeService(Func<JsonNode?> read, Func<JsonNode, bool> save)
@@ -95,6 +96,19 @@ public sealed class ThemeService
             return Report(false, "This theme is not in the gallery any more.");
         }
 
+        if (_preview is not null)
+        {
+            // r5.4: an explicit choice ends a Workspace test; the chosen theme wins (no stale revert over it).
+            _preview = null;
+            PreviewChanged?.Invoke(this, EventArgs.Empty);
+            if (ReferenceEquals(theme, _active))
+            {
+                return TryApply(theme, out var back)
+                    ? Report(true, $"Test ended; {theme.Name} is the active theme.")
+                    : Report(false, $"{theme.Name} could not be applied ({back}).");
+            }
+        }
+
         if (ReferenceEquals(theme, _active))
         {
             return Report(true, $"{theme.Name} is already the active theme.");
@@ -108,6 +122,130 @@ public sealed class ThemeService
         _active = theme;
         Persist();
         return Report(true, $"{theme.Name} applied.");
+    }
+
+    // ----- r5.4: Space Shipyard support (save from the editor, reversible Workspace test, edit requests) -------------
+
+    /// <summary>A theme is being tested on the Workspace (temporary; never saved; ends with <see cref="EndPreview"/>).</summary>
+    public bool IsPreviewing => _preview is not null;
+
+    /// <summary>The theme under test, or null.</summary>
+    public ThemeDefinition? Preview => _preview;
+
+    /// <summary>What is shown now: the test theme while previewing, else the active theme.</summary>
+    public ThemeDefinition Shown => _preview ?? _active;
+
+    /// <summary>A Workspace test started, changed or ended.</summary>
+    public event EventHandler? PreviewChanged;
+
+    /// <summary>Someone asked to edit a theme in Space Shipyard (the Gallery's "Edit" action): the id to open.</summary>
+    public event EventHandler<string>? EditRequested;
+
+    public void RequestEdit(string id) => EditRequested?.Invoke(this, id);
+
+    /// <summary>
+    /// Starts (or updates) the one Workspace test: the validated draft is applied to every window, the active theme and
+    /// the settings are left as they are. False and nothing changed when it cannot be applied.
+    /// </summary>
+    public bool BeginPreview(ThemeDefinition draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (!TryApply(draft, out var error))
+        {
+            return Report(false, $"The test could not start ({error}); {Shown.Name} is still shown.");
+        }
+
+        var started = _preview is null;
+        _preview = draft;
+        PreviewChanged?.Invoke(this, EventArgs.Empty);
+        return Report(true, started ? $"Testing \"{draft.Name}\" on the Workspace (not saved). Stop the test to go back to {_active.Name}." : $"Test updated: \"{draft.Name}\".");
+    }
+
+    /// <summary>Ends the Workspace test: the active (saved) theme is shown again. Nothing to do when no test runs.</summary>
+    public bool EndPreview()
+    {
+        if (_preview is null)
+        {
+            return true;
+        }
+
+        _preview = null;
+        PreviewChanged?.Invoke(this, EventArgs.Empty);
+        if (!TryApply(_active, out var error))
+        {
+            // Last resort: the default theme (the active selection itself is unchanged and is applied at the next start).
+            TryApply(OfficialThemes.UpperDeck, out _);
+            return Report(false, $"Back to {_active.Name} failed ({error}); Upper Deck is shown.");
+        }
+
+        return Report(true, $"Test ended: {_active.Name} is shown again.");
+    }
+
+    /// <summary>
+    /// Saves an editor draft: <paramref name="replaceId"/> = a personal theme to update (same id, explicit), or null = a
+    /// new personal theme. Official themes are never written. Unique names; a failed write keeps the previous data.
+    /// Returns the saved theme, or null.
+    /// </summary>
+    public ThemeDefinition? Save(ThemeDefinition draft, string? replaceId)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var index = replaceId is null ? -1 : Personal.ToList().FindIndex(t => t.Id == replaceId);
+        if (replaceId is not null && index < 0)
+        {
+            Report(false, "Only themes of My collection can be updated: use Save as new.");
+            return null;
+        }
+
+        if (index < 0 && Personal.Count >= MaxPersonal)
+        {
+            Report(false, $"My collection already holds {MaxPersonal} themes: remove one first.");
+            return null;
+        }
+
+        var old = index >= 0 ? Personal[index] : null;
+        var saved = draft with { Id = old?.Id ?? NewId(), IsOfficial = false, Name = UniqueName(draft.Name, except: old) };
+        if (old is null)
+        {
+            Personal.Add(saved);
+        }
+        else
+        {
+            Personal[index] = saved;
+        }
+
+        var wasActive = old is not null && ReferenceEquals(old, _active);
+        if (wasActive)
+        {
+            _active = saved;
+        }
+
+        if (!Persist())
+        {
+            if (old is null)
+            {
+                Personal.Remove(saved);
+            }
+            else
+            {
+                Personal[index] = old;
+            }
+
+            if (wasActive)
+            {
+                _active = old!;
+            }
+
+            Report(false, "The theme could not be saved: nothing was changed.");
+            return null;
+        }
+
+        if (wasActive && _preview is null)
+        {
+            TryApply(saved, out _); // the updated active theme is shown at once
+        }
+
+        Report(true, old is null ? $"{saved.Name} saved to My collection." : $"{saved.Name} updated.");
+        return saved;
     }
 
     /// <summary>Back to the default official theme.</summary>
@@ -200,9 +338,9 @@ public sealed class ThemeService
 
     private static string Trim(string name) => name.Length <= ThemeFile.MaxNameLength ? name : name[..ThemeFile.MaxNameLength];
 
-    private string UniqueName(string name)
+    private string UniqueName(string name, ThemeDefinition? except = null)
     {
-        bool Taken(string n) => All.Any(t => string.Equals(t.Name, n, StringComparison.OrdinalIgnoreCase));
+        bool Taken(string n) => All.Any(t => !ReferenceEquals(t, except) && string.Equals(t.Name, n, StringComparison.OrdinalIgnoreCase));
         if (!Taken(name))
         {
             return name;

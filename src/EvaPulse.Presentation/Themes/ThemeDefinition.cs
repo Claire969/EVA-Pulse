@@ -107,6 +107,13 @@ public sealed record ThemeDefinition
 
     public required ThemeAppearance Appearance { get; init; }
 
+    /// <summary>
+    /// r5.4: the colour keys the theme states itself (required ones always; optional ones only when overridden). The
+    /// others are derived from the required colours and follow them when they change in the editor. Files keep exactly
+    /// these keys.
+    /// </summary>
+    public IReadOnlySet<string> ExplicitColors { get; init; } = new HashSet<string>(ThemeFile.RequiredColors.Concat(ThemeFile.OptionalColors), StringComparer.Ordinal);
+
     /// <summary>The surface as seen over the background (validation and previews).</summary>
     public ThemeColor CompositeSurface => Palette.Surface.Over(Palette.Background, Appearance.SurfaceOpacity);
 }
