@@ -300,6 +300,22 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         // r5.1 (BUG-04): every interface is offered, up ones first (an adapter plugged without link was never listed, unlike
         // what this method's description promised); the selected one is always kept.
         var wanted = adapters.OrderByDescending(a => a.IsUp).ToList();
+
+        // r5.4 (blank selector): the selector matches its value exactly, while this model matches ids without case. Use
+        // the adapter's own id (canonical spelling), and keep a selected adapter that is missing from this read (last
+        // known) so the selector never shows an empty box while the status names the interface.
+        var match = wanted.FirstOrDefault(a => string.Equals(a.Id, _adapterId, StringComparison.OrdinalIgnoreCase));
+        if (match is not null && !string.Equals(match.Id, _adapterId, StringComparison.Ordinal))
+        {
+            _adapterId = match.Id;
+            _interfaces.Select(match.Id);
+        }
+        else if (match is null && _interfaces.Adapter is { } lastKnown
+                 && string.Equals(lastKnown.Id, _adapterId, StringComparison.OrdinalIgnoreCase))
+        {
+            wanted.Add(lastKnown);
+        }
+
         if (!AdapterChoices.SequenceEqual(wanted))
         {
             AdapterChoices.Clear();
@@ -308,9 +324,9 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
                 AdapterChoices.Add(adapter);
             }
 
-            OnPropertyChanged(nameof(AdapterId)); // the selector shows the selection again after its list changed
         }
 
+        OnPropertyChanged(nameof(AdapterId)); // the selector shows the selection again (list rebuilt or id respelled)
         _adapter = adapters.FirstOrDefault(a => string.Equals(a.Id, _adapterId, StringComparison.OrdinalIgnoreCase));
         OnPropertyChanged(nameof(AdapterText));
         OnPropertyChanged(nameof(Title));

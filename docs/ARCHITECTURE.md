@@ -1359,6 +1359,24 @@ MainViewModel (composition / binding facade)
 - **Roadmap names only:** Network Radar (Network Explorer), Ping Sentinel (Pulse Monitor), Network Atlas (Site
   Manager), Pulse Black Box (Session Manager), Pulse Link, Pulse Lab, Space Shipyard.
 
+## Phase 6.5-r5.4 — Space Shipyard (theme editor)
+
+- **Builder:** `ThemeFile.Build(id, name, author, statedColors, appearance)` is the one validation path (files call it
+  after parsing; the editor calls it on every change). `ThemeDefinition.ExplicitColors` records the stated keys;
+  `ThemeFile.StatedColors` / `Serialize` keep them; `ThemeFields` lists the editable keys (tested equal to the schema).
+- **Editor:** `ThemeEditorViewModel` (generic-path single module, `IModuleTick` for the coalesced Workspace test,
+  `TryPrepareClose` asks for a changed draft and ends the test). The view (`ThemeEditorView`) scopes the draft's
+  dictionary (`ThemeResources.Build`) to `PreviewHost` and rebuilds it 120 ms after the last change.
+- **Theme service:** `Save(draft, replaceId)` (new or explicit personal update; unique names; rollback on a failed
+  write; the updated active theme is re-applied), `BeginPreview` / `EndPreview` / `IsPreviewing` / `Shown` (one
+  temporary session through the applier; `Apply` ends it first, so an explicit choice is never reverted),
+  `RequestEdit` → `MainViewModel` opens the editor. `MainViewModel.IsThemeTestRunning` / `StopThemeTestCommand` (Dock).
+- **Geometry during a test:** a theme changes resources only (colours, radii, inner spacing, stroke, glow, motion);
+  module sizes, zone minimums and the saved layout are not theme values, so a test leaves no layout drift.
+- **Development tools stay separate:** `tools/dev/Update-EvaPulse.*` and the Dock Ship Update button (shown only when
+  the script is next to the exe) are for the team's local workflow and are excluded from any public distribution; a
+  public build would need GitHub Releases and its own updater decision.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

@@ -20,6 +20,7 @@ public sealed class ThemeCardViewModel : ObservableObject
         ExportCommand = new RelayCommand(() => gallery.Export(this));
         DuplicateCommand = new RelayCommand(() => gallery.Duplicate(this));
         RemoveCommand = new RelayCommand(() => gallery.Remove(this), () => !theme.IsOfficial);
+        EditCommand = new RelayCommand(() => gallery.Edit(this));
     }
 
     public ThemeDefinition Theme { get; }
@@ -70,6 +71,9 @@ public sealed class ThemeCardViewModel : ObservableObject
     public RelayCommand DuplicateCommand { get; }
 
     public RelayCommand RemoveCommand { get; }
+
+    /// <summary>r5.4: open this theme in Space Shipyard (officials are edited as a copy).</summary>
+    public RelayCommand EditCommand { get; }
 
     internal void RaiseActive() => OnPropertyChanged(nameof(AccessibleName));
 }
@@ -153,6 +157,23 @@ public sealed class ThemeGalleryViewModel : HostedModule, IDisposable
 
     internal void Remove(ThemeCardViewModel card) => Show(_themes.Remove(card.Id), _themes.Message);
 
+    internal void Edit(ThemeCardViewModel card) => _themes.RequestEdit(card.Id);
+
+    /// <summary>r5.4: a Space Shipyard draft is being tested on the Workspace.</summary>
+    public bool IsTesting => _themes.IsPreviewing;
+
+    public string TestText => _themes.Preview is { } p ? $"Testing \"{p.Name}\" — not saved." : string.Empty;
+
+    /// <summary>r5.4: stops the Workspace test (the active theme is shown again).</summary>
+    public RelayCommand StopTestCommand => _stopTest ??= new RelayCommand(() => Show(_themes.EndPreview(), _themes.Message));
+
+    private RelayCommand? _stopTest;
+
+    /// <summary>r5.4: opens Space Shipyard on the active theme.</summary>
+    public RelayCommand OpenEditorCommand => _openEditor ??= new RelayCommand(() => _themes.RequestEdit(_themes.Active.Id));
+
+    private RelayCommand? _openEditor;
+
     internal void Export(ThemeCardViewModel card)
     {
         if (_files is null || _themes.Export(card.Id) is not { } json)
@@ -214,6 +235,8 @@ public sealed class ThemeGalleryViewModel : HostedModule, IDisposable
         }
 
         OnPropertyChanged(nameof(ActiveText));
+        OnPropertyChanged(nameof(IsTesting));
+        OnPropertyChanged(nameof(TestText));
     }
 
     private void OnPersonalChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => SyncCards();

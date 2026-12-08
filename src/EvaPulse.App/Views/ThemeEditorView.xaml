@@ -1,0 +1,404 @@
+<UserControl x:Class="EvaPulse.App.Views.ThemeEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:EvaPulse.App.Views"
+             xmlns:controls="clr-namespace:EvaPulse.App.Controls"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+             MinWidth="340" ToolTipService.InitialShowDelay="1500"
+             AutomationProperties.Name="Space Shipyard theme editor">
+    <!--
+        r5.4 Space Shipyard: settings on the left (colours with a picker, appearance), live previews on the right. The
+        previews use the draft's own resources (scoped to PreviewHost; rebuilt after a short pause while dragging): nothing
+        is applied to the application unless "Test on Workspace" is used. Below about 720 DIPs the previews go under the
+        settings and everything scrolls inside the module.
+    -->
+    <UserControl.Resources>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,10,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+        </Style>
+        <Style x:Key="PreviewCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Deck.Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Deck.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="PreviewCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+        <DockPanel Margin="10,6,10,10">
+            <views:ModuleShellHeader DockPanel.Dock="Top">
+                <views:ModuleShellHeader.Icon>
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wrench}" Stroke="{DynamicResource CyanBrush}" />
+                </views:ModuleShellHeader.Icon>
+                <views:ModuleShellHeader.Heading>
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"
+                               ToolTip="Theme Editor — Create and customize EVA Pulse themes" />
+                </views:ModuleShellHeader.Heading>
+                <views:ModuleShellHeader.ModuleMenu>
+                    <ContextMenu>
+                        <MenuItem Header="_Reset draft to source" Command="{Binding ResetDraftCommand}" />
+                        <MenuItem Header="Save as _new theme" Command="{Binding SaveAsCommand}" />
+                        <MenuItem Header="_Export draft…" Command="{Binding ExportCommand}" />
+                    </ContextMenu>
+                </views:ModuleShellHeader.ModuleMenu>
+            </views:ModuleShellHeader>
+
+            <!-- Project: source, name, author; then the state in words -->
+            <StackPanel DockPanel.Dock="Top" Margin="0,6,0,0">
+                <WrapPanel>
+                    <StackPanel Margin="0,0,10,4">
+                        <TextBlock Style="{StaticResource PreviewCaption}" Text="Source theme" />
+                        <ComboBox MinWidth="170" ItemsSource="{Binding Sources}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SourceId}"
+                                  shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Source theme"
+                                  ToolTip="The theme this draft starts from. Official themes are never changed: saving creates a new theme." />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,4">
+                        <TextBlock Style="{StaticResource PreviewCaption}" Text="Name" />
+                        <TextBox Width="170" MaxLength="48" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Theme name" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,4">
+                        <TextBlock Style="{StaticResource PreviewCaption}" Text="Author (optional)" />
+                        <TextBox Width="140" MaxLength="48" Text="{Binding Author, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Theme author" />
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock FontSize="11" Foreground="{DynamicResource Deck.Secondary}" Text="{Binding StateLine}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Problems, outcome and actions -->
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <ItemsControl ItemsSource="{Binding Problems}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Status.Error}">
+                                <Run Text="⚠ " /><Run Text="{Binding Mode=OneWay}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock FontSize="11" TextWrapping="Wrap" Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Status.Error}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <WrapPanel Margin="0,6,0,0" HorizontalAlignment="Right">
+                    <Button Padding="10,3" Margin="0,0,6,4" Content="Reset" Command="{Binding ResetDraftCommand}"
+                            ToolTip="Back to the source theme (asks first)" AutomationProperties.Name="Reset draft to source" />
+                    <Button Padding="10,3" Margin="0,0,6,4" Content="Discard" Command="{Binding DiscardCommand}"
+                            ToolTip="Forget the changes and stop any Workspace test (asks first when changed)" AutomationProperties.Name="Discard draft" />
+                    <Button Padding="10,3" Margin="0,0,6,4" Content="Test on Workspace" Command="{Binding TestOnWorkspaceCommand}"
+                            ToolTip="Show this draft on every window, temporarily (not saved). Stop it here, in the Gallery or from the Dock."
+                            AutomationProperties.Name="Test the draft on the Workspace"
+                            Visibility="{Binding IsTesting, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                    <Button Padding="10,3" Margin="0,0,6,4" Content="Stop test" Command="{Binding StopTestCommand}"
+                            ToolTip="Show the saved theme again" AutomationProperties.Name="Stop the Workspace test"
+                            Visibility="{Binding IsTesting, Converter={StaticResource VisibleWhen}}" />
+                    <Button Padding="10,3" Margin="0,0,6,4" Content="Export…" Command="{Binding ExportCommand}"
+                            ToolTip="Write the draft to a .evatheme file" AutomationProperties.Name="Export the draft" />
+                    <Button Padding="10,3" Margin="0,0,6,4" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}"
+                            ToolTip="Save to My collection (an official source is never changed). Not applied." AutomationProperties.Name="Save the theme" />
+                    <Button Style="{StaticResource PrimaryButton}" Padding="12,3" Margin="0,0,0,4" Content="Save &amp; apply" Command="{Binding SaveAndApplyCommand}"
+                            ToolTip="Save, then make it the active theme" AutomationProperties.Name="Save and apply the theme" />
+                </WrapPanel>
+            </StackPanel>
+
+            <!-- Settings | previews (stacked when narrow) -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <Grid x:Name="Columns" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="LeftColumn" Width="*" MinWidth="300" />
+                        <ColumnDefinition x:Name="RightColumn" Width="340" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- ===== Settings ===== -->
+                    <StackPanel x:Name="Settings" Grid.Column="0" Margin="0,0,12,0">
+                        <!-- Picker for the selected colour -->
+                        <Border Padding="8" CornerRadius="6" Background="{DynamicResource Deck.Inset}" BorderBrush="{DynamicResource Deck.Border}" BorderThickness="1">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="46" Height="46" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Deck.Border}"
+                                        Background="{Binding SelectedColor.Effective, Converter={StaticResource HexBrush}}" VerticalAlignment="Top" />
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Foreground}">
+                                        <Run Text="{Binding SelectedColor.Label, Mode=OneWay}" /> <Run Text="{Binding SelectedColor.StateText, Mode=OneWay}" FontSize="10" Foreground="{DynamicResource Deck.Secondary}" />
+                                    </TextBlock>
+                                    <TextBlock FontSize="10" Foreground="{DynamicResource Deck.Secondary}" Text="{Binding SelectedColor.Uses}" TextWrapping="Wrap" />
+                                    <Grid Margin="0,6,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="34" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition />
+                                            <RowDefinition />
+                                            <RowDefinition />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Text="Hue" />
+                                        <Slider Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="360" SmallChange="1" LargeChange="15" Value="{Binding Hue}"
+                                                AutomationProperties.Name="Hue of the selected colour" />
+                                        <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Hue, StringFormat={}{0:0}°}" />
+                                        <TextBlock Grid.Row="1" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Text="Saturation" />
+                                        <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Saturation}"
+                                                AutomationProperties.Name="Saturation of the selected colour" />
+                                        <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Saturation, StringFormat={}{0:0}%}" />
+                                        <TextBlock Grid.Row="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Text="Lightness" />
+                                        <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Lightness}"
+                                                AutomationProperties.Name="Lightness of the selected colour" />
+                                        <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Lightness, StringFormat={}{0:0}%}" />
+                                    </Grid>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Colours by group -->
+                        <ItemsControl ItemsSource="{Binding ColorGroups}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Name}" />
+                                        <ItemsControl ItemsSource="{Binding Fields}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,1" ToolTip="{Binding Uses}">
+                                                        <Button DockPanel.Dock="Left" Width="22" Height="22" Margin="0,0,6,0" Command="{Binding SelectCommand}"
+                                                                Background="{Binding Effective, Converter={StaticResource HexBrush}}" BorderBrush="{DynamicResource Deck.Border}"
+                                                                AutomationProperties.Name="{Binding AccessibleName, StringFormat='Pick {0}'}"
+                                                                ToolTip="Edit with the picker">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" />
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Deck.Focus}" />
+                                                                            <Setter TargetName="Chip" Property="BorderThickness" Value="2" />
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding RevertCommand}"
+                                                                ToolTip="Back to the source's value" AutomationProperties.Name="{Binding Label, StringFormat='Revert {0} to the source'}">
+                                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Undo}" />
+                                                        </Button>
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding ResetToDerivedCommand}"
+                                                                ToolTip="Remove the override: derive this colour from the required ones again"
+                                                                AutomationProperties.Name="{Binding Label, StringFormat='Derive {0} again'}">
+                                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Restore}" />
+                                                        </Button>
+                                                        <TextBox DockPanel.Dock="Right" Width="78" Margin="6,0,4,0" FontFamily="Cascadia Mono, Consolas" MaxLength="7"
+                                                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=200}" AutomationProperties.Name="{Binding Label, StringFormat='{}{0} hex colour'}" />
+                                                        <TextBlock DockPanel.Dock="Right" Width="54" VerticalAlignment="Center" FontSize="10" Text="{Binding StateText}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsExplicit}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource Deck.Foreground}" />
+                                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock FontSize="11" Foreground="{DynamicResource Deck.Foreground}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock FontSize="10" Foreground="{DynamicResource Status.Error}" Text="{Binding Error}" TextWrapping="Wrap"
+                                                                       Visibility="{Binding Error, Converter={StaticResource VisibleWhen}}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Appearance -->
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Appearance" />
+                        <ItemsControl ItemsSource="{Binding AppearanceFields}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2" ToolTip="{Binding Uses}">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding ResetCommand}"
+                                                ToolTip="{Binding RangeText, StringFormat='Back to the default ({0})'}" AutomationProperties.Name="{Binding Label, StringFormat='Reset {0}'}">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Restore}" />
+                                        </Button>
+                                        <TextBlock DockPanel.Dock="Right" Width="64" Margin="6,0" VerticalAlignment="Center" TextAlignment="Right" FontSize="11"
+                                                   Foreground="{DynamicResource Deck.Foreground}" Text="{Binding ValueText}" />
+                                        <TextBlock DockPanel.Dock="Left" Width="120" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Deck.Foreground}" Text="{Binding Label}" />
+                                        <Slider Minimum="{Binding Min}" Maximum="{Binding Max}" SmallChange="{Binding Step}" LargeChange="{Binding Step}" VerticalAlignment="Center"
+                                                Value="{Binding Value}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding RangeText}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Margin="0,6,0,0" FontSize="10" Foreground="{DynamicResource Deck.Secondary}" TextWrapping="Wrap"
+                                   Text="Schema 1 has no typography, per-module or per-instrument settings: only the colours and values above exist in a theme." />
+                    </StackPanel>
+
+                    <!-- ===== Live previews (the draft's own resources, illustrative data) ===== -->
+                    <Border x:Name="PreviewHost" Grid.Column="1" Padding="10" CornerRadius="8" Background="{DynamicResource Deck.Background}"
+                            BorderBrush="{DynamicResource Deck.Border}" BorderThickness="1" VerticalAlignment="Top" AutomationProperties.Name="Preview of the draft">
+                        <StackPanel>
+                            <TextBlock Margin="0,0,0,6" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Secondary}" Text="PREVIEW — illustrative data" />
+
+                            <!-- Dock sample: shown icon (accent + glow), hidden icon (muted), activity dot -->
+                            <Border Padding="8,6" Margin="0,0,0,8" CornerRadius="6" Background="{DynamicResource Deck.Background}" BorderBrush="{DynamicResource Deck.Border}" BorderThickness="1">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <StackPanel Margin="8,0">
+                                        <Viewbox Width="20" Height="20">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wifi}" Stroke="{DynamicResource Deck.Accent}">
+                                                <Path.Effect>
+                                                    <DropShadowEffect Color="{DynamicResource Deck.AccentColor}" BlurRadius="10" ShadowDepth="0" Opacity="{DynamicResource Glow.Opacity}" />
+                                                </Path.Effect>
+                                            </Path>
+                                        </Viewbox>
+                                        <TextBlock HorizontalAlignment="Center" FontSize="9" Foreground="{DynamicResource Deck.Secondary}" Text="Shown" />
+                                    </StackPanel>
+                                    <StackPanel Margin="8,0">
+                                        <Viewbox Width="20" Height="20">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Crosshair}" Stroke="{DynamicResource Deck.Muted}" />
+                                        </Viewbox>
+                                        <TextBlock HorizontalAlignment="Center" FontSize="9" Foreground="{DynamicResource Deck.Secondary}" Text="Hidden" />
+                                    </StackPanel>
+                                    <StackPanel Margin="8,0">
+                                        <Viewbox Width="20" Height="20">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{DynamicResource Deck.Accent}" />
+                                        </Viewbox>
+                                        <Ellipse Width="6" Height="6" Margin="0,2,0,0" Fill="{DynamicResource Status.Healthy}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- WiFi Comms: dBm dial -->
+                            <Border Style="{StaticResource PreviewCard}">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Left" Width="104" Height="92">
+                                        <controls:ArcDial Value="0.62" HasValue="True" Thickness="{DynamicResource Instrument.ArcThickness}"
+                                                          TrackBrush="{DynamicResource Instrument.Track}" ValueBrush="{DynamicResource Status.Healthy}" />
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Foreground}" Text="-53" />
+                                            <TextBlock HorizontalAlignment="Center" Style="{StaticResource PreviewCaption}" Text="dBm" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Margin="10,4,0,0">
+                                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Foreground}" Text="WiFi Comms" />
+                                        <TextBlock Style="{StaticResource PreviewCaption}" Text="Network PreviewNet" />
+                                        <Border Margin="0,6,0,0" HorizontalAlignment="Left" Padding="6,1" CornerRadius="3" Background="{DynamicResource Deck.AccentFill}">
+                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Deck.OnAccent}" Text="5 GHz · ch 36" />
+                                        </Border>
+                                        <TextBlock Margin="0,6,0,0" FontSize="11" Foreground="{DynamicResource Status.Warning}" Text="Link quality 74 % (estimated)" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- IP Navigator: compact rows (documentation addresses) -->
+                            <Border Style="{StaticResource PreviewCard}">
+                                <StackPanel>
+                                    <TextBlock HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas"
+                                               Foreground="{DynamicResource Deck.Foreground}" Text="192.0.2.10" />
+                                    <TextBlock HorizontalAlignment="Center" Style="{StaticResource PreviewCaption}" Text="Connected · DHCP · 1 Gbit/s" />
+                                    <Border Margin="0,6,0,0" Style="{DynamicResource Simple.InsetPanel}">
+                                        <StackPanel>
+                                            <Border Style="{DynamicResource Simple.Row}">
+                                                <DockPanel><TextBlock Style="{DynamicResource Simple.Label}" Text="Subnet" /><TextBlock Style="{DynamicResource Simple.Mono}" Text="255.255.255.0 (/24)" /></DockPanel>
+                                            </Border>
+                                            <Border Style="{DynamicResource Simple.Row}">
+                                                <DockPanel><TextBlock Style="{DynamicResource Simple.Label}" Text="Gateway" /><TextBlock Style="{DynamicResource Simple.Mono}" Text="192.0.2.1" /></DockPanel>
+                                            </Border>
+                                            <Border Style="{DynamicResource Simple.Row}" BorderThickness="0">
+                                                <DockPanel><TextBlock Style="{DynamicResource Simple.Label}" Text="DNS" /><TextBlock Style="{DynamicResource Simple.Mono}" Text="192.0.2.53" /></DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Margin="0,4,0,0" Style="{DynamicResource Simple.Draft}" Text="→ draft 192.0.2.20" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Probe Launcher: orbit tracks, Pulse Core, satellites (decorative rotation, still when animations are off) -->
+                            <Border Style="{StaticResource PreviewCard}">
+                                <StackPanel>
+                                    <Grid Width="220" Height="170" HorizontalAlignment="Center">
+                                        <Ellipse Width="190" Height="150" Stroke="{DynamicResource Deck.Muted}" StrokeThickness="1" Opacity="0.8" />
+                                        <Ellipse Width="104" Height="84" Stroke="{DynamicResource Deck.Muted}" StrokeThickness="1" Opacity="0.6" StrokeDashArray="2 4" />
+                                        <Path HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource HeartbeatGeometry}"
+                                              Stroke="{DynamicResource Deck.Accent}" StrokeThickness="2" StrokeLineJoin="Round" />
+                                        <controls:OrbitPanel Rotates="True">
+                                            <Ellipse Width="12" Height="12" Fill="{DynamicResource Deck.Accent}" Opacity="0.95" />
+                                            <Ellipse Width="12" Height="12" Fill="{DynamicResource Deck.Accent}" Opacity="0.95" />
+                                            <Grid Width="22" Height="22">
+                                                <Ellipse Fill="{DynamicResource Deck.Accent}" Opacity="{DynamicResource Glow.Opacity}" />
+                                                <Ellipse Width="12" Height="12" Fill="{DynamicResource Deck.Accent}" />
+                                            </Grid>
+                                            <Ellipse Width="12" Height="12" Fill="{DynamicResource Deck.Muted}" />
+                                            <Ellipse Width="12" Height="12" Fill="{DynamicResource Deck.Accent}" Opacity="0.95" />
+                                        </controls:OrbitPanel>
+                                    </Grid>
+                                    <TextBlock HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Foreground}" Text="Active 4 · Streams 5 · Consumers 7" />
+                                    <TextBlock HorizontalAlignment="Center" Style="{StaticResource PreviewCaption}" Text="Pulse Core running (preview)" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Pulsator: chart series and status -->
+                            <Border Style="{StaticResource PreviewCard}">
+                                <StackPanel>
+                                    <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Foreground}" Text="Pulsator" />
+                                    <Border Margin="0,4,0,0" Height="70" CornerRadius="4" Background="{DynamicResource Deck.Inset}">
+                                        <Canvas ClipToBounds="True">
+                                            <Line X1="0" Y1="22" X2="300" Y2="22" Stroke="{DynamicResource Deck.Hover}" />
+                                            <Line X1="0" Y1="46" X2="300" Y2="46" Stroke="{DynamicResource Deck.Hover}" />
+                                            <Polyline Points="0,55 30,52 60,54 90,50 120,53 150,49 180,52 210,51 240,48 270,52 300,50" Stroke="{DynamicResource SlotGateway}" StrokeThickness="1.6" />
+                                            <Polyline Points="0,38 30,34 60,40 90,30 120,36 150,33 180,28 210,35 240,31 270,37 300,32" Stroke="{DynamicResource SlotUpstream}" StrokeThickness="1.6" />
+                                            <Polyline Points="0,20 30,16 60,24 90,12 120,18 150,22 180,10 210,19 240,14 270,21 300,15" Stroke="{DynamicResource SlotInternet}" StrokeThickness="1.6" />
+                                        </Canvas>
+                                    </Border>
+                                    <WrapPanel Margin="0,4,0,0">
+                                        <TextBlock Margin="0,0,10,0" FontSize="10" Foreground="{DynamicResource SlotGateway}" Text="● Gateway 2 ms" />
+                                        <TextBlock Margin="0,0,10,0" FontSize="10" Foreground="{DynamicResource SlotUpstream}" Text="● Upstream 9 ms" />
+                                        <TextBlock Margin="0,0,10,0" FontSize="10" Foreground="{DynamicResource SlotInternet}" Text="● Internet 18 ms" />
+                                        <TextBlock FontSize="10" Foreground="{DynamicResource Status.Error}" Text="▲ 1 lost" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Controls and tooltip -->
+                            <Border Style="{StaticResource PreviewCard}">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <Button Padding="10,3" Margin="0,0,6,4" Content="Button" Focusable="False" />
+                                        <Button Style="{StaticResource PrimaryButton}" Padding="12,3" Margin="0,0,6,4" Content="Apply…" Focusable="False" />
+                                        <Button Padding="10,3" Margin="0,0,6,4" Content="Disabled" IsEnabled="False" />
+                                    </WrapPanel>
+                                    <TextBox Margin="0,2,0,4" Text="Text field" Focusable="False" />
+                                    <Border Padding="8,5" HorizontalAlignment="Left" Background="{DynamicResource Deck.Surface}" BorderBrush="{DynamicResource Deck.Border}" BorderThickness="1">
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource Deck.Foreground}" Text="Tooltip — WiFi Comms: signal, band, roaming" />
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

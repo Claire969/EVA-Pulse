@@ -171,12 +171,55 @@ public static class ThemeFile
             return new ThemeParseResult(null, errors);
         }
 
+        return Build(id, name!, author, colors, appearance, official);
+
+        ThemeParseResult Fail(string message) => new(null, [message]);
+    }
+
+    /// <summary>
+    /// r5.4: builds and validates a theme from its stated values (the file reader and the Space Shipyard editor use this
+    /// one path): required colours present, appearance within range, colours derived, contrast checked.
+    /// </summary>
+    /// <param name="id">Theme id (assigned by the caller).</param>
+    /// <param name="name">Name (1 … 48 printable characters).</param>
+    /// <param name="author">Optional author.</param>
+    /// <param name="colors">Stated colours (required ones and explicit overrides; opaque).</param>
+    /// <param name="appearance">Stated appearance values (absent: defaults).</param>
+    /// <param name="official">Official theme.</param>
+    public static ThemeParseResult Build(string id, string name, string? author, IReadOnlyDictionary<string, ThemeColor> colors,
+        IReadOnlyDictionary<string, double> appearance, bool official = false)
+    {
+        ArgumentNullException.ThrowIfNull(colors);
+        ArgumentNullException.ThrowIfNull(appearance);
+        var errors = new List<string>();
+        errors.AddRange(CheckText("name", name, required: true));
+        errors.AddRange(CheckText("author", author, required: false));
+        errors.AddRange(RequiredColors.Where(k => !colors.ContainsKey(k)).Select(k => $"Colour \"{k}\" is required."));
+        errors.AddRange(colors.Keys.Where(k => !RequiredColors.Contains(k) && !OptionalColors.Contains(k)).Select(k => $"Unknown colour \"{Short(k)}\"."));
+        errors.AddRange(colors.Where(c => c.Value.A != 255).Select(c => $"Colour \"{c.Key}\" must be opaque (#RRGGBB)."));
+        foreach (var (key, value) in appearance)
+        {
+            if (!AppearanceRanges.TryGetValue(key, out var range))
+            {
+                errors.Add($"Unknown appearance setting \"{Short(key)}\" (not supported by schema {SchemaVersion}).");
+            }
+            else if (!double.IsFinite(value) || value < range.Min || value > range.Max)
+            {
+                errors.Add(string.Create(CultureInfo.InvariantCulture, $"\"{key}\" must be between {range.Min} and {range.Max}."));
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            return new ThemeParseResult(null, errors);
+        }
+
         double Look(string key) => appearance.TryGetValue(key, out var v) ? v : AppearanceRanges[key].Default;
         var theme = new ThemeDefinition
         {
             Id = id,
-            Name = name!,
-            Author = author,
+            Name = name.Trim(),
+            Author = string.IsNullOrWhiteSpace(author) ? null : author.Trim(),
             IsOfficial = official,
             Palette = Derive(colors),
             Appearance = new ThemeAppearance
@@ -188,20 +231,64 @@ public static class ThemeFile
                 GlowIntensity = Look("glowIntensity"),
                 MotionIntensity = Look("motionIntensity"),
             },
+            ExplicitColors = new HashSet<string>(colors.Keys, StringComparer.Ordinal),
         };
         errors.AddRange(CheckContrast(theme));
         return errors.Count > 0 ? new ThemeParseResult(null, errors) : new ThemeParseResult(theme, []);
-
-        ThemeParseResult Fail(string message) => new(null, [message]);
     }
 
-    /// <summary>Writes a theme with its complete palette (derived colours included), so it reads back identically.</summary>
+    /// <summary>The colours a theme states (required + explicit overrides), with their values: what a file or the editor keeps.</summary>
+    public static IReadOnlyDictionary<string, ThemeColor> StatedColors(ThemeDefinition theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return Colors(theme.Palette).Where(c => RequiredColors.Contains(c.Key) || theme.ExplicitColors.Contains(c.Key))
+            .ToDictionary(c => c.Key, c => c.Color, StringComparer.Ordinal);
+    }
+
+    /// <summary>A theme's appearance values by file key.</summary>
+    public static IReadOnlyDictionary<string, double> AppearanceValues(ThemeAppearance a)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        return new Dictionary<string, double>(StringComparer.Ordinal)
+        {
+            ["surfaceOpacity"] = a.SurfaceOpacity,
+            ["cornerRadius"] = a.CornerRadius,
+            ["density"] = a.Density,
+            ["instrumentStroke"] = a.InstrumentStroke,
+            ["glowIntensity"] = a.GlowIntensity,
+            ["motionIntensity"] = a.MotionIntensity,
+        };
+    }
+
+    private static IEnumerable<string> CheckText(string key, string? text, bool required)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            if (required)
+            {
+                yield return $"\"{key}\" is required.";
+            }
+
+            yield break;
+        }
+
+        var t = text.Trim();
+        if (t.Length > MaxNameLength || t.Any(char.IsControl))
+        {
+            yield return $"\"{key}\" must be 1 to {MaxNameLength} printable characters.";
+        }
+    }
+
+    /// <summary>
+    /// Writes a theme with the colours it states (required + explicit overrides; r5.4): derived colours are left to the
+    /// reader, which derives them identically, so the theme reads back with the same palette and the same overrides.
+    /// </summary>
     public static string Serialize(ThemeDefinition theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        var p = theme.Palette;
         var colors = new JsonObject();
-        foreach (var (key, color) in Colors(p))
+        var stated = StatedColors(theme);
+        foreach (var (key, color) in Colors(theme.Palette).Where(c => stated.ContainsKey(c.Key)))
         {
             colors[key] = color.ToString();
         }

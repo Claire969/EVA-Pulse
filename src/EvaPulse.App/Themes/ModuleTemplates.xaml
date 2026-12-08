@@ -33,4 +33,8 @@
     <DataTemplate DataType="{x:Type themes:ThemeGalleryViewModel}">
         <views:ThemeGalleryView />
     </DataTemplate>
+    <!-- r5.4: Space Shipyard theme editor (registry factory, generic path) -->
+    <DataTemplate DataType="{x:Type themes:ThemeEditorViewModel}">
+        <views:ThemeEditorView />
+    </DataTemplate>
 </ResourceDictionary>

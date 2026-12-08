@@ -578,6 +578,23 @@
                     </Viewbox>
                 </Button>
             </StackPanel>
+            <!-- ===== r5.4: a theme test is running: Stop is always reachable here (the editor may be hidden) ===== -->
+            <StackPanel Margin="2,4,0,0" DataContext="{Binding Main}" Visibility="{Binding IsThemeTestRunning, Converter={StaticResource VisibleWhen}}">
+                <Button x:Name="StopThemeTestTile" Command="{Binding StopThemeTestCommand}" ToolTip="{Binding ThemeTestText}"
+                        AutomationProperties.Name="Stop the theme test" AutomationProperties.HelpText="{Binding ThemeTestText}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource HeaderButton}">
+                            <Setter Property="Width" Value="34" />
+                            <Setter Property="Height" Value="34" />
+                            <Setter Property="Foreground" Value="{DynamicResource Status.Warning}" />
+                        </Style>
+                    </Button.Style>
+                    <Viewbox Width="17" Height="17">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Stop}" StrokeThickness="1.6" />
+                    </Viewbox>
+                </Button>
+                <TextBlock HorizontalAlignment="Center" FontSize="8" FontWeight="SemiBold" Foreground="{DynamicResource Status.Warning}" Text="TEST" />
+            </StackPanel>
             <!-- ===== r5.3: Simple / Advanced for every open module (a command, not a module: never accent-coloured) ===== -->
             <StackPanel Margin="2,4,0,0" DataContext="{Binding Main}">
                 <Button x:Name="GlobalModeTile" Command="{Binding ToggleGlobalModeCommand}" ToolTip="{Binding GlobalModeText}"

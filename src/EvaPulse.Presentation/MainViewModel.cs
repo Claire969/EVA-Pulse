@@ -438,6 +438,22 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             RaiseModulesChanged);
         ModuleKit.RestoreAtLaunch();
 
+        // r5.4: "Edit in Space Shipyard" (Gallery) opens the editor on that theme; a Workspace test shows in the Dock.
+        Themes.EditRequested += (_, id) =>
+        {
+            if (ModuleKit.Open(ThemeEditorViewModel.ModuleTypeId) is ThemeEditorViewModel editor)
+            {
+                editor.Edit(id);
+            }
+        };
+        Themes.PreviewChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(IsThemeTestRunning));
+            OnPropertyChanged(nameof(ThemeTestText));
+            StopThemeTestCommand.RaiseCanExecuteChanged();
+        };
+        StopThemeTestCommand = new RelayCommand(() => Themes.EndPreview(), () => Themes.IsPreviewing);
+
         Launcher = new LauncherViewModel(this);
         Launcher.Sync();
         ShowWorkspaceCommand = new RelayCommand(() => IsWorkspaceVisible = true);
@@ -497,6 +513,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         });
         registry.Register(ModuleKitSampleViewModel.Descriptor); // 6.5-r4: the Module Kit example (generic path)
         registry.Register(ThemeGalleryViewModel.Descriptor); // r5.3: Theme Gallery (generic path, single)
+        registry.Register(ThemeEditorViewModel.Descriptor); // r5.4: Space Shipyard theme editor (generic path, single)
         return registry;
     }
 
@@ -701,6 +718,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>r5.3: the application's theme service (selection, collections, import / export).</summary>
     public ThemeService Themes { get; }
+
+    /// <summary>r5.4: a Space Shipyard draft is being tested on the Workspace (temporary; the Dock offers Stop).</summary>
+    public bool IsThemeTestRunning => Themes.IsPreviewing;
+
+    public string ThemeTestText => Themes.Preview is { } p
+        ? $"Testing theme \"{p.Name}\" (not saved). Click to stop the test and show {Themes.Active.Name} again."
+        : string.Empty;
+
+    /// <summary>r5.4: ends the Workspace test from anywhere (the editor may be hidden).</summary>
+    public RelayCommand StopThemeTestCommand { get; private set; } = null!;
 
     /// <summary>Dock palette button: opens the Theme Gallery, or hides it when it is visibly shown.</summary>
     public RelayCommand ToggleThemeGalleryCommand { get; }

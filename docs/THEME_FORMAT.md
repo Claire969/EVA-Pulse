@@ -81,7 +81,15 @@ Typography is **not** part of schema 1 (no font key is accepted; EVA Pulse uses 
 
 - **Import…** (Theme Gallery): pick a `.evatheme` file; it is validated, then added to My collection under a unique
   name. It is **not** applied until you click it.
-- **Export** (card button or right-click): any theme, official included, to a file you choose; Windows asks before
-  overwriting. The export contains the complete palette (derived colours written out), so it reads back identically.
+- **Export** (card button or right-click, or Space Shipyard's Export): any theme, official included, to a file you
+  choose; Windows asks before overwriting. The file keeps the colours the theme **states** (the required ones and the
+  optional ones it overrides); derived colours are derived again by the reader, so the theme reads back with the same
+  palette and the same overrides (r5.4; r5.3 files that list every colour simply read as all overrides).
+
+## Space Shipyard (r5.4)
+
+The theme editor offers exactly the keys above, through the same builder and validator (`ThemeFile.Build`). A colour is
+**Required**, an **Override** (an optional colour the theme states) or **Derived** (follows the required colours);
+"derive again" removes an override. Nothing else (fonts, per-module settings, assets) can be set.
 - **Duplicate** (right-click): a personal copy of any theme.
 - **Remove** (right-click, personal themes only). Removing the active theme applies Upper Deck first.

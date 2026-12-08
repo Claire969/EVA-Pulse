@@ -290,6 +290,8 @@
     <Geometry x:Key="Icon.Crosshair">M3,8 A5,5 0 1 1 13,8 A5,5 0 1 1 3,8 M8,1 L8,5 M8,11 L8,15 M1,8 L5,8 M11,8 L15,8 M7.9,8 L8.1,8</Geometry>
     <!-- Development: Ship Update (arrow into a tray) -->
     <Geometry x:Key="Icon.ShipUpdate">M8,1.5 L8,9.5 M4.5,6 L8,9.5 L11.5,6 M2.5,10.5 L2.5,14 L13.5,14 L13.5,10.5</Geometry>
+    <!-- r5.4: Space Shipyard (wrench) -->
+    <Geometry x:Key="Icon.Wrench">M10.6,1.8 A3.4,3.4 0 0 0 7.4,6.4 L2.2,11.6 A1.5,1.5 0 0 0 4.4,13.8 L9.6,8.6 A3.4,3.4 0 0 0 14.2,5.4 L12,7.2 L10.2,6.8 L9.8,5 Z</Geometry>
     <Geometry x:Key="Icon.Palette">M8,2 C4.1,2 1.5,4.7 1.5,8 C1.5,11.3 4.1,14 7.4,14 C8.6,14 8.9,13.1 8.4,12.2 C7.8,11.2 8.4,10.2 9.6,10.2 L11.4,10.2 C13.2,10.2 14.5,8.9 14.5,7.2 C14.5,4.1 11.6,2 8,2 Z M5,6.6 L5.2,6.6 M7.6,4.6 L7.8,4.6 M10.6,5.4 L10.8,5.4 M4.8,9.6 L5,9.6</Geometry>
     <Geometry x:Key="Icon.Workspace">M2.5,2.5 L6.8,2.5 L6.8,7.8 L2.5,7.8 Z M9.2,2.5 L13.5,2.5 L13.5,5.6 L9.2,5.6 Z M9.2,8.2 L13.5,8.2 L13.5,13.5 L9.2,13.5 Z M2.5,10.4 L6.8,10.4 L6.8,13.5 L2.5,13.5 Z</Geometry>
     <!-- Phase 6.2.2-a2: Pulse Dock mark and drag hint -->
