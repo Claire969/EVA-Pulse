@@ -110,7 +110,8 @@ public sealed class ModuleWindowStateTests
 
         vm.ApplyWindowState(state);
 
-        Assert.Equal(state, vm.WindowState);
+        // r5.2: a module that offers Simple/Advanced also records its mode (a new instance is Simple).
+        Assert.Equal(state with { Mode = ModulePresentationMode.Simple }, vm.WindowState);
         Assert.True(vm.IsMinimized);
         Assert.False(vm.IsDockedPresentation);
         vm.ApplyWindowState(ModuleWindowState.Docked);

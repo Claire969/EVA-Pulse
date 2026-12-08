@@ -5,6 +5,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Phase 6.5-r5.2: Module Experience (Simple / Advanced)
+- **Mode contract:** an optional Simple / Advanced capability of the shared ModuleShell (`HostedModule.
+  SupportsPresentationModes`, `PresentationMode`, `TogglePresentationModeCommand`). Modules that offer it show a sliders
+  button in their header (tooltip, accessible name, keyboard); others show nothing. Simple = observe and understand;
+  Advanced = analyse and configure. Both views use the same live view model, drafts, adapter, leases, histories and
+  monitoring: switching never applies, starts, stops, resets or sends anything, and every command stays reachable
+  (a running monitor can be stopped from Simple).
+- **Persistence and migration:** the mode is saved per instance with the window state (`"mode": "simple" | "advanced"`).
+  New instances start Simple; instances saved before r5.2 (no `mode`) keep their full view (Advanced). An unknown value
+  is reported as an invalid setting and treated as absent.
+- **IP Configuration — Simple:** large IPv4 with copy, adapter selector with refresh, connected / disconnected,
+  DHCP / static, link speed, subnet / gateway / DNS with copy, latency while monitoring. Values say whether they are
+  current, last known (interface absent or link down) or not available yet. Advanced keeps the existing view.
+- **Access Point — Simple:** a thin arc dial of the RSSI in dBm (−90…−30 dBm), kept distinct from the Windows quality
+  percentage; SSID / alias, band / channel, roams. Advanced keeps the existing details.
+- **Probe Launcher — Simple:** Pulse Core at the centre with one satellite per actual shared stream (at most 12, the rest
+  counted), counts, engine status, global pause / resume. Satellites flash only on a real dispatch (existing emission
+  halo, no timer of its own, static with Windows animations off); nothing runs while the view is hidden.
+- **Pulsator:** interim — the mode contract is wired; Simple hides the editing and statistics controls (no inert
+  control). The full Simple design is milestone m3.
+- **Upper Deck tokens:** `Themes/Tokens.xaml` — shared colour, instrument, spacing, radius and motion resource keys
+  used by the Simple views, ready for future themes. No theme engine (r5.3) or theme editor (r5.4) in this version.
+
 ### Fixed — Phase 6.5-r5.1: Interface Stability
 - **BUG-01:** the expanded Workspace no longer stays above other applications. `MainWindow.Topmost` was bound to the
   Pulse Dock pin in both modes; it now follows `IsShellTopmost` (pinned **and** collapsed). The Dock pin is kept.

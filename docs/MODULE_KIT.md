@@ -84,6 +84,22 @@ because they carry domain configuration of their own (Wi-Fi options, IP drafts a
 configuration, the single Launcher closed at launch). They still use the same hosting, header, window and placement
 contracts, and they have no factory.
 
+## Simple / Advanced (optional)
+
+A module may offer two views of the **same** view model: override `SupportsPresentationModes => true` and bind the two
+parts of its view to `IsSimple` / `IsAdvanced`. The shared header then shows the mode button; the mode is persisted with
+the window state and new instances start Simple. Rules:
+
+- Simple observes, Advanced configures. Never put a command only in a hidden view if the user may need it to stop
+  something (a running monitor must be stoppable from Simple).
+- A mode change must not apply configuration, start, stop, reset or send anything; keep drafts in the view model.
+- Show only real data, and say when a value is not current. Animations must be driven by real events, stop when the
+  view is hidden and respect Windows reduced motion.
+- Use the shared resource keys of `Themes/Tokens.xaml` (`Deck.*`, `Status.*`, `Instrument.*`, `Simple.*`) rather than
+  literal colours, so future themes apply.
+
+Modules that do not override it have no toggle and record no mode (the sample module is an example).
+
 ## Extension points and limits (this version)
 
 - Pulse Dock tiles for AP, IP, Probe Launcher and Pulsator remain dedicated. New modules appear in the **Modules** menu.
