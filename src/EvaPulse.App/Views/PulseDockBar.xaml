@@ -196,6 +196,17 @@
                             <Separator />
                             <!-- Configuration -->
                             <MenuItem Style="{StaticResource GroupHeader}" Header="CONFIGURATION" />
+                            <!-- 6.5-r4: modules of the generic path, listed from the registry (no entry per module here) -->
+                            <MenuItem Header="_Modules" ItemsSource="{Binding Main.ModuleKit.Catalogue}">
+                                <MenuItem.ItemContainerStyle>
+                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                        <Setter Property="Header" Value="{Binding DisplayName}" />
+                                        <Setter Property="ToolTip" Value="{Binding Summary}" />
+                                        <Setter Property="Command" Value="{Binding OpenCommand}" />
+                                        <Setter Property="CommandParameter" Value="{Binding TypeId}" />
+                                    </Style>
+                                </MenuItem.ItemContainerStyle>
+                            </MenuItem>
                             <MenuItem Header="Main _settings (monitoring)…" InputGestureText="Ctrl+," Click="OnMainSettings">
                                 <MenuItem.Icon><Path Style="{StaticResource MenuIcon}" Data="{StaticResource Icon.Settings}" /></MenuItem.Icon>
                             </MenuItem>

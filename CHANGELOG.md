@@ -5,6 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Phase 6.5-r4: Module Kit (registry-driven creation, coordinators, example, guide)
+- **Registry-driven creation:** `ModuleDescriptor` gained `Factory`, `DefaultWindow`, `Summary` and
+  `InLauncherCatalogue`; the former Pulse Dock catalogue record (`InstrumentDescriptor`) is folded into the registry
+  (the instrument list reads the descriptors flagged for it). `ModuleServices` (shared interface context, clock, log,
+  confirm), `ModuleCreation`, `IModuleState` (own settings, per instance, versioned) and `IModuleTick`.
+- **Coordinators extracted from `MainViewModel`:** `ModuleCoordinator` (open / show / restore at launch / close of
+  registry-created modules, per-instance settings in the `moduleState` section) and `ModuleStateStore` (module
+  settings sections with the newer-state backup rule, formerly inline in `MainViewModel`).
+- **Module Kit sample** (`moduleKitSample`): an interface-note example module (own identity, own interface selection,
+  own settings, tick, dock / detach, restore, forget on close). Reads interface names only; sends nothing. Pulse Dock
+  main menu → **Modules** lists the registry's factory-created types.
+- **docs/MODULE_KIT.md:** developer guide, lifecycle guarantees, limits, and the future storage boundary (architecture
+  note only: no SQLite dependency, database or storage code).
+
 ### Changed — Phase 6.5-r3: module registry and generic Dock / Workspace hosting
 - **Module registry** (`Presentation/Modules`): `ModuleDescriptor` (stable type id distinct from instance ids, name, icon,
   single / multiple instancing, capabilities, state version, default zone) and `ModuleRegistry` (registered once at

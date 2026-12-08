@@ -315,7 +315,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         // 6.5-r3: its placement (zone, docked or window, bounds, pin) is the Workspace's hosted entry; a 6.5-r2 file has
         // none yet: the probeLauncher section's window memory is migrated into it at the first opening.
         var probeLauncherNode = services.Settings.ReadSection(ProbeLauncherSection) as JsonObject;
-        CheckModuleStateVersions(probeLauncherNode, services.Settings.ReadSection(PulsatorsSection));
+        ModuleState = new ModuleStateStore(
+            services.Settings.ReadSection,
+            (name, node) => SaveSection(name, node),
+            label => services.Settings.SaveBackupCopy(label),
+            (severity, category, message) => _log.Add(severity, category, message));
+        ModuleState.CheckVersions(probeLauncherNode, services.Settings.ReadSection(PulsatorsSection), services.Settings.ReadSection(ModuleCoordinator.StateSection));
         var launcherPlacement = Workspace.HostedPlacement(ProbeLauncherViewModel.ModuleId);
         ProbeLauncher.ApplyWindowState((launcherPlacement?.Window ?? ModuleWindowState.ReadFrom(probeLauncherNode, ModuleWindowState.Window, out _)) with { Hidden = true });
         ProbeLauncher.Zone = launcherPlacement?.Zone ?? Modules.Get(ProbeLauncherViewModel.ModuleId).DefaultZone;
@@ -363,6 +368,24 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         PulsatorTileCommand = new RelayCommand(TogglePulsators);
         AddPulsatorCommand = new RelayCommand(() => AddPulsator(null));
 
+        // ----- 6.5-r4: modules of the generic path (registry factory): opened, restored and closed by the coordinator -----
+        ModuleKit = new ModuleCoordinator(
+            Modules,
+            Workspace,
+            new ModuleServices
+            {
+                Interfaces = Interfaces,
+                Clock = services.Clock,
+                Log = (severity, category, message) => _log.Add(severity, category, message),
+                Confirm = services.Confirm,
+            },
+            ModuleState,
+            () => IsCompactMode,
+            ActivateModule,
+            WireModule,
+            RaiseModulesChanged);
+        ModuleKit.RestoreAtLaunch();
+
         Launcher = new LauncherViewModel(this);
         Launcher.Sync();
         ShowWorkspaceCommand = new RelayCommand(() => IsWorkspaceVisible = true);
@@ -379,6 +402,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>6.5-r3: module types of this build (descriptors: ids, names, icons, instancing, capabilities).</summary>
     public ModuleRegistry Modules { get; }
 
+    /// <summary>6.5-r4: module and window orchestration of the generic path (registry factories).</summary>
+    public ModuleCoordinator ModuleKit { get; }
+
+    /// <summary>6.5-r4: module-owned settings sections (Pulsators, Probe Launcher, generic module state), newer-state safe.</summary>
+    public ModuleStateStore ModuleState { get; }
+
     /// <summary>
     /// 6.5-r3: the built-in module types, in tile and stack order. A new module type is one more descriptor here, its view
     /// model (a <see cref="HostedModule"/>) and one view template in the application; the Dock and Workspace operations
@@ -391,24 +420,30 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             TypeId = WorkspaceLayout.AccessPointModuleId, DisplayName = "Access Point", IconKey = "Wifi",
             Instancing = ModuleInstancing.Single, Capabilities = ModuleCapabilities.Dock, DefaultZone = DockZone.Left,
+            DefaultWindow = ModuleWindowState.Docked, InLauncherCatalogue = true,
+            Summary = "Connected Wi-Fi access point: signal, band, channel, names, roaming history.",
         });
         registry.Register(new ModuleDescriptor
         {
-            TypeId = WorkspaceLayout.IpConfigurationModuleId, DisplayName = "IP Configuration", IconKey = "Ethernet", InstancePrefix = "ip",
-            Instancing = ModuleInstancing.Multiple,
+            TypeId = WorkspaceLayout.IpConfigurationModuleId, DisplayName = "IP Configuration", IconKey = "Network", InstancePrefix = "ip",
+            Instancing = ModuleInstancing.Multiple, DefaultWindow = ModuleWindowState.Docked, InLauncherCatalogue = true,
+            Summary = "One interface: live IPv4 state, reviewed static / DHCP changes, ping, profiles.",
             Capabilities = ModuleCapabilities.Dock | ModuleCapabilities.InterfaceSelection | ModuleCapabilities.PulseConsumer,
         });
         registry.Register(new ModuleDescriptor
         {
             TypeId = ProbeLauncherViewModel.ModuleId, DisplayName = "Probe Launcher", IconKey = "Satellite",
             Instancing = ModuleInstancing.Single, Capabilities = ModuleCapabilities.Dock | ModuleCapabilities.ClosedAtLaunch,
+            Summary = "Pulse Core supervision: active streams, consumers and the dispatch constellation.",
         });
         registry.Register(new ModuleDescriptor
         {
             TypeId = "pulsator", DisplayName = "Pulsator", IconKey = "Heartbeat",
             Instancing = ModuleInstancing.Multiple,
             Capabilities = ModuleCapabilities.Dock | ModuleCapabilities.InterfaceSelection | ModuleCapabilities.PulseConsumer,
+            Summary = "Heartbeat of one interface: gateway, upstream and Internet probes with a live chart.",
         });
+        registry.Register(ModuleKitSampleViewModel.Descriptor); // 6.5-r4: the Module Kit example (generic path)
         return registry;
     }
 
@@ -529,55 +564,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void SavePulsators()
     {
-        if (CanWriteModuleState())
-        {
-            SaveSection(PulsatorsSection, new JsonArray(Pulsators.Select(p => (JsonNode)p.ToJson()).ToArray()));
-        }
-    }
-
-    // 6.5-r2: module state written by a newer build is protected: a backup copy of the settings file is written once
-    // before anything is saved over it; if that copy cannot be written, those sections are left untouched this session.
-    private bool _newerModuleState;
-    private bool _newerModuleStateBackedUp;
-    private bool _newerModuleStateBlocked;
-
-    /// <summary>Checks the module sections read at start-up for a state version newer than this build.</summary>
-    private void CheckModuleStateVersions(JsonNode? probeLauncher, JsonNode? pulsators)
-    {
-        _newerModuleState = ModuleStateVersion.IsNewer(probeLauncher as JsonObject)
-                            || (pulsators is JsonArray list && list.OfType<JsonObject>().Any(ModuleStateVersion.IsNewer));
-        if (_newerModuleState)
-        {
-            _log.Add(Severity.Warning, EventCategory.Settings,
-                "Module windows: some saved module state comes from a newer EVA Pulse version; a backup copy of the settings is kept before it is rewritten.");
-        }
-    }
-
-    private bool CanWriteModuleState()
-    {
-        if (!_newerModuleState || _newerModuleStateBackedUp)
-        {
-            return true;
-        }
-
-        if (_newerModuleStateBlocked)
-        {
-            return false;
-        }
-
-        try
-        {
-            _services.Settings.SaveBackupCopy("before-6.5-r2-module-state");
-            _newerModuleStateBackedUp = true;
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            _newerModuleStateBlocked = true;
-            _log.Add(Severity.Warning, EventCategory.Settings,
-                $"Module windows: the backup copy could not be written ({ex.Message}); module state from the newer version is left untouched this session.");
-            return false;
-        }
+        ModuleState.Save(PulsatorsSection, new JsonArray(Pulsators.Select(p => (JsonNode)p.ToJson()).ToArray()));
     }
 
     /// <summary>Phase 6.4.1: Pulse Core read model shared by the Probe Launcher, the Probe Manager and the Dock icon.</summary>
@@ -645,13 +632,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// </summary>
     private void SaveProbeLauncherWindow()
     {
-        if (!CanWriteModuleState())
-        {
-            return;
-        }
-
         var node = (ProbeLauncher.WindowState with { Hidden = false, Minimized = false }).WriteTo(new JsonObject());
-        SaveSection(ProbeLauncherSection, ModuleStateVersion.Stamp(node));
+        ModuleState.Save(ProbeLauncherSection, ModuleStateVersion.Stamp(node));
     }
     public const string AccessPointsSection = "accessPoints";
     public const string IpProfilesSection = "ipProfiles";
@@ -883,6 +865,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             pulsator.Tick(); // Phase 6.5: leases follow the interface; readings and chart
         }
+        ModuleKit.Tick(); // 6.5-r4: modules of the generic path that asked for the tick
         foreach (var instance in IpInstances)
         {
             instance.Tick();
@@ -1696,6 +1679,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         var compact = IsCompactMode;
         AccessPoint.SetMode(compact);
         ProbeLauncher.SetMode(compact);
+        ModuleKit.SetMode(compact);
         foreach (var pulsator in Pulsators)
         {
             pulsator.SetMode(compact);

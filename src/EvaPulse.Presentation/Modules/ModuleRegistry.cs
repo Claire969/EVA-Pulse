@@ -1,3 +1,7 @@
+using System.Text.Json.Nodes;
+using EvaPulse.Core.Abstractions;
+using EvaPulse.Core.Events;
+using EvaPulse.Presentation.Interfaces;
 using EvaPulse.Presentation.Workspace;
 
 namespace EvaPulse.Presentation.Modules;
@@ -57,6 +61,22 @@ public sealed record ModuleDescriptor
     /// <summary>Zone used when the module is docked for the first time (or its zone no longer exists).</summary>
     public DockZone DefaultZone { get; init; } = DockZone.Right;
 
+    /// <summary>Presentation of a first opening (r4): its own window by default, or docked in <see cref="DefaultZone"/>.</summary>
+    public ModuleWindowState DefaultWindow { get; init; } = ModuleWindowState.Window;
+
+    /// <summary>One line for tooltips and documentation (what the module does).</summary>
+    public string Summary { get; init; } = string.Empty;
+
+    /// <summary>Listed in the Pulse Dock instrument list (Access Point, IP Configuration).</summary>
+    public bool InLauncherCatalogue { get; init; }
+
+    /// <summary>
+    /// 6.5-r4: creates an instance for the generic module path (opening and restoring through
+    /// <see cref="ModuleCoordinator"/>). Null: the module is created by its own typed owner (built-in modules with
+    /// domain configuration of their own). The factory constructs only: it must not send, subscribe or activate.
+    /// </summary>
+    public Func<ModuleCreation, HostedModule>? Factory { get; init; }
+
     /// <summary>Prefix of multi-instance ids ("type:guid"); IP Configuration keeps its saved "ip:" prefix.</summary>
     public string? InstancePrefix { get; init; }
 
@@ -67,6 +87,49 @@ public sealed record ModuleDescriptor
     /// <summary>The instance id of a module of this type: the type id for a single module, "type:guid" otherwise.</summary>
     /// <param name="instance">Instance GUID (ignored for a single module).</param>
     public string InstanceId(Guid instance) => IsSingle ? TypeId : (InstancePrefix ?? TypeId) + ":" + instance.ToString("N");
+}
+
+/// <summary>
+/// 6.5-r4 — the narrow shared services a module created through the registry may use. Deliberately small: add a member
+/// only when a real module needs it. Modules are trusted in-process code; this is a convention, not a sandbox.
+/// </summary>
+public sealed record ModuleServices
+{
+    /// <summary>Shared passive interface context (each instance takes its own selection; dispose it on close).</summary>
+    public required InterfaceContext Interfaces { get; init; }
+
+    /// <summary>Monotonic clock (UI tick time).</summary>
+    public required IMonotonicClock Clock { get; init; }
+
+    /// <summary>Event log of the application.</summary>
+    public Action<Severity, EventCategory, string> Log { get; init; } = (_, _, _) => { };
+
+    /// <summary>Asks the user (true: confirmed).</summary>
+    public Func<string, bool> Confirm { get; init; } = _ => false;
+}
+
+/// <summary>What a factory receives: the instance identity, shared services and the module's own saved state (or null).</summary>
+/// <param name="Descriptor">Module type.</param>
+/// <param name="Instance">Instance GUID (ignored by single modules, whose id is the type id).</param>
+/// <param name="Services">Shared services.</param>
+/// <param name="State">The instance's own saved state (see <see cref="IModuleState"/>), or null for a new instance.</param>
+public sealed record ModuleCreation(ModuleDescriptor Descriptor, Guid Instance, ModuleServices Services, JsonObject? State)
+{
+    /// <summary>The instance id the module must report as <see cref="HostedModule.Id"/>.</summary>
+    public string InstanceId => Descriptor.InstanceId(Instance);
+}
+
+/// <summary>
+/// 6.5-r4 — optional: a module with settings of its own (not its placement) saves them as a small JSON object. The
+/// coordinator stores it per instance, stamped with the descriptor's state version, and gives it back to the factory.
+/// </summary>
+public interface IModuleState
+{
+    /// <summary>The instance's own settings (never its window state: the Workspace keeps that).</summary>
+    JsonObject SaveState();
+
+    /// <summary>The settings changed: the coordinator saves them.</summary>
+    event EventHandler? StateChanged;
 }
 
 /// <summary>

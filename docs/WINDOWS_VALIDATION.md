@@ -902,3 +902,12 @@ Wireshark / pktmon capture on both adapters.
 - [ ] Taskbar thumbnails, pin on top and minimise for undocked Pulsator / Launcher windows in both shell modes; windows
       stay inside the work area at every DPI.
 
+## 36. Phase 6.5-r4 — Module Kit
+
+- [ ] Pulse Dock main menu → Modules → Module Kit sample: a sample window opens (header, More / Minimize / Pin / Close).
+      Pick an interface, type a note. A capture shows no traffic.
+- [ ] Dock it (More → Dock, or grip onto a zone), move it, detach it; open a second sample on another interface: each
+      keeps its own interface and note.
+- [ ] Quit and restart: the samples come back where they were with their notes; close one: it does not come back.
+- [ ] Everything from §34–35 unchanged (AP, IP, Pulsator, Probe Launcher, zones, windows, Pulse Dock tiles).
+
