@@ -92,7 +92,7 @@ jobs:
 
       - name: Upload test results and logs
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: test-results-${{ github.run_number }}
           path: |
@@ -113,7 +113,7 @@ jobs:
 
       - name: Upload portable ZIP
         if: success()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: Synthetic-portable-${{ github.run_number }}
           path: Synthetic-${{ github.run_number }}.zip
