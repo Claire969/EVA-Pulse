@@ -1018,3 +1018,14 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Probe Launcher orbit tracks visible in Clear Lab and Crystal Blue.
 - [ ] Pulsator adapter selector shows the interface (also after refresh / replug).
 
+## 43. Phase 6.5-r5.4 addendum — bounded Workspace
+
+- [ ] Reproduce Kura's case: drag a large module window into a narrow zone. The Workspace stays inside the window (no
+      global scroll bar); the zone borrows from an empty neighbour, or its module scrolls inside the zone with the note.
+- [ ] Edit layout: drag separators in and out repeatedly; the canvas never grows; the zone shrinks back.
+- [ ] An older settings file saved with an oversized layout (6.5-r5.3-ship1): loads inside the window; separators move.
+- [ ] Two monitors with different resolution / scaling / taskbar side: move, maximize / restore, resize; every zone
+      reachable; back on the first monitor the layout is as before (no drift).
+- [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
+- [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
+

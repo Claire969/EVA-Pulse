@@ -194,8 +194,9 @@ public partial class WorkspaceView : UserControl
         // follows the viewport: content that does not fit scrolls inside its zone, and a zone that needs more first
         // borrows from an adjacent empty zone (WorkspaceViewModel local adaptation) — the whole area never grows because
         // a widget's details were opened.
-        var (width, _) = vm.RequiredAreaSize;
-        Area.MinWidth = Math.Max(0, width);
+        // r5.4 (bounded Workspace): the area is exactly the visible viewport, whatever the content needs; zones too narrow
+        // for their modules scroll inside (ZoneScroll), and local adaptation borrows from adjacent empty zones first.
+        Area.MinWidth = 0;
         Area.MinHeight = 0;
         vm.SetAreaSize(Area.ActualWidth, Area.ActualHeight);
     }

@@ -5,6 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Fixed — Phase 6.5-r5.4 addendum: bounded Workspace
+- **The Workspace is a finite space.** Before, the zones area took a minimum width = for every zone, its widest
+  module's minimum width ÷ the zone's share (r5.1 kept this width rule). A module wider than its zone (for example a
+  window dropped into a narrow zone) therefore made the whole canvas wider than the window, with a global horizontal
+  scroll bar; separators were then limited against that enlarged canvas, so the layout could not be brought back. Now
+  the zones always fill exactly the visible area (no global scroll bars, the canvas never grows on either axis):
+  - a zone narrower than its widest module first **borrows width from a directly adjacent empty zone of the same row**
+    (the r5.1 local rule, now on both axes: one local separator, never welded or shared, every other zone and separator
+    unchanged, the donor keeps its small minimum; temporary, never saved);
+  - otherwise the zone's content keeps its useful width and **scrolls inside the zone** (headers and actions reachable);
+    a note says "Some modules have less room than they need: they scroll inside their zone";
+  - resizes, monitor / DPI changes and restored layouts are projected from the saved shares (no drift; temporary
+    adaptation never saved); a previously oversized saved layout loads bounded and its separators move again — no reset.
+
 ### Added — Phase 6.5-r5.4: Space Shipyard (theme editor)
 - **Space Shipyard** (new single module, Module Kit path; wrench icon; "Theme Editor — Create and customize EVA Pulse
   themes"): opened from the Theme Gallery (Space Shipyard… button, Edit in Space Shipyard on any card, module menu) and

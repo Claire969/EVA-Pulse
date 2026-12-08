@@ -112,6 +112,14 @@ public sealed class WorkspaceZone : ObservableObject
     /// <summary>"Zone 1 — top left" (reading order of the current topology).</summary>
     public string Label { get => _label; internal set => SetProperty(ref _label, value); }
 
+    private double _contentMinWidth;
+
+    /// <summary>
+    /// r5.4 (bounded Workspace): the widest minimum width of the modules docked here (DIPs, without zone chrome). When the
+    /// zone is narrower, its content keeps this width and scrolls horizontally inside the zone — the Workspace never grows.
+    /// </summary>
+    public double ContentMinWidth { get => _contentMinWidth; internal set => SetProperty(ref _contentMinWidth, value); }
+
     /// <summary>Highlighted as the drop / dock target of a drag in progress.</summary>
     public bool IsTarget { get => _isTarget; set => SetProperty(ref _isTarget, value); }
 
@@ -1524,7 +1532,7 @@ public sealed class WorkspaceViewModel : ObservableObject
                 continue;
             }
 
-            if (Borrow(current, area.Zone, missing) is { } borrowed)
+            if (Borrow(current, area.Zone, missing, SeparatorAxis.Horizontal) is { } borrowed)
             {
                 current = borrowed.Topology;
                 used.Add(area.Zone);
@@ -1532,15 +1540,44 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
         }
 
+        // r5.4 (bounded Workspace): the same local rule across: a zone narrower than its widest module borrows width from a
+        // directly adjacent empty zone of the same row (never another zone, never the outer bounds).
+        var usedAcross = new HashSet<DockZone>();
+        foreach (var area in baseTopology.Zones)
+        {
+            if (usedAcross.Contains(area.Zone) || !DockedIn(area.Zone).Any())
+            {
+                continue;
+            }
+
+            var rect = current.RectOf(area.Zone)!.Value;
+            var missing = (ZoneMinimumDips(area.Zone).Width - (rect.Width * AreaWidth)) / AreaWidth;
+            if (missing <= 0.5 / AreaWidth)
+            {
+                continue;
+            }
+
+            if (Borrow(current, area.Zone, missing, SeparatorAxis.Vertical) is { } borrowed)
+            {
+                current = borrowed.Topology;
+                usedAcross.Add(area.Zone);
+                usedAcross.Add(borrowed.Donor);
+            }
+        }
+
         return current == baseTopology ? null : current;
     }
 
-    /// <summary>Moves one separator so that <paramref name="zone"/> grows into a directly adjacent empty zone.</summary>
-    private (DockTopology Topology, DockZone Donor)? Borrow(DockTopology topology, DockZone zone, double missing)
+    /// <summary>
+    /// Moves one separator so that <paramref name="zone"/> grows into a directly adjacent empty zone: a horizontal
+    /// separator (height, same column) or, r5.4, a vertical one (width, same row).
+    /// </summary>
+    private (DockTopology Topology, DockZone Donor)? Borrow(DockTopology topology, DockZone zone, double missing, SeparatorAxis axis)
     {
         var rect = topology.RectOf(zone)!.Value;
+        var across = axis == SeparatorAxis.Vertical;
         var welded = topology.Junctions().Where(j => j.IsAligned).SelectMany(j => new[] { j.ThroughId, j.LowId, j.HighId }).ToHashSet();
-        foreach (var separator in topology.Separators.Where(s => s.Axis == SeparatorAxis.Horizontal && !welded.Contains(s.Id)))
+        foreach (var separator in topology.Separators.Where(s => s.Axis == axis && !welded.Contains(s.Id)))
         {
             var (low, high) = topology.ZonesBeside(separator.Id);
             if (low.Count != 1 || high.Count != 1)
@@ -1555,12 +1592,15 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             var donor = below ? high[0] : low[0];
-            if (DockedIn(donor.Zone).Any() || Math.Abs(donor.Rect.X - rect.X) > 1e-6 || Math.Abs(donor.Rect.Width - rect.Width) > 1e-6)
+            var aligned = across
+                ? Math.Abs(donor.Rect.Y - rect.Y) <= 1e-6 && Math.Abs(donor.Rect.Height - rect.Height) <= 1e-6
+                : Math.Abs(donor.Rect.X - rect.X) <= 1e-6 && Math.Abs(donor.Rect.Width - rect.Width) <= 1e-6;
+            if (DockedIn(donor.Zone).Any() || !aligned)
             {
-                continue; // occupied, or not the same column: not a local boundary
+                continue; // occupied, or not the same column / row: not a local boundary
             }
 
-            var spare = donor.Rect.Height - (EmptyZoneDips / AreaHeight);
+            var spare = across ? donor.Rect.Width - (EmptyZoneDips / AreaWidth) : donor.Rect.Height - (EmptyZoneDips / AreaHeight);
             var delta = Math.Min(missing, spare);
             if (delta <= 1e-4)
             {
@@ -1660,8 +1700,20 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
     }
 
-    /// <summary>The window is smaller than <see cref="RequiredAreaSize"/>: the workspace scrolls (explicit feedback).</summary>
+    /// <summary>
+    /// The window is smaller than <see cref="RequiredAreaSize"/>. r5.4 (bounded Workspace): this never enlarges the
+    /// canvas any more — the modules concerned scroll inside their zone; the view says so.
+    /// </summary>
     public bool IsOverflowing => AreaWidth > 0 && (RequiredAreaSize.Width > AreaWidth + 1 || RequiredAreaSize.Height > AreaHeight + 1);
+
+    /// <summary>r5.4: zones (as shown) narrower or lower than their content minimum: those modules scroll inside the zone.</summary>
+    public IReadOnlyList<DockZone> ConstrainedZones => AreaWidth <= 0 || AreaHeight <= 0
+        ? []
+        : Topology.Zones.Where(z =>
+        {
+            var (w, h) = ZoneMinimumDips(z.Zone);
+            return DockedIn(z.Zone).Any() && ((z.Rect.Width * AreaWidth) + 1 < w || (z.Rect.Height * AreaHeight) + 1 < h);
+        }).Select(z => z.Zone).ToList();
 
     private void OnMetricsChanged(object? sender, EventArgs e)
     {
@@ -1784,6 +1836,8 @@ public sealed class WorkspaceViewModel : ObservableObject
 
             zone.Rect = area.Rect;
             zone.Label = topology.LabelOf(area.Zone);
+            var docked = DockedIn(area.Zone).Select(m => m.Metrics).ToList();
+            zone.ContentMinWidth = docked.Count == 0 ? 0 : docked.Max(w => w.MinWidth);
         }
 
         var segments = topology.Segments();
