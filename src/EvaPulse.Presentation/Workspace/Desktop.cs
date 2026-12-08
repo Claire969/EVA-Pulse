@@ -179,29 +179,6 @@ public sealed record DesktopLayout
     }
 }
 
-/// <summary>
-/// Phase 6.2.2 — lightweight description of an instrument type for Pulse Dock: name, icon, capabilities and how many
-/// instances may exist. Describing a module constructs nothing; the application opens (instantiates) it on demand.
-/// 6.5-r3: renamed from ModuleDescriptor (the Pulse Dock launcher catalogue); module types themselves are described by
-/// <see cref="EvaPulse.Presentation.Modules.ModuleDescriptor"/> in the module registry.
-/// </summary>
-/// <param name="TypeId">Stable type id (also the layout id).</param>
-/// <param name="Name">Display name.</param>
-/// <param name="IconKey">Vector icon resource.</param>
-/// <param name="MultipleInstances">One instance per interface (IP) or a single instance (Access Point).</param>
-/// <param name="Capabilities">One line for tooltips and documentation.</param>
-public sealed record InstrumentDescriptor(string TypeId, string Name, string IconKey, bool MultipleInstances, string Capabilities)
-{
-    public static InstrumentDescriptor AccessPoint { get; } = new(WorkspaceLayout.AccessPointModuleId, "Access Point", "Icon.Wifi", false,
-        "Connected Wi-Fi access point: signal, band, channel, names, roaming history.");
-
-    public static InstrumentDescriptor IpConfiguration { get; } = new(WorkspaceLayout.IpConfigurationModuleId, "IP Configuration", "Icon.Network", true,
-        "One interface: live IPv4 state, reviewed static / DHCP changes, ping, profiles.");
-
-    /// <summary>Instruments available in this version (future ones are added here, not as working placeholders).</summary>
-    public static IReadOnlyList<InstrumentDescriptor> All { get; } = [AccessPoint, IpConfiguration];
-}
-
 /// <summary>Phase 6.3.2 (legacy, read for the 6.3.2-a1 migration only): compact-mode presentation of one widget.</summary>
 /// <param name="Visible">Its compact window is shown (hidden: still open and running).</param>
 /// <param name="Minimized">Shown but minimised.</param>
@@ -259,7 +236,7 @@ public sealed class LauncherItem : ObservableObject
     public bool IsClosed => Placement == ModulePlacement.Closed;
 
     /// <summary>Phase 6.2.2-a2: short tile label ("Access Point", or the interface name of an IP instance).</summary>
-    public string ShortLabel => IsAccessPoint ? InstrumentDescriptor.AccessPoint.Name
+    public string ShortLabel => IsAccessPoint ? "Access Point"
         : Title.StartsWith("IP — ", StringComparison.Ordinal) ? Title["IP — ".Length..]
         : "IP";
 
@@ -425,8 +402,11 @@ public sealed class LauncherViewModel : ObservableObject
 
     public RelayCommand PinCommand { get; }
 
-    /// <summary>Instrument types Pulse Dock can open (lightweight descriptors: nothing is constructed until opened).</summary>
-    public IReadOnlyList<InstrumentDescriptor> Registry => InstrumentDescriptor.All;
+    /// <summary>
+    /// Instrument types of the Pulse Dock instrument list (6.5-r4: registry descriptors flagged
+    /// <see cref="EvaPulse.Presentation.Modules.ModuleDescriptor.InLauncherCatalogue"/>; nothing is constructed until opened).
+    /// </summary>
+    public IReadOnlyList<EvaPulse.Presentation.Modules.ModuleDescriptor> Registry => _main.Modules.Descriptors.Where(d => d.InLauncherCatalogue).ToList();
 
     // Start-up options (Pulse Dock settings menu).
     public bool StartWithWorkspace { get => _main.StartWithWorkspace; set => _main.StartWithWorkspace = value; }
@@ -485,7 +465,7 @@ public sealed class LauncherViewModel : ObservableObject
     {
         var wanted = new List<(string Key, string Type, HostedModule? Module, string Title, ModulePlacement Placement, string? Adapter, string? Icon, string? TypeLabel)>();
         var ap = _main.AccessPoint;
-        wanted.Add((ap.Id, ap.TypeId, _main.Workspace.IsAccessPointOpen ? ap : null, InstrumentDescriptor.AccessPoint.Name,
+        wanted.Add((ap.Id, ap.TypeId, _main.Workspace.IsAccessPointOpen ? ap : null, _main.Modules.Get(WorkspaceLayout.AccessPointModuleId).DisplayName,
             _main.Workspace.IsAccessPointOpen ? ap.Placement : ModulePlacement.Closed, null, "Icon.Wifi", null));
         foreach (var instance in _main.IpInstances)
         {

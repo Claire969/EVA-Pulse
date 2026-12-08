@@ -1261,6 +1261,25 @@ App: Themes/ModuleTemplates.xaml — one DataTemplate per module type for every 
 - Still type-specific (r4): Pulse Dock tiles and the launcher catalogue, module creation in `MainViewModel`, the IP
   adapter / ping-target fields of its layout entries, and Access Point options.
 
+## Phase 6.5-r4 — Module Kit
+
+See **docs/MODULE_KIT.md** (developer guide, lifecycle, limits, storage boundary).
+
+```
+MainViewModel (composition / binding facade)
+  ├─ ModuleRegistry  (descriptors: identity, instancing, capabilities, default placement, summary, factory)
+  ├─ ModuleStateStore (module settings sections; newer-state backup rule)
+  ├─ ModuleCoordinator(registry, workspace, ModuleServices, store, mode, activate, wire, changed)
+  │     Open(type) · RestoreAtLaunch() · Close · SetMode · Tick · Catalogue (Pulse Dock "Modules" menu)
+  │     "moduleState" section: { "<instance id>": { …module settings…, "stateVersion": n } }
+  └─ WorkspaceViewModel (generic hosting, r3) · ModuleWindowHost (windows)
+```
+
+- Factory-created modules use the generic path end to end. The built-in modules keep their typed owners (domain
+  configuration) and share hosting, header, window and placement contracts.
+- Not extracted in r4 (remaining debt): Classic monitoring and Pulse supervision are still inside `MainViewModel`
+  (Classic start / stop / settings, diagnostics, public IP, Pulse Dock summaries).
+
 ## Requirements traceability
 
 | # | Requirement | Where |

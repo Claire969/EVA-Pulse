@@ -1,0 +1,110 @@
+# EVA Pulse Module Kit (6.5-r4)
+
+This guide explains how a **trusted, built-in** module is added to EVA Pulse. It describes the internal extension
+contract of this version. It is not a frozen public SDK. Modules are ordinary C# code compiled into the application. Nothing is loaded from external DLLs, and the contracts below are conventions, **not a sandbox**: in-process code can bypass them.
+
+The working example is **`ModuleKitSampleViewModel`** (`src/EvaPulse.Presentation/Modules`) with
+**`ModuleKitSampleView`** (`src/EvaPulse.App/Views`). It is a small "interface note" module that reads interface names
+only and sends nothing. Open it from Pulse Dock → main menu → **Modules → Module Kit sample**.
+
+## What you write (and what you don't)
+
+| You write | The shell provides |
+|---|---|
+| A view model deriving from `HostedModule` | Header, grip, More / Minimize / Pin / Close, Dock / Detach, Move to zone (`ModuleShellHeader`) |
+| A `ModuleDescriptor` with a `Factory` | Identity, opening, restoring at launch, closing (`ModuleCoordinator`) |
+| One view (`UserControl`) using `ModuleShellHeader` | Workspace zones, module windows, taskbar, drag and drop, zone minimums (`WorkspaceViewModel`, `ModuleWindowHost`) |
+| One `DataTemplate` in `App/Themes/ModuleTemplates.xaml` | Placement persistence: zone, docked / window, hidden, minimised, pin, bounds (`HostedModuleLayout`) |
+| One `registry.Register(...)` line in `MainViewModel.CreateRegistry` | The Pulse Dock **Modules** menu entry (from the registry) |
+
+You do **not** edit `WorkspaceViewModel`, `ModuleWindowHost`, `FloatingModuleWindow`, `WorkspaceView`, Pulse Dock or
+the settings format.
+
+## Step by step
+
+1. **Type id.** Choose a stable id: lower camel case letters and digits, 2–40 characters (`moduleKitSample`). Never
+   reuse or rename it, because saved placements and settings refer to it.
+2. **Descriptor.**
+   ```csharp
+   public static ModuleDescriptor Descriptor { get; } = new()
+   {
+       TypeId = "moduleKitSample",
+       DisplayName = "Module Kit sample",
+       Instancing = ModuleInstancing.Multiple,          // or Single: one instance, id = type id
+       Capabilities = ModuleCapabilities.Dock | ModuleCapabilities.InterfaceSelection,
+       DefaultWindow = ModuleWindowState.Window,        // first opening: its own window (or Docked)
+       DefaultZone = DockZone.Right,
+       Summary = "One line for menus and tooltips.",
+       Factory = creation => new ModuleKitSampleViewModel(creation),
+   };
+   ```
+   The factory **constructs only**. It must not send anything, subscribe a Pulse Core lease, start a timer that does
+   work, or activate a window.
+3. **Identity.** Report `Id = creation.InstanceId` and the type id as `TypeId`. The coordinator refuses a module whose
+   identity does not match its descriptor.
+4. **Shared services** (`ModuleServices`, intentionally small):
+   - `Interfaces`: the shared, passive `InterfaceContext`. Take **your own** selection with `CreateSelection(id)`.
+     Read the list with `ReadNow()` when the module opens, and with `Poll()` on each tick. Dispose the selection when
+     the module closes. There is no global selection.
+   - `Clock`, `Log`, `Confirm`.
+   - Network measurements go through Pulse Core leases via `PulseProbeConsumer` (see the IP and Pulsator modules).
+     Never use a transport directly.
+5. **Your own settings** (optional): implement `IModuleState`. `SaveState()` returns a small `JsonObject` that holds
+   your settings only, never the window state. Raise `StateChanged` whenever they change. The coordinator stores them
+   per instance in the `moduleState` section, stamped with `stateVersion`, and passes them back as `creation.State`.
+   Read them defensively, because missing or invalid values must fall back to defaults.
+6. **Tick** (optional): implement `IModuleTick` to receive the UI tick (about 10 Hz). Keep it cheap and non-blocking,
+   and run any OS read in the background.
+7. **Close**: implement `IDisposable` and release selections and leases. Override `TryPrepareClose()` to ask before
+   discarding running work. A closed **multiple** instance is forgotten (placement and settings). A closed **single**
+   module keeps both for its next opening.
+8. **View.** Use `ModuleShellHeader`. Give it an `Icon`, a `Heading` and your own `ModuleMenu` entries. The common
+   window section (Dock / Detach, Move to zone) is appended automatically. Call `WidgetMetricsProbe.Attach(this)` so
+   docked zones get content-aware minimum sizes, and declare `DeclaredMetrics` widths in the view model.
+9. **Template.** Add one `DataTemplate` for your view model type in `Themes/ModuleTemplates.xaml`.
+10. **Register** your descriptor in `MainViewModel.CreateRegistry()`.
+11. **Tests.** Copy `ModuleKitTests`: open, independent identity, dock / detach, restore with settings, close and
+    forget, and no traffic (`Pulse.GetSnapshot()` unchanged).
+
+## Lifecycle guarantees
+
+- **Restoring at launch** re-creates the open instances where they were (zone or window, pin, bounds), with their
+  settings, without activating anything. Modules flagged `ClosedAtLaunch` keep their placement but stay closed.
+- **Unknown or unavailable types:** placements of unregistered types, of types without a factory, or with a malformed
+  instance id are kept unchanged in the file and never hosted.
+- **Newer saved state** (`stateVersion` above the build's): read for the known keys. A backup copy of the settings
+  file is written once before the first rewrite (`ModuleStateStore`).
+- **Hidden, minimised and closed are distinct.** Hide keeps the module running, presented nowhere. Minimise keeps the
+  window on the taskbar. Close releases the instance.
+
+## Built-in modules
+
+Access Point, IP Configuration, Probe Launcher and Pulsator are registered too. They keep their **typed** owners,
+because they carry domain configuration of their own (Wi-Fi options, IP drafts and profiles, Pulsator probe
+configuration, the single Launcher closed at launch). They still use the same hosting, header, window and placement
+contracts, and they have no factory.
+
+## Extension points and limits (this version)
+
+- Pulse Dock tiles for AP, IP, Probe Launcher and Pulsator remain dedicated. New modules appear in the **Modules** menu.
+- There is no plug-in loading, discovery, isolation or permission model. A public plug-in model would need its own
+  security design.
+- The settings format is JSON (`EvaPulse.settings.json`). Keep module settings small.
+
+## Future storage boundary (architecture note, not implemented)
+
+SQLite storage arrives with recording in **m4**. r4 only fixes the boundary that future modules will use:
+
+- **One storage service per application** owns the connection and transaction lifecycle, migrations (versioned,
+  forward-only, with a backup before upgrade) and one **bounded background writer** (queue with a limit, batching,
+  back-pressure and visible failure). No write ever runs on the UI thread or in the Pulse Core dispatch path.
+- **Module-scoped repositories:** each module gets a narrow repository contract for its own schema and semantics,
+  declared with its descriptor. A module never reads or writes another module's tables.
+- **Failure isolation:** a storage failure (disk full, locked or corrupt file) disables recording for the affected
+  module with a visible message. Monitoring continues, and nothing blocks.
+- **Explicit opt-in:** no probe history is written by default. Recording is an explicit, per-module action with
+  retention limits. Shared sample de-duplication and attribution, and UTC range queries, follow the m4 specification.
+- **Topology** (one file or several) is chosen when real consumers exist. JSON settings and layouts stay JSON, and
+  nothing is migrated to SQLite.
+- The provider and native dependency, their licences and the portable-runtime check are part of m4. r4 adds no
+  dependency, no database and no generic CRUD layer.

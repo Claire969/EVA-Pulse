@@ -1,0 +1,45 @@
+<UserControl x:Class="EvaPulse.App.Views.ModuleKitSampleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:EvaPulse.App.Views"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+             MinWidth="240" VerticalAlignment="Top"
+             ToolTipService.InitialShowDelay="1500"
+             AutomationProperties.Name="Module Kit sample">
+    <!--
+        6.5-r4 Module Kit example: everything module-specific is in this file and in ModuleKitSampleViewModel. The header,
+        grip, More / Minimize / Pin / Close, Dock / Detach and Move to zone come from ModuleShellHeader; windows and zones
+        come from the shared hosts (template: Themes/ModuleTemplates.xaml).
+    -->
+    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+        <StackPanel Margin="10,6,10,10">
+            <views:ModuleShellHeader>
+                <views:ModuleShellHeader.Icon>
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.More}" Stroke="{StaticResource CyanBrush}" />
+                </views:ModuleShellHeader.Icon>
+                <views:ModuleShellHeader.Heading>
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" Foreground="{StaticResource TextBrush}"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                </views:ModuleShellHeader.Heading>
+                <views:ModuleShellHeader.ModuleMenu>
+                    <ContextMenu />
+                </views:ModuleShellHeader.ModuleMenu>
+            </views:ModuleShellHeader>
+
+            <ComboBox Margin="0,8,0,0" ItemsSource="{Binding AdapterChoices}" SelectedValuePath="Id" SelectedValue="{Binding AdapterId}"
+                      shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Interface of this sample">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding AdapterText}" />
+            <TextBox Margin="0,8,0,0" MinHeight="44" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="500"
+                     Text="{Binding Note, UpdateSourceTrigger=PropertyChanged, Delay=400}" AutomationProperties.Name="Note" />
+            <TextBlock Margin="0,6,0,0" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}">
+                <Run Text="Open for" /> <Run Text="{Binding OpenFor, Mode=OneWay}" /> <Run Text="· example module: reads interface names only, sends nothing" />
+            </TextBlock>
+        </StackPanel>
+    </Border>
+</UserControl>
