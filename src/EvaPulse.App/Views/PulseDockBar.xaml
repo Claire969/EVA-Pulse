@@ -613,6 +613,23 @@
                     </TextBlock.Style>
                 </TextBlock>
             </StackPanel>
+            <!-- ===== Development only: Ship Update (shown only when Update-EvaPulse.ps1 is next to EvaPulse.exe) ===== -->
+            <StackPanel Margin="2,4,0,0" DataContext="{Binding Main}" Visibility="{Binding CanShipUpdate, Converter={StaticResource VisibleWhen}}">
+                <Button x:Name="ShipUpdateTile" Command="{Binding ShipUpdateCommand}"
+                        ToolTip="Ship Update (development) — close EVA Pulse, install the newest green GitHub build if you confirm, and reopen it with the same settings."
+                        AutomationProperties.Name="Ship Update" AutomationProperties.HelpText="Update EVA Pulse from the newest green GitHub build (development)">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource HeaderButton}">
+                            <Setter Property="Width" Value="34" />
+                            <Setter Property="Height" Value="34" />
+                            <Setter Property="Foreground" Value="{DynamicResource DockTextSecondary}" />
+                        </Style>
+                    </Button.Style>
+                    <Viewbox Width="19" Height="19">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.ShipUpdate}" StrokeThickness="1.4" />
+                    </Viewbox>
+                </Button>
+            </StackPanel>
 
         </StackPanel>
     </StackPanel>

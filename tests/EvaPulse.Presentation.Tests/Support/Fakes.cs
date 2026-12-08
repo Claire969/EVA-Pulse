@@ -178,7 +178,8 @@ internal sealed class Harness : IAsyncDisposable
 
     public Harness(string? settingsJson = null, NetworkAdapterInfo[]? adapters = null, IReadOnlyList<IProbe>? probes = null, IWirelessInformationService? wifi = null,
         EvaPulse.Core.AccessPoints.IMacVendorStore? vendorStore = null,
-        EvaPulse.Core.Ipv4.IIpv4ConfigurationReader? ipv4Reader = null, EvaPulse.Core.Ipv4.IIpv4ConfigurationWriter? ipv4Writer = null)
+        EvaPulse.Core.Ipv4.IIpv4ConfigurationReader? ipv4Reader = null, EvaPulse.Core.Ipv4.IIpv4ConfigurationWriter? ipv4Writer = null,
+        string? shipUpdateScript = null)
     {
         if (settingsJson is not null)
         {
@@ -204,6 +205,7 @@ internal sealed class Harness : IAsyncDisposable
                 VendorStore = vendorStore,
                 Ipv4Reader = ipv4Reader,
                 Ipv4Writer = ipv4Writer,
+                ShipUpdateScript = shipUpdateScript,
                 Confirm = message =>
                 {
                     ConfirmMessages.Add(message);
