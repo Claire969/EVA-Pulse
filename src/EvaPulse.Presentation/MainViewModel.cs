@@ -107,6 +107,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private WifiInfo? _pendingWifi;
     private IpConfiguration? _pendingIp;
     private IReadOnlyList<NetworkAdapterInfo>? _pendingAdapters;
+    private readonly InterfaceSelection _classicInterfaces;
     private PublicIpResult? _pendingPublicIp;
     private readonly IpProfileBook _profiles;
     private readonly IpInstanceServices _ipServices;
@@ -263,7 +264,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Modules = CreateRegistry();
 
         // 6.5-r2: one passive interface context shared by every module instance (each keeps its own selection).
-        Interfaces = new InterfaceContext(services.Adapters.GetAdapters, services.AllAdapters, services.Clock);
+        Interfaces = new InterfaceContext(services.Adapters.GetAdapters, services.AllAdapters, services.Clock, notifier: services.NetworkNotifier);
+        // r5.1 (BUG-04): the Classic selector has its own selection on the shared context, so its list follows adapters
+        // plugged or removed without a Windows address notification (before: re-read only on such a notification).
+        _classicInterfaces = Interfaces.CreateSelection(_adapter?.Id);
+        RefreshAdaptersCommand = new RelayCommand(() => ApplyAdapters(_classicInterfaces.Refresh()));
         _ipServices = new IpInstanceServices
         {
             Interfaces = Interfaces,
@@ -731,12 +736,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             if (SetProperty(ref _showAllAdapters, value))
             {
+                _classicInterfaces.IncludeAllInterfaces = value;
                 Interlocked.Exchange(ref _networkDirty, 1);
             }
         }
     }
 
     public IReadOnlyList<AdapterItem> AdapterChoices { get => _adapterChoices; private set => SetProperty(ref _adapterChoices, value); }
+
+    /// <summary>r5.1 (UX-01): Refresh of the Classic adapter list (passive read; the selection is not changed by it).</summary>
+    public RelayCommand RefreshAdaptersCommand { get; }
 
     /// <summary>The adapter actually monitored. Changing it saves the choice and restarts monitoring cleanly.</summary>
     public AdapterItem? SelectedAdapter
@@ -939,6 +948,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (Interlocked.Exchange(ref _pendingAdapters, null) is { } adapters)
         {
             ApplyAdapters(adapters);
+        }
+        else if (_classicInterfaces.Poll() is { } shared)
+        {
+            ApplyAdapters(shared); // r5.1: periodic shared read (adapters plugged or removed without notification)
         }
 
         var ipModuleDirty = false;
@@ -1448,6 +1461,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             if (modeChanged)
             {
                 OnPropertyChanged(nameof(IsWorkspaceVisible));
+                OnPropertyChanged(nameof(IsShellTopmost));
                 ApplyModeToModules();
             }
         }
@@ -1639,6 +1653,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>Compact mode: Pulse Dock (also while the shell is hidden in the tray). Expanded: Pulse Workspace.</summary>
     public bool IsCompactMode => !_desktop.WorkspaceVisible;
+
+    /// <summary>
+    /// r5.1 (BUG-01): the shell window stays on top only as a pinned Pulse Dock. Pin is a Pulse Dock setting; the expanded
+    /// Workspace is an ordinary application window (it no longer inherits the Dock's always-on-top). Module windows keep
+    /// their own pins.
+    /// </summary>
+    public bool IsShellTopmost => _desktop.LauncherPinned && !_desktop.WorkspaceVisible;
 
     /// <summary>
     /// Phase 6.3.2-a1 migration of a 6.3.2 file: backup copy of the settings file first, then the unified layout and
@@ -1842,7 +1863,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         UpdateIpTile();
         ApplyModeToModules();
-        foreach (var name in new[] { nameof(IsWorkspaceVisible), nameof(IsLauncherVisible), nameof(IsLauncherPinned), nameof(StartWithWorkspace), nameof(RestoreSession), nameof(RestoreLayout) })
+        foreach (var name in new[] { nameof(IsWorkspaceVisible), nameof(IsLauncherVisible), nameof(IsLauncherPinned), nameof(IsShellTopmost), nameof(StartWithWorkspace), nameof(RestoreSession), nameof(RestoreLayout) })
         {
             OnPropertyChanged(name);
         }
@@ -1903,6 +1924,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             OnPropertyChanged(property);
         }
 
+        OnPropertyChanged(nameof(IsShellTopmost)); // r5.1: pin and mode both decide it
         SaveSection(DesktopSection, next.ToJson());
         Launcher?.Sync();
     }

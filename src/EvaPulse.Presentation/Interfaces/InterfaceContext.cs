@@ -1,4 +1,5 @@
 using EvaPulse.Core.Abstractions;
+using EvaPulse.Core.Ipv4;
 using EvaPulse.Core.Models;
 
 namespace EvaPulse.Presentation.Interfaces;
@@ -46,6 +47,9 @@ public sealed class InterfaceContext
     /// <summary>Default rate of the background read (the previous per-instance IP Configuration rate).</summary>
     public static readonly TimeSpan DefaultRefreshInterval = TimeSpan.FromSeconds(5);
 
+    /// <summary>r5.1: a manual Refresh within this time of the last read reuses it (repeated clicks are coalesced).</summary>
+    public static readonly TimeSpan ManualRefreshFloor = TimeSpan.FromMilliseconds(500);
+
     private readonly Func<IReadOnlyList<NetworkAdapterInfo>> _adapters;
     private readonly Func<IReadOnlyList<NetworkAdapterInfo>>? _allInterfaces;
     private readonly IMonotonicClock _clock;
@@ -63,12 +67,22 @@ public sealed class InterfaceContext
     /// <param name="allInterfaces">Full interface list (advanced view), or null when the platform has none.</param>
     /// <param name="clock">Monotonic clock (rate of the background read).</param>
     /// <param name="refreshInterval">Rate of the background read; default <see cref="DefaultRefreshInterval"/>.</param>
+    /// <param name="notifier">
+    /// r5.1: Windows interface / address change notifications. Every notification makes the next tick read again, for every
+    /// module (before, only IP instances listened, so a Pulsator or another module waited for the interval).
+    /// </param>
     public InterfaceContext(
         Func<IReadOnlyList<NetworkAdapterInfo>> adapters,
         Func<IReadOnlyList<NetworkAdapterInfo>>? allInterfaces,
         IMonotonicClock clock,
-        TimeSpan? refreshInterval = null)
+        TimeSpan? refreshInterval = null,
+        INetworkChangeNotifier? notifier = null)
     {
+        if (notifier is not null)
+        {
+            notifier.Changed += (_, _) => Invalidate();
+        }
+
         _adapters = adapters ?? throw new ArgumentNullException(nameof(adapters));
         _allInterfaces = allInterfaces;
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
@@ -103,6 +117,26 @@ public sealed class InterfaceContext
 
     /// <summary>A Windows change notification: the next <see cref="Tick"/> reads again without waiting for the interval.</summary>
     public void Invalidate() => Interlocked.Exchange(ref _invalidated, 1);
+
+    /// <summary>
+    /// r5.1 (UX-01): manual Refresh of an adapter selector — a synchronous passive read, unless the last read is younger
+    /// than <see cref="ManualRefreshFloor"/> and already has the lists needed (then it is reused). Never a probe.
+    /// </summary>
+    /// <param name="includeAll">Also read every interface.</param>
+    public InterfaceSnapshot Refresh(bool includeAll)
+    {
+        var current = _current;
+        if (current.Generation > 0 && _clock.Elapsed - current.ReadAt < ManualRefreshFloor && (!includeAll || current.AllInterfaces is not null))
+        {
+            return current;
+        }
+
+        ManualRefreshes++;
+        return ReadNow(includeAll);
+    }
+
+    /// <summary>Manual refreshes that actually read (diagnostics and tests).</summary>
+    public int ManualRefreshes { get; private set; }
 
     /// <summary>
     /// Synchronous passive read (module opening, a change of list view): published at once and returned. The full
@@ -217,6 +251,15 @@ public sealed class InterfaceSelection : IDisposable
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         return IncludeAllInterfaces ? snapshot.AllInterfaces : snapshot.Adapters;
+    }
+
+    /// <summary>r5.1 (UX-01): the selector's Refresh — bounded passive read; the selection never changes because of it.</summary>
+    public IReadOnlyList<NetworkAdapterInfo> Refresh()
+    {
+        ThrowIfDisposed();
+        var snapshot = Context.Refresh(IncludeAllInterfaces);
+        _seen = snapshot.Generation;
+        return ChoicesOf(snapshot) ?? snapshot.Adapters;
     }
 
     /// <summary>Synchronous passive read (opening, list view change); returns the list this instance offers.</summary>

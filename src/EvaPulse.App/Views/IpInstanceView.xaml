@@ -97,21 +97,25 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <ComboBox shell:WindowChrome.IsHitTestVisibleInChrome="True" ItemsSource="{Binding Adapters}" SelectedItem="{Binding SelectedAdapter}"
-                          AutomationProperties.Name="Adapter of this instance"
-                          ToolTip="{Binding SelectedAdapter.Display}">
-                    <ComboBox.ItemTemplate>
-                        <!-- Phase 6.2.2-a3: same interface icons as Pulse Dock; the full name and description are kept -->
-                        <DataTemplate>
-                            <DockPanel AutomationProperties.Name="{Binding Display}" ToolTip="{Binding Display}">
-                                <Path DockPanel.Dock="Left" Style="{StaticResource IconPath}" Margin="0,0,6,0" VerticalAlignment="Center"
-                                      Stroke="{StaticResource CyanBrush}" Data="{Binding IconKey, Converter={StaticResource IconGeometry}}"
-                                      ToolTip="{Binding TypeLabel}" />
-                                <TextBlock Text="{Binding Display}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            </DockPanel>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <!-- r5.1 UX-01: Refresh beside the selector -->
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshAdaptersCommand}" />
+                    <ComboBox shell:WindowChrome.IsHitTestVisibleInChrome="True" ItemsSource="{Binding Adapters}" SelectedItem="{Binding SelectedAdapter}"
+                              AutomationProperties.Name="Adapter of this instance"
+                              ToolTip="{Binding SelectedAdapter.Display}">
+                        <ComboBox.ItemTemplate>
+                            <!-- Phase 6.2.2-a3: same interface icons as Pulse Dock; the full name and description are kept -->
+                            <DataTemplate>
+                                <DockPanel AutomationProperties.Name="{Binding Display}" ToolTip="{Binding Display}">
+                                    <Path DockPanel.Dock="Left" Style="{StaticResource IconPath}" Margin="0,0,6,0" VerticalAlignment="Center"
+                                          Stroke="{StaticResource CyanBrush}" Data="{Binding IconKey, Converter={StaticResource IconGeometry}}"
+                                          ToolTip="{Binding TypeLabel}" />
+                                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </DockPanel>
 
                 <!-- Phase 6.2.2-a5: monitoring status of THIS instance (shape + word; not the link, not the target health) -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,4,0"

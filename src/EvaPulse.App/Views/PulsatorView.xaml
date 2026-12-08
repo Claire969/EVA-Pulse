@@ -135,6 +135,7 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+                <Button DockPanel.Dock="Left" Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshAdaptersCommand}" /> <!-- r5.1 UX-01 -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Style="{StaticResource ChromeButton}" Content="▶ Play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play monitoring" />
                     <Button Style="{StaticResource ChromeButton}" Content="❚❚ Pause" Command="{Binding PauseCommand}" AutomationProperties.Name="Pause monitoring" />

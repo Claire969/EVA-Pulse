@@ -49,7 +49,11 @@ public sealed class ModuleKitSampleViewModel : HostedModule, IModuleState, IModu
         _note = creation.State?["note"] is JsonValue n && n.TryGetValue(out string? text) ? text : string.Empty;
         _interfaces = _services.Interfaces.CreateSelection(adapterId);
         Apply(_interfaces.ReadNow()); // passive OS read (opening)
+        RefreshAdaptersCommand = new RelayCommand(() => Apply(_interfaces.Refresh()));
     }
+
+    /// <summary>Manual refresh of the interface list (bounded, passive; the selection is kept).</summary>
+    public RelayCommand RefreshAdaptersCommand { get; }
 
     public Guid InstanceId { get; }
 

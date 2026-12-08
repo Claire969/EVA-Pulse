@@ -165,6 +165,7 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         ShowActiveCommand = new RelayCommand(() => View = AdapterView.Active);
         ShowInactiveCommand = new RelayCommand(() => View = AdapterView.IncludeInactive);
         ShowAllCommand = new RelayCommand(() => View = AdapterView.All);
+        RefreshAdaptersCommand = new RelayCommand(() => LoadAdapters(_interfaces.Refresh())); // r5.1 UX-01: passive, selection kept
 
         ApplyCommand = new RelayCommand(Apply, () => CanWrite && _draftValid);
         RestoreAddressCommand = new RelayCommand(() => RestoreField(DraftField.Address), () => CachedValue(DraftField.Address) is not null);
@@ -324,6 +325,9 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
     public RelayCommand ShowInactiveCommand { get; }
 
     public RelayCommand ShowAllCommand { get; }
+
+    /// <summary>r5.1 (UX-01): re-reads the interface list now (bounded, passive; never changes this instance's interface).</summary>
+    public RelayCommand RefreshAdaptersCommand { get; }
 
     private void RestoreSelection(AdapterItem? previous)
     {
