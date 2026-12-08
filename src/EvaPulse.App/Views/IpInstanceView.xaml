@@ -179,61 +179,192 @@
                 </Button>
             </Grid>
 
-            <!-- r5.2 Simple view: read the interface — its IPv4 address first, then the essentials. Values come from the last
-                 read of this interface and say so when they are not current. Nothing here edits or sends anything. -->
+            <!-- r5.2 Simple view: the interface's IPv4 address first, then the essentials; values say when they are not current.
+                 r5.2.1: double-click a value (or its ✎ button) to edit it inline. This edits the SAME draft as the Advanced
+                 view: Enter, Escape, focus loss or a mode switch only close the field; Apply opens the existing review
+                 (adapter and every change shown, confirmation required); Discard puts the draft back, never Windows. -->
             <StackPanel Margin="0,8,0,0" Visibility="{Binding IsSimple, Converter={StaticResource VisibleWhen}}">
                 <TextBlock HorizontalAlignment="Center" Style="{DynamicResource Simple.Caption}" Text="{Binding SimpleFreshness}" />
                 <DockPanel HorizontalAlignment="Center" Margin="0,2,0,0">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" VerticalAlignment="Center" Margin="6,0,0,0"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" VerticalAlignment="Center" Margin="4,0,0,0"
                             Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleAddress}" ToolTip="Copy the address"
                             AutomationProperties.Name="Copy IPv4 address">
                         <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
                     </Button>
-                    <TextBlock FontSize="26" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas" Text="{Binding SimpleAddress}"
-                               AutomationProperties.Name="IPv4 address">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsSimpleCurrent}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource Deck.Foreground}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" VerticalAlignment="Center" Margin="6,0,0,0"
+                            Command="{Binding BeginSimpleEditCommand}" CommandParameter="{x:Static ip:DraftField.Address}"
+                            ToolTip="Edit the address (draft only — nothing is applied until you review it)" AutomationProperties.Name="Edit IPv4 address"
+                            Visibility="{Binding IsEditingAddress, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Pencil}" />
+                    </Button>
+                    <Grid>
+                        <TextBlock FontSize="26" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas" Text="{Binding SimpleAddress}"
+                                   AutomationProperties.Name="IPv4 address" Background="Transparent" Cursor="IBeam"
+                                   Visibility="{Binding IsEditingAddress, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                            <TextBlock.InputBindings>
+                                <MouseBinding Gesture="LeftDoubleClick" Command="{Binding BeginSimpleEditCommand}" CommandParameter="{x:Static ip:DraftField.Address}" />
+                            </TextBlock.InputBindings>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSimpleCurrent}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Deck.Foreground}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel MinWidth="200" Visibility="{Binding IsEditingAddress, Converter={StaticResource VisibleWhen}}"
+                                    IsVisibleChanged="OnSimpleEditorShown" LostKeyboardFocus="OnSimpleEditorLeft" PreviewKeyDown="OnSimpleEditorKey">
+                            <controls:Ipv4Box Tag="{x:Static ip:DraftField.Address}" AllowPrefix="False" Text="{Binding AddressText}" ErrorText="{Binding AddressError}"
+                                              AutomationProperties.Name="IPv4 address (draft)" ToolTip="IPv4 address (draft)" />
+                            <TextBlock Style="{StaticResource RowError}" Text="{Binding AddressError}" Visibility="{Binding AddressError, Converter={StaticResource VisibleWhen}}" />
+                        </StackPanel>
+                    </Grid>
                 </DockPanel>
+                <TextBlock HorizontalAlignment="Center" Style="{DynamicResource Simple.Caption}" Foreground="{DynamicResource Deck.Accent}"
+                           Visibility="{Binding SimpleAddressDraft, Converter={StaticResource VisibleWhen}}">
+                    <Run Text="→ draft" /> <Run Text="{Binding SimpleAddressDraft, Mode=OneWay}" />
+                </TextBlock>
                 <TextBlock HorizontalAlignment="Center" Margin="0,2,0,0" Style="{DynamicResource Simple.Caption}">
                     <Run Text="{Binding SimpleLinkState, Mode=OneWay}" /> <Run Text="·" /> <Run Text="{Binding SimpleModeLine, Mode=OneWay}" />
                 </TextBlock>
                 <Border Margin="0,8,0,0" Style="{DynamicResource Simple.InsetPanel}">
                     <StackPanel>
-                        <DockPanel Margin="0,2">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleSubnet}"
-                                    ToolTip="Copy" AutomationProperties.Name="Copy subnet">
-                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
-                            </Button>
-                            <TextBlock Width="64" Style="{DynamicResource Simple.Caption}" VerticalAlignment="Center" Text="Subnet" />
-                            <TextBlock Style="{DynamicResource Simple.Value}" VerticalAlignment="Center" Text="{Binding SimpleSubnet}" ToolTip="{Binding SimpleSubnet}" />
-                        </DockPanel>
-                        <DockPanel Margin="0,2">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleGateway}"
-                                    ToolTip="Copy" AutomationProperties.Name="Copy gateway">
-                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
-                            </Button>
-                            <TextBlock Width="64" Style="{DynamicResource Simple.Caption}" VerticalAlignment="Center" Text="Gateway" />
-                            <TextBlock Style="{DynamicResource Simple.Value}" VerticalAlignment="Center" Text="{Binding SimpleGateway}" ToolTip="{Binding SimpleGateway}" />
-                        </DockPanel>
-                        <DockPanel Margin="0,2">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleDns}"
-                                    ToolTip="Copy" AutomationProperties.Name="Copy dns">
-                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
-                            </Button>
-                            <TextBlock Width="64" Style="{DynamicResource Simple.Caption}" VerticalAlignment="Center" Text="DNS" />
-                            <TextBlock Style="{DynamicResource Simple.Value}" VerticalAlignment="Center" Text="{Binding SimpleDns}" ToolTip="{Binding SimpleDns}" />
-                        </DockPanel>
+                        <Border Style="{DynamicResource Simple.Row}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleSubnet}"
+                                            ToolTip="Copy" AutomationProperties.Name="Copy subnet">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                                    </Button>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding BeginSimpleEditCommand}" CommandParameter="{x:Static ip:DraftField.Mask}"
+                                            ToolTip="Edit (draft only — nothing is applied until you review it)" AutomationProperties.Name="Edit subnet"
+                                            Visibility="{Binding IsEditingMask, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Pencil}" />
+                                    </Button>
+                                    <TextBlock Style="{DynamicResource Simple.Label}" Text="Subnet" />
+                                    <Grid>
+                                        <TextBlock Style="{DynamicResource Simple.Mono}" Text="{Binding SimpleSubnet}" ToolTip="{Binding SimpleSubnet}"
+                                                   Background="Transparent" Cursor="IBeam"
+                                                   Visibility="{Binding IsEditingMask, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                                            <TextBlock.InputBindings>
+                                                <MouseBinding Gesture="LeftDoubleClick" Command="{Binding BeginSimpleEditCommand}" CommandParameter="{x:Static ip:DraftField.Mask}" />
+                                            </TextBlock.InputBindings>
+                                        </TextBlock>
+                                        <StackPanel Visibility="{Binding IsEditingMask, Converter={StaticResource VisibleWhen}}"
+                                                    IsVisibleChanged="OnSimpleEditorShown" LostKeyboardFocus="OnSimpleEditorLeft" PreviewKeyDown="OnSimpleEditorKey">
+                                            <controls:Ipv4Box Tag="{x:Static ip:DraftField.Mask}" AllowPrefix="True" Text="{Binding MaskText}" ErrorText="{Binding MaskError}"
+                                                              AutomationProperties.Name="Subnet mask (draft) — /24 is accepted" ToolTip="Subnet mask (draft) — /24 is accepted" />
+                                            <TextBlock Style="{StaticResource RowError}" Text="{Binding MaskError}" Visibility="{Binding MaskError, Converter={StaticResource VisibleWhen}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DockPanel>
+                                <TextBlock Style="{DynamicResource Simple.Draft}" Visibility="{Binding SimpleMaskDraft, Converter={StaticResource VisibleWhen}}">
+                                    <Run Text="→ draft" /> <Run Text="{Binding SimpleMaskDraft, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Simple.Row}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleGateway}"
+                                            ToolTip="Copy" AutomationProperties.Name="Copy gateway">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                                    </Button>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding BeginSimpleEditCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}"
+                                            ToolTip="Edit (draft only — nothing is applied until you review it)" AutomationProperties.Name="Edit gateway"
+                                            Visibility="{Binding IsEditingGateway, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Pencil}" />
+                                    </Button>
+                                    <TextBlock Style="{DynamicResource Simple.Label}" Text="Gateway" />
+                                    <Grid>
+                                        <TextBlock Style="{DynamicResource Simple.Mono}" Text="{Binding SimpleGateway}" ToolTip="{Binding SimpleGateway}"
+                                                   Background="Transparent" Cursor="IBeam"
+                                                   Visibility="{Binding IsEditingGateway, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                                            <TextBlock.InputBindings>
+                                                <MouseBinding Gesture="LeftDoubleClick" Command="{Binding BeginSimpleEditCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}" />
+                                            </TextBlock.InputBindings>
+                                        </TextBlock>
+                                        <StackPanel Visibility="{Binding IsEditingGateway, Converter={StaticResource VisibleWhen}}"
+                                                    IsVisibleChanged="OnSimpleEditorShown" LostKeyboardFocus="OnSimpleEditorLeft" PreviewKeyDown="OnSimpleEditorKey">
+                                            <controls:Ipv4Box Tag="{x:Static ip:DraftField.Gateway}" AllowPrefix="False" Text="{Binding GatewayText}" ErrorText="{Binding GatewayError}"
+                                                              AutomationProperties.Name="Gateway (draft) — empty = no gateway" ToolTip="Gateway (draft) — empty = no gateway" />
+                                            <TextBlock Style="{StaticResource RowError}" Text="{Binding GatewayError}" Visibility="{Binding GatewayError, Converter={StaticResource VisibleWhen}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DockPanel>
+                                <TextBlock Style="{DynamicResource Simple.Draft}" Visibility="{Binding SimpleGatewayDraft, Converter={StaticResource VisibleWhen}}">
+                                    <Run Text="→ draft" /> <Run Text="{Binding SimpleGatewayDraft, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Simple.Row}" BorderThickness="0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleDns}"
+                                            ToolTip="Copy" AutomationProperties.Name="Copy dns">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                                    </Button>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding BeginSimpleEditCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}"
+                                            ToolTip="Edit (draft only — nothing is applied until you review it)" AutomationProperties.Name="Edit dns"
+                                            Visibility="{Binding IsEditingDns, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Pencil}" />
+                                    </Button>
+                                    <TextBlock Style="{DynamicResource Simple.Label}" Text="DNS" />
+                                    <Grid>
+                                        <TextBlock Style="{DynamicResource Simple.Mono}" Text="{Binding SimpleDns}" ToolTip="{Binding SimpleDns}"
+                                                   Background="Transparent" Cursor="IBeam"
+                                                   Visibility="{Binding IsEditingDns, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                                            <TextBlock.InputBindings>
+                                                <MouseBinding Gesture="LeftDoubleClick" Command="{Binding BeginSimpleEditCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}" />
+                                            </TextBlock.InputBindings>
+                                        </TextBlock>
+                                        <StackPanel Visibility="{Binding IsEditingDns, Converter={StaticResource VisibleWhen}}"
+                                                    IsVisibleChanged="OnSimpleEditorShown" LostKeyboardFocus="OnSimpleEditorLeft" PreviewKeyDown="OnSimpleEditorKey">
+                                            <TextBlock Style="{DynamicResource Simple.Caption}" Text="DNS settings (preferred, alternate) — active now: " TextWrapping="Wrap">
+                                                <Run Text="{Binding SimpleDns, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <controls:Ipv4Box Tag="{x:Static ip:DraftField.Dns1}" AllowPrefix="False" Text="{Binding Dns1Text}" ErrorText="{Binding Dns1Error}"
+                                                              AutomationProperties.Name="Preferred DNS server (draft) — optional" ToolTip="Preferred DNS server (draft) — optional" />
+                                            <TextBlock Style="{StaticResource RowError}" Text="{Binding Dns1Error}" Visibility="{Binding Dns1Error, Converter={StaticResource VisibleWhen}}" />
+                                            <controls:Ipv4Box Tag="{x:Static ip:DraftField.Dns2}" AllowPrefix="False" Text="{Binding Dns2Text}" ErrorText="{Binding Dns2Error}"
+                                                              AutomationProperties.Name="Alternate DNS server (draft) — optional" ToolTip="Alternate DNS server (draft) — optional" />
+                                            <TextBlock Style="{StaticResource RowError}" Text="{Binding Dns2Error}" Visibility="{Binding Dns2Error, Converter={StaticResource VisibleWhen}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DockPanel>
+                                <TextBlock Style="{DynamicResource Simple.Draft}" Visibility="{Binding SimpleDnsDraft, Converter={StaticResource VisibleWhen}}">
+                                    <Run Text="→ draft" /> <Run Text="{Binding SimpleDnsDraft, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
+
+                <!-- Changed draft only: what applying means, then Apply (existing review / confirmation) or Discard (draft only) -->
+                <Border Margin="0,6,0,0" Style="{DynamicResource Simple.InsetPanel}" Visibility="{Binding ShowSimpleDraftActions, Converter={StaticResource VisibleWhen}}">
+                    <StackPanel>
+                        <TextBlock Style="{DynamicResource Simple.Caption}" Text="Draft — not applied" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Accent}" />
+                        <TextBlock Style="{DynamicResource Simple.Caption}" TextWrapping="Wrap" TextTrimming="None" Text="{Binding SimpleDraftNotice}"
+                                   Visibility="{Binding SimpleDraftNotice, Converter={StaticResource VisibleWhen}}" />
+                        <ItemsControl ItemsSource="{Binding DraftErrors}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource RowError}" Text="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+                            <Button Padding="10,3" Content="Discard" Command="{Binding DiscardSimpleDraftCommand}"
+                                    ToolTip="Put the draft back as it was. Nothing is changed on Windows." AutomationProperties.Name="Discard draft" />
+                            <Button Style="{StaticResource PrimaryButton}" Padding="12,3" Margin="6,0,0,0" Content="Review &amp; apply…" Command="{Binding ApplyCommand}"
+                                    ToolTip="Opens the review: the adapter and every change are shown before anything is written." AutomationProperties.Name="Review and apply draft" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <TextBlock Margin="0,6,0,0" Style="{DynamicResource Simple.Caption}" TextWrapping="Wrap" Text="{Binding SimpleMonitoring}"
                            Visibility="{Binding SimpleMonitoring, Converter={StaticResource VisibleWhen}}" />
             </StackPanel>

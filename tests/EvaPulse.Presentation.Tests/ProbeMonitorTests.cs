@@ -362,4 +362,24 @@ public sealed class ProbeMonitorTests : IAsyncLifetime
         Assert.Equal(14, Monitor.Rows.Count);
         Assert.Equal(0, _core.TotalDispatches); // drawing the orbit sends nothing
     }
+
+    [Fact]
+    public void Satellites_keep_their_stream_identity_and_target_label_across_refreshes()
+    {
+        // r5.2.1: each satellite carries its own target label; a refresh never swaps or invents satellites.
+        Subscribe("a", "10.9.1.1");
+        Subscribe("b", "10.9.1.2");
+        Subscribe("c", "10.9.1.3");
+        Monitor.Attach();
+        Monitor.Refresh();
+        var first = Monitor.OrbitRows.ToList();
+
+        Monitor.Refresh();
+        Monitor.Refresh();
+
+        Assert.Equal(first, Monitor.OrbitRows); // same row objects, same order
+        Assert.Equal(new[] { "10.9.1.1", "10.9.1.2", "10.9.1.3" }, Monitor.OrbitRows.Select(r => r.Target).Order(StringComparer.Ordinal));
+        Assert.Equal(0, Monitor.OrbitMoreCount);
+        Assert.Equal(0, _core.TotalDispatches);
+    }
 }

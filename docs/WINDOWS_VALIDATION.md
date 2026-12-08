@@ -947,3 +947,24 @@ Wireshark / pktmon capture on both adapters.
 - [ ] Pulsator: Simple hides edit / statistics; a running Pulsator keeps running across switches.
 - [ ] Switching modes with AP in the Workspace: only local adaptation (r5.1), nothing else moves; restart → base layout.
 
+## 39. Phase 6.5-r5.2.1 — Module Polish & Interaction Fixes
+
+Automated tests cover the view-model rules (draft / apply intent, source resolution, rebinding, stale-read drop, version
+source). The items below need a real Windows machine (WPF rendering, interaction, animation, native WLAN).
+
+- [ ] AP: Classic monitoring on Ethernet, Wi-Fi associated → the AP shows the Wi-Fi AP (Auto → Wi-Fi). Unplug the
+      cable / switch Classic between Ethernet and Wi-Fi several times: the AP keeps working, no restart.
+- [ ] AP: Wi-Fi off / on, disassociate / reassociate: "Not connected" then the AP again; no stale RSSI / SSID / BSSID;
+      the roam count does not increase for a reconnection to the same AP.
+- [ ] AP: USB Wi-Fi adapter — plug: listed (↻ or within ~5 s); select it explicitly; unplug: "Wi-Fi 2 — not present",
+      the built-in Wi-Fi is NOT used; plug back: it resumes. Restart: the choice is kept.
+- [ ] AP Simple: SSID line distinct from the AP name; dial in dBm; "No access point" when not associated.
+- [ ] IP Simple: rows aligned, separators discreet, copy buttons work. Double-click the address / subnet / gateway / DNS
+      and also Tab to ✎ + Enter: inline editor opens with focus; Enter / Escape / clicking elsewhere closes it and
+      applies nothing. A changed value shows "→ draft"; Apply / Discard appear only then. Review & apply… shows the review
+      with the adapter and the changes; cancelling writes nothing. Discard: draft back, Windows unchanged. Switch to
+      Advanced: the same draft is there. On a DHCP interface the notice says it would become static.
+- [ ] Probe Launcher Simple: constellation turns slowly, labels upright and readable, no clipping at 12 streams; the
+      flash happens only when a probe is sent; Windows animations off → still; minimised / hidden → no CPU from it.
+- [ ] Footer: "Version 6.5-r5.2.1".
+

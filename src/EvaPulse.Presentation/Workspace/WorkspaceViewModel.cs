@@ -247,6 +247,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             AccessPointStyle = accessPoint.Style,
             AccessPointSound = accessPoint.SoundEnabled,
             AccessPointRefreshSeconds = accessPoint.RefreshSeconds,
+            AccessPointAdapterId = accessPoint.SourceAdapterId,
         });
         accessPoint.MoveRequested += (_, zone) => Move(accessPoint.Id, zone);
         accessPoint.MetricsChanged += OnMetricsChanged;
@@ -519,6 +520,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         AccessPoint.Style = next.AccessPointStyle;
         AccessPoint.SoundEnabled = next.AccessPointSound;
         AccessPoint.RefreshSeconds = next.AccessPointRefreshSeconds;
+        AccessPoint.SourceAdapterId = next.AccessPointAdapterId;
         AccessPoint.Bounds = next.AccessPointBounds;
         _undo.Clear();
         CancelTransient();

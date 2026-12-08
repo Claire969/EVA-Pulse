@@ -5,6 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-r5.2.1: Module Polish & Interaction Fixes
+- **Access Point — its own Wi-Fi source (fix):** the module no longer follows the Classic monitored adapter. Before, a
+  wired Classic adapter (or a change back from Ethernet to Wi-Fi) left it inactive ("not a Wi-Fi adapter") until a
+  restart. A selector with ↻ (shown in both views) offers **Auto** — the associated Wi-Fi adapter first, else the one
+  already read, else any present Wi-Fi adapter — or one explicit Wi-Fi adapter, which is never replaced by another (shown
+  "not present" while missing). The choice is saved (`wifiAdapterId`; absent = Auto). The source follows the shared
+  passive adapter read: hot-plug, removal and reappearance rebind while the app stays open. A change of source restarts
+  AP tracking (it is not counted as a roam) and a read still running for the previous adapter is dropped, so no
+  RSSI / BSSID / SSID from it is shown as current. When the Classic adapter is the same Wi-Fi adapter, one read serves
+  both; otherwise the AP has its own passive WLAN read at the same cadence. No network probe is added.
+- **Access Point — Simple:** the network name (SSID) is shown apart from the access point name (alias / manufacturer /
+  BSSID); "No access point" when none.
+- **IP Configuration — Simple:** refined rows (aligned labels, monospaced values, thin separators, shared tokens).
+  Double-click a value — or its ✎ button (keyboard) — to edit it inline. This edits the **same** draft as the Advanced
+  view: same validators, and **Review & apply…** opens the existing review (adapter and every change shown, confirmation,
+  privilege, rollback). Opening a field, Enter, Escape, focus loss or a mode switch never applies anything. Apply and
+  Discard appear only for a changed draft; Discard puts the draft back (the active configuration, else the draft as it was
+  before) and never changes Windows. Changed values show "→ draft …"; a notice says when a DHCP interface would become
+  static, when more than two DNS servers are active, or when the values are last known.
+- **Probe Launcher — living constellation:** the satellites turn slowly around the Pulse Core (one animation of the orbit
+  panel, 20 fps, decorative; still when hidden, unloaded or with Windows animations off); each carries its own upright
+  target label, trimmed to its slot (full text in the tooltip); larger satellites with a restrained glow. The flash is
+  still the real-dispatch halo. Bounded to 12 + "+N".
+- **Version:** the footer shows the delivery version from `release.json` (build-time informational version); the
+  assembly version stays 0.1.0.
+
 ### Added — Phase 6.5-r5.2: Module Experience (Simple / Advanced)
 - **Mode contract:** an optional Simple / Advanced capability of the shared ModuleShell (`HostedModule.
   SupportsPresentationModes`, `PresentationMode`, `TogglePresentationModeCommand`). Modules that offer it show a sliders

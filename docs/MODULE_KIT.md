@@ -100,6 +100,13 @@ the window state and new instances start Simple. Rules:
 
 Modules that do not override it have no toggle and record no mode (the sample module is an example).
 
+Editing from Simple (r5.2.1, IP Configuration): edit the same draft as Advanced, and only through the existing apply path
+(review and confirmation). Opening or closing a field, Enter, focus loss and a mode switch never apply anything; show
+Apply / Discard only for a changed draft; Discard changes the draft, never the system.
+
+Decorative motion (r5.2.1, Probe Launcher): one animation per view (never per item), stopped when hidden and with Windows
+animations off, and clearly separate from data cues (a dispatch flash, a health state).
+
 ## Extension points and limits (this version)
 
 - Pulse Dock tiles for AP, IP, Probe Launcher and Pulsator remain dedicated. New modules appear in the **Modules** menu.

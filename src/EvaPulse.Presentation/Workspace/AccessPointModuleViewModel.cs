@@ -106,7 +106,7 @@ public enum SignalLevel
 /// network work on the UI thread). Thresholds: quality ≥ 70 % good (green), 40–69 % fair (amber),
 /// below 40 % poor (red).
 /// </remarks>
-public sealed class AccessPointModuleViewModel : HostedModule
+public sealed partial class AccessPointModuleViewModel : HostedModule
 {
     public const int GoodQuality = 70;
     public const int FairQuality = 40;
@@ -169,6 +169,7 @@ public sealed class AccessPointModuleViewModel : HostedModule
         _style = layout.AccessPointStyle;
         _soundEnabled = layout.AccessPointSound;
         _refreshSeconds = layout.AccessPointRefreshSeconds;
+        _sourceAdapterId = layout.AccessPointAdapterId; // r5.2.1: null = Auto
 
         BeginRenameCommand = new RelayCommand(BeginRename, () => _record is not null && !IsEditing);
         SaveAliasCommand = new RelayCommand(SaveAlias, () => IsEditing);
@@ -501,14 +502,14 @@ public sealed class AccessPointModuleViewModel : HostedModule
 
     /// <summary>
     /// Applies a new Wi-Fi sample. <paramref name="wifi"/> null means "not read yet";
-    /// <paramref name="isWifiAdapter"/> false means the monitored adapter is not wireless.
+    /// <paramref name="isWifiAdapter"/> false means there is no Wi-Fi source to read (r5.2.1: see <see cref="Source"/>).
     /// </summary>
     public void Update(WifiInfo? wifi, bool isWifiAdapter)
     {
         var now = _time.GetUtcNow();
         if (!isWifiAdapter)
         {
-            ShowNothing("The monitored adapter is not a Wi-Fi adapter.");
+            ShowNothing(NoSourceStatus); // r5.2.1: the AP reads its own Wi-Fi source, never the Classic adapter
             return;
         }
 

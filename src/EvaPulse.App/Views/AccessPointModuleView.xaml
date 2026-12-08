@@ -64,6 +64,17 @@
                     </views:ModuleShellHeader.ModuleMenu>
                 </views:ModuleShellHeader>
 
+                <!-- r5.2.1: the Access Point's own Wi-Fi source (Auto = an associated Wi-Fi adapter; an explicit adapter is
+                     never replaced by another). Shown in both views; ↻ re-reads the adapter list (passive). -->
+                <DockPanel Margin="0,4,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshSourcesCommand}" />
+                    <ComboBox MinWidth="150" ItemsSource="{Binding SourceChoices}" SelectedValuePath="AdapterId" DisplayMemberPath="Label"
+                              SelectedValue="{Binding SourceAdapterId}" ToolTip="{Binding SourceText}"
+                              AutomationProperties.Name="Wi-Fi adapter read by the Access Point" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="{Binding SourceText}" TextTrimming="CharacterEllipsis"
+                           ToolTip="Adapter actually read" />
+
                 <!-- AP change notice (5 s) -->
                 <Border Margin="0,6,0,0" Padding="8,4" CornerRadius="6" Background="#1D3A45" BorderBrush="{StaticResource CyanBrush}" BorderThickness="1"
                         Visibility="{Binding Notification, Converter={StaticResource VisibleWhen}}">
@@ -98,6 +109,10 @@
                 <!-- r5.2 Simple view: one instrument — the received signal (dBm), with the Windows quality % beside it (they
                      are different measures). Band / channel and roaming below. -->
                 <StackPanel Margin="0,8,0,0" Visibility="{Binding IsSimple, Converter={StaticResource VisibleWhen}}">
+                    <!-- r5.2.1: the network name (SSID) is not the access point name (alias / manufacturer / BSSID above) -->
+                    <TextBlock HorizontalAlignment="Center" Style="{DynamicResource Simple.Caption}" ToolTip="Network name (SSID)">
+                        <Run Text="Network" /> <Run Text="{Binding Ssid, Mode=OneWay}" Foreground="{DynamicResource Deck.Foreground}" />
+                    </TextBlock>
                     <Grid Width="170" Height="150" HorizontalAlignment="Center">
                         <controls:ArcDial Value="{Binding SignalFraction}" HasValue="{Binding HasRssi}"
                                           Thickness="{DynamicResource Instrument.ArcThickness}"

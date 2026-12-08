@@ -1319,6 +1319,23 @@ MainViewModel (composition / binding facade)
 - **Roadmap only (not implemented):** r5.3 Theme Engine — swap token dictionaries at run time; themes may change
   resources only, never behaviour, layout contracts or data. r5.4 Space Shipyard — a theme editor producing token sets.
 
+## Phase 6.5-r5.2.1 — Module Polish & Interaction Fixes
+
+- **AP source:** `AccessPointModuleViewModel.ResolveSource(adapters, chosenId, currentId)` (pure). `ApplyAdapters` runs on
+  every shared adapter read (MainViewModel's Classic read path, notifications, poll, ↻); `SourceChanged` → the
+  `WifiReadChannel` rebinds (generation counter: an in-flight read of the previous adapter is dropped) and AP tracking is
+  reset (`ResetTracking`: not a roam). `ApSharesClassicRead` (AP source = Classic Wi-Fi adapter) → the Classic read feeds
+  the AP; otherwise the channel reads at `WifiInterval`. Disassociation keeps its existing meaning (a `NotConnected` read
+  → disconnected; the next association is tracked as before); an adapter change never counts as a roam.
+  `WorkspaceLayout.AccessPointAdapterId` ↔ `"wifiAdapterId"`.
+- **IP Simple editing:** `IpInstanceViewModel.SimpleEdit.cs` — `SimpleEditing` (one field; DNS = both DNS fields),
+  `BeginSimpleEditCommand` / `EndSimpleEditCommand` / `DiscardSimpleDraftCommand`, `SimpleDraftChanged` (reference =
+  `CurrentValues()` else the draft when editing began), per-row `Simple*Draft`, `SimpleDraftNotice`. Apply is the
+  existing `ApplyCommand` (review / confirmation). No new writer path.
+- **Constellation:** `OrbitPanel.Rotates` animates `Angle` (one `DoubleAnimation`, `DesiredFrameRate` 20, frozen) and
+  positions children on an ellipse that fits them (no clipping, no child rotation); `SlotWidth` bounds labels.
+- **Version:** `Directory.Build.props` reads `release.json` → `InformationalVersion`; `MainViewModel.VersionText`.
+
 ## Requirements traceability
 
 | # | Requirement | Where |
