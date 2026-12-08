@@ -1,3 +1,5 @@
+using Xunit;
+
 namespace Synthetic.Tests;
 
 public class CalculatorTests

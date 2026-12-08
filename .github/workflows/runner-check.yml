@@ -36,12 +36,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4          # pin to a full commit SHA before merging (supply-chain hardening)
+        uses: actions/checkout@v5          # pin to a full commit SHA before merging (supply-chain hardening)
         with:
           persist-credentials: false
 
       - name: Set up .NET (from global.json)
-        uses: actions/setup-dotnet@v4      # also registers the MSBuild problem matcher: compile errors become annotations
+        uses: actions/setup-dotnet@v5      # also registers the MSBuild problem matcher: compile errors become annotations
         with:
           global-json-file: global.json
 
@@ -92,7 +92,7 @@ jobs:
 
       - name: Upload test results and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: test-results-${{ github.run_number }}
           path: |
@@ -113,7 +113,7 @@ jobs:
 
       - name: Upload portable ZIP
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Synthetic-portable-${{ github.run_number }}
           path: Synthetic-${{ github.run_number }}.zip
