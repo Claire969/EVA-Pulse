@@ -81,6 +81,12 @@ public sealed record AppServices
     /// <summary>Phase 6.2 rev. 2: Windows network change notifications for fast refresh, or null (polling only).</summary>
     public INetworkChangeNotifier? NetworkNotifier { get; init; }
 
+    /// <summary>
+    /// Development only (Kura, 2026-12-08): the Ship Update script next to EvaPulse.exe (Update-EvaPulse.ps1), or null. The
+    /// Dock button exists only when it is there; it is not part of a published build.
+    /// </summary>
+    public string? ShipUpdateScript { get; init; }
+
     /// <summary>r5.3: theme import / export dialogs (null: import and export unavailable).</summary>
     public EvaPulse.Presentation.Themes.IThemeFiles? ThemeFiles { get; init; }
 
@@ -397,6 +403,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         ToggleThemeGalleryCommand = new RelayCommand(ToggleThemeGallery);
+        ShipUpdateCommand = new RelayCommand(ShipUpdate, () => CanShipUpdate);
         ToggleGlobalModeCommand = new RelayCommand(ToggleGlobalMode, () => GlobalMode != GlobalModeState.None);
         SetAllSimpleCommand = new RelayCommand(() => SetAllModes(ModulePresentationMode.Simple), () => GlobalMode != GlobalModeState.None);
         SetAllAdvancedCommand = new RelayCommand(() => SetAllModes(ModulePresentationMode.Advanced), () => GlobalMode != GlobalModeState.None);
@@ -660,6 +667,37 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     // ----- r5.3: Theme Gallery and global Simple / Advanced ------------------------------------------------------
+
+    // ----- Development: Ship Update (Dock button, only when the script is next to EvaPulse.exe) ---------------------
+
+    /// <summary>The Ship Update script is present: the Dock shows its button.</summary>
+    public bool CanShipUpdate => _services.ShipUpdateScript is not null;
+
+    /// <summary>Asks, then lets the application start the script and quit; the script reopens EVA Pulse (updated or not).</summary>
+    public RelayCommand ShipUpdateCommand { get; }
+
+    /// <summary>Confirmed: start the Ship Update script, then quit (the App does both; settings are kept).</summary>
+    public event EventHandler? ShipUpdateRequested;
+
+    private void ShipUpdate()
+    {
+        if (!CanShipUpdate)
+        {
+            return;
+        }
+
+        if (QuitBlocker() is { } blocker)
+        {
+            Notices.Add("Ship Update postponed: " + blocker);
+            return;
+        }
+
+        if (_services.Confirm("Ship Update (development)\n\nEVA Pulse will close, look for a newer green build on GitHub in a console window, " +
+            "and reopen afterwards, updated or not. Settings, profiles and the layout are kept.\n\nContinue?"))
+        {
+            ShipUpdateRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     /// <summary>r5.3: the application's theme service (selection, collections, import / export).</summary>
     public ThemeService Themes { get; }

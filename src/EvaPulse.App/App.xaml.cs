@@ -115,11 +115,13 @@ public partial class App : Application
             Confirm = message => MessageBox.Show(message, "EVA Pulse — Confirm", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
             ThemeFiles = new EvaPulse.App.Themes.WpfThemeFiles(), // r5.3: import / export dialogs
+            ShipUpdateScript = System.IO.File.Exists(ShipUpdatePath) ? ShipUpdatePath : null, // development helper only
         };
 
         // r5.3: the theme dictionary is in place before any view is created (Upper Deck), then the saved theme is applied.
         Resources.MergedDictionaries.Insert(0, EvaPulse.App.Themes.ThemeResources.Build(EvaPulse.Presentation.Themes.OfficialThemes.UpperDeck));
         _viewModel = new MainViewModel(services, loaded, selection);
+        _viewModel.ShipUpdateRequested += (_, _) => StartShipUpdate();
         _viewModel.Themes.Attach(new EvaPulse.App.Themes.WpfThemeApplier(this));
         _window = new MainWindow(_viewModel);
         var shell = _window;
@@ -204,6 +206,39 @@ public partial class App : Application
         _viewModel.RecallShellFromTray();
         _window.ApplyMode();
         _window.BringToFront();
+    }
+
+    /// <summary>Development: the Ship Update script, expected next to EvaPulse.exe.</summary>
+    private static string ShipUpdatePath => System.IO.Path.Combine(AppContext.BaseDirectory, "Update-EvaPulse.ps1");
+
+    /// <summary>
+    /// Development: starts the Ship Update script in its own console (it waits for this process to exit, updates if you
+    /// confirm, and always reopens EVA Pulse), then quits normally (monitoring stopped, settings saved).
+    /// </summary>
+    private void StartShipUpdate()
+    {
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("powershell.exe")
+            {
+                UseShellExecute = true,
+                WorkingDirectory = AppContext.BaseDirectory,
+            };
+            foreach (var argument in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ShipUpdatePath,
+                         "-WaitPid", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), "-RestartAlways" })
+            {
+                start.ArgumentList.Add(argument);
+            }
+
+            System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.IOException)
+        {
+            ShowError("Ship Update could not start; EVA Pulse keeps running.", ex);
+            return;
+        }
+
+        _ = QuitAsync();
     }
 
     /// <summary>Quit chosen by the user: asks first while a privileged network change is still running.</summary>

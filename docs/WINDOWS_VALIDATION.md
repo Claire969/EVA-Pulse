@@ -992,3 +992,10 @@ below needs a real Windows machine.
 - [ ] Windows animations off: no orbit motion; software rendering: no glitches.
 - [ ] Footer: "Version 6.5-r5.3".
 
+## 41. Development: Ship Update
+
+- [ ] Without `Update-EvaPulse.ps1` next to EvaPulse.exe: no Ship Update button.
+- [ ] With it: button → confirmation → EVA Pulse closes, a console shows installed → available version; confirm: the
+      new build is installed and EVA Pulse reopens with the same layout and settings; decline: it reopens unchanged.
+- [ ] On a computer without GitHub CLI: the script installs it (winget) and opens the sign-in once; next time it skips.
+

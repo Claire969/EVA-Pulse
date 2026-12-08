@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Development tool: Ship Update (6.5-r5.3-ship1, Kura's request; not for the published release)
+- `tools/dev/Update-EvaPulse.ps1` (+ `.cmd` launcher): installs the newest green GitHub build of EVA-Pulse over the local
+  copy and restarts it with the same settings. Uses the GitHub CLI signed in with your own account (no token stored);
+  on a computer without it, installs gh with winget and opens the GitHub sign-in (skipped when already there). Backs the
+  folder up, copies the new Application files over it without deleting anything (portable `EvaPulse.settings.json`,
+  profiles and other files stay), restores the backup if copying fails.
+- Dock **Ship Update** button, shown only when `Update-EvaPulse.ps1` is next to `EvaPulse.exe`: asks first (refused
+  while an IPv4 change runs), starts the script in a console, quits normally; the script waits for EVA Pulse to close
+  and always reopens it, updated or not.
+
 ### Added — Phase 6.5-r5.3: Theme Engine & Theme Gallery
 - **Theme engine:** one theme service (`ThemeService`), validated immutable themes (`ThemeDefinition`), one list of
   theme resources (`ThemeResourceMap`: semantic tokens plus the pre-r5.3 keys as aliases) and one application path:
