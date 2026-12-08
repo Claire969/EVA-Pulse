@@ -5,6 +5,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-r3: module registry and generic Dock / Workspace hosting
+- **Module registry** (`Presentation/Modules`): `ModuleDescriptor` (stable type id distinct from instance ids, name, icon,
+  single / multiple instancing, capabilities, state version, default zone) and `ModuleRegistry` (registered once at
+  composition; duplicate or malformed type ids refused; no DLL loading or discovery). Built-in types: Access Point, IP
+  Configuration, Probe Launcher, Pulsator. The former Pulse Dock catalogue record is renamed `InstrumentDescriptor`.
+- **Common placement form** (`HostedModuleLayout`: type, instance, zone, open, window state). Access Point and IP keep
+  their format-2 storage and are read through the same form (`WorkspaceLayout.Placements`, `PlacementOf`,
+  `WithPlacement`); every other module type is stored in the same `modules` array of the `workspace` section, with its
+  type id. Topology changes (merge, reset, undo), `Clamped`, session reset and "without placement" apply to all types.
+- **Generic hosting** (`WorkspaceViewModel.OpenHosted` / `CloseHosted` / `SaveWindow`): zone placement, stack order,
+  zone minimums, Move to, Dock / Detach, hide, pin and window bounds work the same for every module type; the window
+  host and `OpenModules` take hosted modules from the Workspace (no per-type list).
+- **Probe Launcher and Pulsator can be docked** (authorized behaviour change): More → Dock / Move to zone, grip drag onto
+  a zone, Detach back to a window. Defaults unchanged: a new Pulsator opens in its window; the Probe Launcher is closed
+  at every launch and reopens where it was (zone or window). A closed Pulsator's placement is forgotten with it.
+- **Migration:** 6.5-r2 files are read unchanged (no hosted entry → identical workspace JSON). A Pulsator or Probe
+  Launcher without a Workspace placement keeps the window state of its own section, which is then written in the common
+  form. Placements of module types this build does not host are kept, never hosted, and written back with any keys this
+  build does not manage; duplicate instance ids keep the first entry (with a warning).
+- **One view template per module type** (`App/Themes/ModuleTemplates.xaml`), used by Workspace zones and module windows.
+- CI also builds dependent PRs stacked on `r<n>/…` branches.
+
 ### Changed — Phase 6.5-r2: consolidation step 2 (InterfaceContext, ModuleShell, window contract)
 - **`InterfaceContext`** (`Presentation/Interfaces`): one shared, passive read of the adapter lists for every module
   instance (bounded: every 5 s, sooner after a Windows change notification; the full interface list only while an

@@ -1230,6 +1230,37 @@ App/Views/ModuleShellHeader (DataContext = HostedModule)
 - Not yet: the module registry and generic Dock / Workspace hosting (r3), the coordinator split, sample module and
   Module Kit guide (r4). Modules are trusted in-process code: these contracts are conventions, not a sandbox.
 
+## Phase 6.5-r3 — Module registry and generic hosting
+
+```
+ModuleRegistry (Presentation/Modules; MainViewModel.CreateRegistry, once at composition)
+  ModuleDescriptor: TypeId (stable, ≠ instance id) · DisplayName · IconKey · Single | Multiple · Capabilities
+                    (Dock, InterfaceSelection, PulseConsumer, ClosedAtLaunch) · StateVersion · DefaultZone · InstanceId(guid)
+
+WorkspaceLayout ("workspace" section, format 2)
+  Access Point keys + IP entries (unchanged storage)  ┐
+  HostedModules : HostedModuleList                    ├─ Placements → HostedModuleLayout(type, instance, zone, open, window)
+    "modules": [{ "id": <type>, "instance", "zone",   ┘   PlacementOf(id) / WithPlacement(p) write to each storage
+                  "open", window keys, "stateVersion", …unmanaged keys kept }]
+
+WorkspaceViewModel
+  OpenHosted(module, placement) / CloseHosted(id, forget) / SaveWindow(module) / Move(id, zone)
+  Place(): one loop over Placements (stack order) → zones; hosted modules follow their placement (layout → module)
+  OnHostedChanged: user actions (dock, detach, hide, minimise, pin) → placement (module → layout)
+App: Themes/ModuleTemplates.xaml — one DataTemplate per module type for every host (zone, window)
+```
+
+- Adding a module type: a descriptor, a `HostedModule` view model, one template. Dock, Workspace, window host, drag and
+  drop and the More menu need no change. Creation and the module's own settings stay with its owner (composition).
+- Unknown types: entries with a type id and an instance id are kept as placements, never hosted, written back with
+  their unmanaged keys. Entries without an instance id are ignored, as before. Duplicate instance ids: the first wins.
+- Open state: Access Point → `visible`; IP → presence in the list; hosted → `open`. A replacement (configuration
+  restore, reset) never drops or closes a module that is still open.
+- Restoration activates nothing and sends nothing: placements only decide presentation; Pulsators are restored stopped,
+  the Probe Launcher closed.
+- Still type-specific (r4): Pulse Dock tiles and the launcher catalogue, module creation in `MainViewModel`, the IP
+  adapter / ping-target fields of its layout entries, and Access Point options.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

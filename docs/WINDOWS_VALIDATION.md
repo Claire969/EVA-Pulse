@@ -886,3 +886,19 @@ Wireshark / pktmon capture on both adapters.
 - [ ] Start once with a settings file from 6.5-r1: everything restored as before; no `before-6.5-r2-module-state` backup
       is written (no newer state).
 
+## 35. Phase 6.5-r3 — Module registry and generic hosting
+
+- [ ] Start with a 6.5-r2 settings file: AP and IP instances, zones and windows exactly as before; Pulsators reopen
+      stopped in their windows at their bounds and pin; the Probe Launcher is closed and reopens at its place.
+- [ ] Pulsator: More → Dock into Pulse Workspace: it appears in its zone (no window left behind, one taskbar button
+      less); Move to zone; grip-drag to another zone; grip-drag outside the shell → its own window near the cursor;
+      More → Detach. Same for the Probe Launcher. The constellation keeps pulsing docked and stops while hidden.
+- [ ] Docked Pulsator and Launcher with the shell collapsed: their Dock tiles show them as recalled windows (zone kept);
+      expand → back in their zones.
+- [ ] Draw / erase / merge zones and Reset layout with a docked Pulsator: it stays in a zone; Undo restores it.
+- [ ] Quit with a docked Pulsator and a docked Launcher; restart: the Pulsator is in its zone, **stopped** (no traffic
+      in a capture until Play); the Launcher is closed and reopens docked in its zone.
+- [ ] Close a docked Pulsator (stopped: no question; running: asked first): it disappears and does not come back.
+- [ ] Taskbar thumbnails, pin on top and minimise for undocked Pulsator / Launcher windows in both shell modes; windows
+      stay inside the work area at every DPI.
+
