@@ -293,8 +293,31 @@ public sealed class ProbeMonitorViewModel : ObservableObject
         nameof(IsGloballyPaused), nameof(EngineKind), nameof(EngineText), nameof(SummaryText), nameof(ToolTip), nameof(PauseAllLabel),
     ];
 
+    /// <summary>r5.2: satellites drawn around Pulse Core in the Simple view (bounded; the rest is counted, not hidden).</summary>
+    public const int OrbitLimit = 12;
+
+    /// <summary>r5.2: one satellite per physical shared stream, at most <see cref="OrbitLimit"/>.</summary>
+    public ObservableCollection<ProbeStreamRow> OrbitRows { get; } = [];
+
+    /// <summary>r5.2: streams not drawn in the orbit ("+n streams").</summary>
+    public int OrbitMoreCount => Math.Max(0, Rows.Count - OrbitRows.Count);
+
+    public string OrbitMoreText => OrbitMoreCount == 0 ? string.Empty : $"+{OrbitMoreCount} more streams (Advanced view lists them all)";
+
     private void SyncCompact()
     {
+        var orbit = Rows.Take(OrbitLimit).ToList();
+        if (!OrbitRows.SequenceEqual(orbit))
+        {
+            OrbitRows.Clear();
+            foreach (var row in orbit)
+            {
+                OrbitRows.Add(row);
+            }
+        }
+
+        OnPropertyChanged(nameof(OrbitMoreCount));
+        OnPropertyChanged(nameof(OrbitMoreText));
         var wanted = Rows.Take(CompactRowLimit).ToList();
         if (!CompactRows.SequenceEqual(wanted))
         {

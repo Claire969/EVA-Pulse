@@ -31,11 +31,14 @@ public sealed record IpInstanceLayout(Guid InstanceId, string? AdapterId, DockZo
     /// <summary>Phase 6.3.2-a1: its window is minimised.</summary>
     public bool Minimized { get; init; }
 
+    /// <summary>r5.2: Simple / Advanced (null: not recorded — a new instance keeps its default view).</summary>
+    public ModulePresentationMode? Mode { get; init; }
+
     /// <summary>The same placement as a fresh opening shows it (not hidden, not minimised).</summary>
     public IpInstanceLayout Reopened() => this with { Hidden = false, Minimized = false };
 
     /// <summary>6.5-r2: this instance's window state in the common module contract.</summary>
-    public ModuleWindowState WindowState => new(Floating, Recalled, Hidden, Minimized, Pinned, Bounds);
+    public ModuleWindowState WindowState => new(Floating, Recalled, Hidden, Minimized, Pinned, Bounds) { Mode = Mode };
 
     /// <summary>6.5-r2: the same placement with another window state (zone, adapter and ping target unchanged).</summary>
     /// <param name="state">Window state.</param>
@@ -45,7 +48,7 @@ public sealed record IpInstanceLayout(Guid InstanceId, string? AdapterId, DockZo
         return this with
         {
             Floating = state.Floating, Recalled = state.Recalled, Hidden = state.Hidden, Minimized = state.Minimized,
-            Pinned = state.Pinned, Bounds = state.Bounds,
+            Pinned = state.Pinned, Bounds = state.Bounds, Mode = state.Mode ?? Mode,
         };
     }
 }
@@ -131,7 +134,13 @@ public sealed record WorkspaceLayout
 
     /// <summary>6.5-r2: the Access Point window state in the common module contract.</summary>
     public ModuleWindowState AccessPointWindowState =>
-        new(AccessPointFloating, AccessPointRecalled, AccessPointHidden, AccessPointMinimized, AccessPointPinned, AccessPointBounds);
+        new(AccessPointFloating, AccessPointRecalled, AccessPointHidden, AccessPointMinimized, AccessPointPinned, AccessPointBounds)
+        {
+            Mode = AccessPointMode,
+        };
+
+    /// <summary>r5.2: Access Point Simple / Advanced (null: not recorded — the default view).</summary>
+    public ModulePresentationMode? AccessPointMode { get; init; }
 
     /// <summary>6.5-r2: the same layout with another Access Point window state (zone and options unchanged).</summary>
     /// <param name="state">Window state.</param>
@@ -142,6 +151,7 @@ public sealed record WorkspaceLayout
         {
             AccessPointFloating = state.Floating, AccessPointRecalled = state.Recalled, AccessPointHidden = state.Hidden,
             AccessPointMinimized = state.Minimized, AccessPointPinned = state.Pinned, AccessPointBounds = state.Bounds,
+            AccessPointMode = state.Mode ?? AccessPointMode,
         };
     }
 
@@ -327,7 +337,7 @@ public sealed record WorkspaceLayout
                 ["floating"] = AccessPointFloating,
                 ["pinned"] = AccessPointPinned,
                 ["bounds"] = IpInstanceJson.BoundsJson(AccessPointBounds),
-            }.WithPresentation(AccessPointRecalled, AccessPointHidden, AccessPointMinimized),
+            }.WithPresentation(AccessPointRecalled, AccessPointHidden, AccessPointMinimized).WithMode(AccessPointMode),
         },
     }.WithIpInstances(IpInstances).WithIpInstances(ClosedIpInstances, closed: true).WithHostedModules(HostedModules);
 
@@ -504,6 +514,7 @@ public sealed record WorkspaceLayout
                     AccessPointRecalled = Flag(module, "recalled"),
                     AccessPointHidden = Flag(module, "hidden"),
                     AccessPointMinimized = Flag(module, "minimized"),
+                    AccessPointMode = ModeOf(module),
                 };
 
                 if (module["sound"] is JsonValue sound)
@@ -556,8 +567,17 @@ public sealed record WorkspaceLayout
             Recalled = Flag(module, "recalled"),
             Hidden = Flag(module, "hidden"),
             Minimized = Flag(module, "minimized"),
+            Mode = ModeOf(module),
         };
     }
+
+    /// <summary>r5.2: saved mode, or null when not recorded (see <see cref="ModuleWindowState.SavedBeforeModes"/>).</summary>
+    private static ModulePresentationMode? ModeOf(JsonObject module) =>
+        module["mode"] is JsonValue v && v.TryGetValue(out string? text)
+            ? string.Equals(text, "simple", StringComparison.OrdinalIgnoreCase) ? ModulePresentationMode.Simple
+            : string.Equals(text, "advanced", StringComparison.OrdinalIgnoreCase) ? ModulePresentationMode.Advanced
+            : null
+            : null;
 
     /// <summary>An optional true flag (absent, false or invalid: false).</summary>
     private static bool Flag(JsonObject module, string name) => module[name] is JsonValue v && v.TryGetValue(out bool b) && b;
@@ -641,7 +661,7 @@ internal static class IpInstanceJson
                 o["closed"] = true;
             }
 
-            o.WithPresentation(i.Recalled, i.Hidden && !closed, i.Minimized && !closed);
+            o.WithPresentation(i.Recalled, i.Hidden && !closed, i.Minimized && !closed).WithMode(i.Mode);
             modules.Add(o);
         }
 
@@ -658,6 +678,17 @@ internal static class IpInstanceJson
         }
 
         return root;
+    }
+
+    /// <summary>r5.2: the presentation mode, written only when recorded (older readers ignore it).</summary>
+    public static JsonObject WithMode(this JsonObject module, ModulePresentationMode? mode)
+    {
+        if (mode is { } m)
+        {
+            module["mode"] = m == ModulePresentationMode.Simple ? "simple" : "advanced";
+        }
+
+        return module;
     }
 
     /// <summary>Phase 6.3.2-a1: presentation flags, written only when set (older readers ignore them).</summary>

@@ -153,7 +153,8 @@ public partial class FloatingModuleWindow : Window
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == "IsExpanded") // IP details; other modules size their own content
+        // IP details, or r5.2 Simple ⇄ Advanced: a content-fit window fits its new content (a stretch one keeps its size).
+        if (e.PropertyName is "IsExpanded" || (e.PropertyName == nameof(HostedModule.PresentationMode) && !_viewModel.Sizing.StretchHeight))
         {
             // Expand / collapse: fit the height to the new content again (a manual resize had switched it off).
             SizeToContent = SizeToContent.Height;

@@ -343,4 +343,23 @@ public sealed class ProbeMonitorTests : IAsyncLifetime
         Assert.Equal(before.Streams.Count, after.Streams.Count);
         Assert.Equal(before.TotalDispatches, after.TotalDispatches);
     }
+
+    [Fact]
+    public void The_simple_orbit_draws_at_most_twelve_satellites_and_counts_the_rest()
+    {
+        // r5.2: one satellite per physical shared stream, bounded; the remaining streams are counted, never hidden.
+        for (var i = 1; i <= 14; i++)
+        {
+            Subscribe("c" + i, "10.9.0." + i);
+        }
+
+        Monitor.Attach();
+        Monitor.Refresh();
+
+        Assert.Equal(ProbeMonitorViewModel.OrbitLimit, Monitor.OrbitRows.Count);
+        Assert.Equal(2, Monitor.OrbitMoreCount);
+        Assert.Contains("+2", Monitor.OrbitMoreText, StringComparison.Ordinal);
+        Assert.Equal(14, Monitor.Rows.Count);
+        Assert.Equal(0, _core.TotalDispatches); // drawing the orbit sends nothing
+    }
 }

@@ -293,6 +293,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             CanUseAdapter = CanUseAdapter,
             AroundReconfiguration = AroundReconfigurationAsync,
         };
+        if (layout.AccessPointMode is null)
+        {
+            // r5.2: a workspace saved before modes keeps the Access Point's full (Advanced) view; a fresh one starts Simple.
+            layout = layout with
+            {
+                AccessPointMode = services.Settings.ReadSection(WorkspaceSection) is not null ? ModulePresentationMode.Advanced : ModulePresentationMode.Simple,
+            };
+        }
+
         Workspace = new WorkspaceViewModel(layout, AccessPoint, ipModules: true);
         Workspace.Confirm = services.Confirm; // Phase 6.3: Reset layout asks first
         Workspace.LayoutChanged += (_, l) => SaveSection(WorkspaceSection, l.ToJson());
@@ -327,7 +336,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             (severity, category, message) => _log.Add(severity, category, message));
         ModuleState.CheckVersions(probeLauncherNode, services.Settings.ReadSection(PulsatorsSection), services.Settings.ReadSection(ModuleCoordinator.StateSection));
         var launcherPlacement = Workspace.HostedPlacement(ProbeLauncherViewModel.ModuleId);
-        ProbeLauncher.ApplyWindowState((launcherPlacement?.Window ?? ModuleWindowState.ReadFrom(probeLauncherNode, ModuleWindowState.Window, out _)) with { Hidden = true });
+        var launcherState = launcherPlacement?.Window ?? ModuleWindowState.ReadFrom(probeLauncherNode, ModuleWindowState.Window, out _);
+        if (launcherPlacement is not null || probeLauncherNode is not null)
+        {
+            launcherState = launcherState.SavedBeforeModes(); // r5.2: an existing Launcher keeps its full view
+        }
+
+        ProbeLauncher.ApplyWindowState(launcherState with { Hidden = true });
         ProbeLauncher.Zone = launcherPlacement?.Zone ?? Modules.Get(ProbeLauncherViewModel.ModuleId).DefaultZone;
         if (launcherPlacement is { Open: true })
         {
@@ -502,8 +517,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         // 6.5-r3: hosted through the common path. Its Workspace entry (zone, docked or window) wins; a 6.5-r2 Pulsator has
         // none yet and keeps the window state read from its own section (migrated, nothing lost).
-        var entry = Workspace.HostedPlacement(pulsator.Id)
-                    ?? new HostedModuleLayout(pulsator.TypeId, pulsator.Id, Modules.Get(pulsator.TypeId).DefaultZone, true, pulsator.WindowState);
+        var entry = Workspace.HostedPlacement(pulsator.Id) is { } saved
+            ? saved with { Window = saved.Window.SavedBeforeModes() } // r5.2: saved before modes → its full view
+            : new HostedModuleLayout(pulsator.TypeId, pulsator.Id, Modules.Get(pulsator.TypeId).DefaultZone, true, pulsator.WindowState);
         pulsator.ApplyWindowState(entry.Window);
         pulsator.Zone = entry.Zone;
         pulsator.SetMode(IsCompactMode);
@@ -1301,7 +1317,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             PingTarget = entry.PingTarget,
         };
-        vm.ApplyWindowState(entry.WindowState); // 6.5-r2: the common window contract
+        // 6.5-r2: the common window contract. r5.2: a saved entry without a recorded mode keeps the full (Advanced) view
+        // it had before r5.2; a brand-new instance (save) starts in its default Simple view.
+        vm.ApplyWindowState(save && entry.Mode is null ? entry.WindowState : entry.WindowState.SavedBeforeModes());
+        entry = entry with { Mode = vm.PresentationMode }; // recorded from the first save on
         vm.EditorRequested += (_, editor) => Ipv4EditorRequested?.Invoke(this, editor);
         vm.ProfilesRequested += (_, profiles) => IpProfilesRequested?.Invoke(this, profiles);
         vm.FocusOtherRequested += (_, adapterId) =>
@@ -1356,8 +1375,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         // Phase 6.2.2: an interface opened again gets its remembered placement (pin, window, ping target, zone).
         // Desktop-only use (Workspace hidden): opened in its own window; a drop in a zone docks it there.
-        var entry = (Workspace.TakeClosedIp(adapterId)
-                     ?? new IpInstanceLayout(Guid.NewGuid(), adapterId, zone ?? DockZone.Right, false, null, false, IpInstanceViewModel.DefaultPingTarget))
+        var remembered = Workspace.TakeClosedIp(adapterId);
+        var entry = (remembered is null ? new IpInstanceLayout(Guid.NewGuid(), adapterId, zone ?? DockZone.Right, false, null, false, IpInstanceViewModel.DefaultPingTarget)
+                     : remembered with { Mode = remembered.Mode ?? ModulePresentationMode.Advanced }) // r5.2: saved before modes
             .Reopened();
         // Phase 6.3.2-a1: an explicit opening shows the instance where its single presentation says — detached: its
         // window; Workspace-assigned: its zone (expanded) or a recalled window (collapsed shell, zone kept). A drop in a

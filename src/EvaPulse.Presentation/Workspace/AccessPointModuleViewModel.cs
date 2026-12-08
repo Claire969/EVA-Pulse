@@ -437,6 +437,37 @@ public sealed class AccessPointModuleViewModel : HostedModule
     /// <summary>Phase 6.3.1: compact AP (details hide below 300 × 330, gauge shrinks below 240 × 260).</summary>
     protected override WidgetMetrics DeclaredMetrics => new(240, 200, 300, 330);
 
+    /// <summary>r5.2: Simple (the signal dial) / Advanced (every detail and history).</summary>
+    public override bool SupportsPresentationModes => true;
+
+    private int? _rssiDbm;
+
+    /// <summary>r5.2: received signal strength (driver RSSI, dBm), or null when Windows gives none. Not the quality %.</summary>
+    public int? RssiDbm
+    {
+        get => _rssiDbm;
+        private set
+        {
+            if (SetProperty(ref _rssiDbm, value))
+            {
+                OnPropertyChanged(nameof(SignalFraction));
+                OnPropertyChanged(nameof(RssiValueText));
+                OnPropertyChanged(nameof(HasRssi));
+            }
+        }
+    }
+
+    public bool HasRssi => _rssiDbm is not null;
+
+    /// <summary>Dial position: −90 dBm (empty) … −30 dBm (full), linear in dBm; 0 when there is no RSSI.</summary>
+    public double SignalFraction => SignalFractionOf(_rssiDbm);
+
+    /// <summary>Dial position of an RSSI: −90 dBm → 0, −30 dBm → 1, linear; null → 0.</summary>
+    public static double SignalFractionOf(int? dbm) => dbm is { } v ? Math.Clamp((v + 90) / 60.0, 0, 1) : 0;
+
+    /// <summary>The number shown in the dial ("−54"), or "—".</summary>
+    public string RssiValueText => _rssiDbm is { } dbm ? dbm.ToString(CultureInfo.InvariantCulture) : "—";
+
     public SignalStyle Style
     {
         get => _style;
@@ -548,6 +579,7 @@ public sealed class AccessPointModuleViewModel : HostedModule
         }
 
         RssiText = rssi.Text;
+        RssiDbm = rssiSample;
         RssiBadge = rssi.IsEstimated ? "estimated" : null;
         RssiNote = rssi.Note;
 
@@ -748,6 +780,7 @@ public sealed class AccessPointModuleViewModel : HostedModule
         QualityText = Format.None;
         Level = SignalLevel.None;
         RssiText = Format.None;
+        RssiDbm = null;
         RssiBadge = null;
         RssiNote = null;
         BandChannel = Format.None;
