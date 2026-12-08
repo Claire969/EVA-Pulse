@@ -122,6 +122,9 @@ jobs:
           path: dist/
           retention-days: 14
           if-no-files-found: error
+          # Source/ keeps the repository's dot files (.gitignore, .github/workflows): the complete build definition.
+          # They pass the same privacy checks as every other file.
+          include-hidden-files: true
 
       - name: Upload diagnostics (failure only, no application)
         if: failure() || cancelled()
