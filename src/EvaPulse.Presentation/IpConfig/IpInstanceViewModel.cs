@@ -252,6 +252,70 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
     /// <summary>Phase 6.3.1: header, selector + monitoring control and editor rows stay usable from 300 DIPs (a5 MinWidth); natural 420.</summary>
     protected override WidgetMetrics DeclaredMetrics => new(300, 180, 420, 260);
 
+    /// <summary>r5.2: Simple (read the interface: its IPv4 and essentials) / Advanced (every editing and diagnostic tool).</summary>
+    public override bool SupportsPresentationModes => true;
+
+    // ----- r5.2 Simple view (read-only, from the last read of this interface; nothing is edited or sent) -----------
+
+    /// <summary>The usable IPv4 address now, the self-assigned one, or a plain statement that there is none.</summary>
+    public string SimpleAddress => _snapshot?.PrimaryAddress is { } p ? p.Address.ToString()
+        : _snapshot?.Addresses.FirstOrDefault(a => a.IsAutomaticPrivate) is { } apipa ? apipa.Address.ToString()
+        : _snapshot is null ? "—" : "No IPv4 address";
+
+    /// <summary>How the address is obtained and the link speed ("DHCP · 1 Gbit/s").</summary>
+    public string SimpleModeLine => _snapshot is null ? "Not read yet"
+        : string.Join(" · ", new[]
+        {
+            _addressState switch
+            {
+                AddressState.Dhcp => "DHCP",
+                AddressState.Static => "Static",
+                AddressState.SelfAssigned => "Self-assigned (no DHCP lease)",
+                AddressState.Waiting => "Waiting for DHCP",
+                _ => Ipv4Diff.ModeText(_snapshot.AddressMode),
+            },
+            _snapshot.LinkSpeedBitsPerSecond is { } speed ? Format.LinkSpeed(speed) : null,
+        }.Where(t => !string.IsNullOrEmpty(t)));
+
+    /// <summary>Connected / disconnected / missing, in words.</summary>
+    public string SimpleLinkState => _adapter is null ? "No interface" : _link switch
+    {
+        LinkState.Up => "Connected",
+        LinkState.Down => "Disconnected",
+        LinkState.Missing => "Not present",
+        _ => "Reading…",
+    };
+
+    /// <summary>
+    /// What the values are: current (link up, read now), last known (link down or interface gone: the last read is shown
+    /// as such), or not available yet. Never presented as current when it is not.
+    /// </summary>
+    public string SimpleFreshness => _snapshot is null ? "Not available yet"
+        : _link == LinkState.Up ? "Current"
+        : _link == LinkState.Missing ? "Last known — the interface is not present"
+        : "Last known — link down";
+
+    /// <summary>The Simple values are current (styling: last-known values are dimmed).</summary>
+    public bool IsSimpleCurrent => _snapshot is not null && _link == LinkState.Up;
+
+    public string SimpleSubnet => _snapshot?.PrimaryAddress is { } p && p.SubnetMask is { } mask
+        ? string.Create(CultureInfo.InvariantCulture, $"{mask} (/{p.PrefixLength})")
+        : Format.None;
+
+    public string SimpleGateway => _snapshot?.Gateway?.ToString() ?? Format.None;
+
+    public string SimpleDns => DnsText;
+
+    /// <summary>The instance's monitoring in one line, only while it runs (null otherwise).</summary>
+    public string? SimpleMonitoring => IsPinging ? PingText : null;
+
+    /// <summary>Copies a value shown in the Simple view (the view owns the clipboard).</summary>
+    public RelayCommand<string> CopyValueCommand => _copyValue ??= new RelayCommand<string>(
+        text => CopyRequested?.Invoke(this, text),
+        text => !string.IsNullOrEmpty(text) && text != Format.None && text != "—");
+
+    private RelayCommand<string>? _copyValue;
+
     /// <summary>r5.1 (UX-02): height follows the content (compact or details); no use for more than 420 DIPs of width.</summary>
     public override ModuleSizing Sizing { get; } = new(MaxContentWidth: 420);
 
@@ -692,6 +756,8 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         nameof(ModeText), nameof(DhcpServerText), nameof(LeaseObtainedText), nameof(LeaseExpiresText), nameof(LeaseRemainingText),
         nameof(MacText), nameof(LinkSpeedText), nameof(Ipv6Text), nameof(ExtraAddressesText), nameof(DnsText), nameof(DriverText),
         nameof(VlanText), nameof(BlockerText), nameof(PreviousText), nameof(ReconnectionsText), nameof(Link), nameof(AddressState),
+        nameof(SimpleAddress), nameof(SimpleModeLine), nameof(SimpleLinkState), nameof(SimpleFreshness), nameof(IsSimpleCurrent),
+        nameof(SimpleSubnet), nameof(SimpleGateway), nameof(SimpleDns), nameof(SimpleMonitoring),
     ];
 
     // ----- Draft (five editable fields) -----------------------------------------------------------------------
@@ -1700,6 +1766,7 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         OnPropertyChanged(nameof(Dot));
         OnPropertyChanged(nameof(PingText));
         OnPropertyChanged(nameof(PingNote));
+        OnPropertyChanged(nameof(SimpleMonitoring));
     }
 
     // ----- Helpers -------------------------------------------------------------------------------------------

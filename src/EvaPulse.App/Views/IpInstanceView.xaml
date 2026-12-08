@@ -179,267 +179,329 @@
                 </Button>
             </Grid>
 
-            <!-- Actual state, separate from the draft -->
-            <DockPanel Margin="0,4,0,0">
-                <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding Link, Converter={StaticResource LinkBrush}}" />
-                <TextBlock FontSize="11" Text="{Binding LinkText}" TextTrimming="CharacterEllipsis" />
-            </DockPanel>
-            <TextBlock Style="{StaticResource Small}" Text="{Binding StateText}" />
-            <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding ActualText}" TextTrimming="CharacterEllipsis" ToolTip="Actual configuration now (not the draft)" />
-            <TextBlock Style="{StaticResource Small}" Foreground="{StaticResource CyanBrush}" Text="{Binding LeaseText}"
-                       Visibility="{Binding LeaseText, Converter={StaticResource VisibleWhen}}" ToolTip="Current address, as observed by EVA Pulse" />
-            <TextBlock Style="{StaticResource Small}" FontStyle="Italic" Text="{Binding LastDhcpText}"
-                       Visibility="{Binding LastDhcpText, Converter={StaticResource VisibleWhen}}" ToolTip="History only: not the current configuration" />
-            <TextBlock Style="{StaticResource Small}" Foreground="{StaticResource WarningBrush}" Text="{Binding HistoryText}"
-                       Visibility="{Binding HistoryText, Converter={StaticResource VisibleWhen}}" />
+            <!-- r5.2 Simple view: read the interface — its IPv4 address first, then the essentials. Values come from the last
+                 read of this interface and say so when they are not current. Nothing here edits or sends anything. -->
+            <StackPanel Margin="0,8,0,0" Visibility="{Binding IsSimple, Converter={StaticResource VisibleWhen}}">
+                <TextBlock HorizontalAlignment="Center" Style="{DynamicResource Simple.Caption}" Text="{Binding SimpleFreshness}" />
+                <DockPanel HorizontalAlignment="Center" Margin="0,2,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" VerticalAlignment="Center" Margin="6,0,0,0"
+                            Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleAddress}" ToolTip="Copy the address"
+                            AutomationProperties.Name="Copy IPv4 address">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                    </Button>
+                    <TextBlock FontSize="26" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas" Text="{Binding SimpleAddress}"
+                               AutomationProperties.Name="IPv4 address">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSimpleCurrent}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Deck.Foreground}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </DockPanel>
+                <TextBlock HorizontalAlignment="Center" Margin="0,2,0,0" Style="{DynamicResource Simple.Caption}">
+                    <Run Text="{Binding SimpleLinkState, Mode=OneWay}" /> <Run Text="·" /> <Run Text="{Binding SimpleModeLine, Mode=OneWay}" />
+                </TextBlock>
+                <Border Margin="0,8,0,0" Style="{DynamicResource Simple.InsetPanel}">
+                    <StackPanel>
+                        <DockPanel Margin="0,2">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleSubnet}"
+                                    ToolTip="Copy" AutomationProperties.Name="Copy subnet">
+                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                            </Button>
+                            <TextBlock Width="64" Style="{DynamicResource Simple.Caption}" VerticalAlignment="Center" Text="Subnet" />
+                            <TextBlock Style="{DynamicResource Simple.Value}" VerticalAlignment="Center" Text="{Binding SimpleSubnet}" ToolTip="{Binding SimpleSubnet}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,2">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleGateway}"
+                                    ToolTip="Copy" AutomationProperties.Name="Copy gateway">
+                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                            </Button>
+                            <TextBlock Width="64" Style="{DynamicResource Simple.Caption}" VerticalAlignment="Center" Text="Gateway" />
+                            <TextBlock Style="{DynamicResource Simple.Value}" VerticalAlignment="Center" Text="{Binding SimpleGateway}" ToolTip="{Binding SimpleGateway}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,2">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowIcon}" Command="{Binding CopyValueCommand}" CommandParameter="{Binding SimpleDns}"
+                                    ToolTip="Copy" AutomationProperties.Name="Copy dns">
+                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                            </Button>
+                            <TextBlock Width="64" Style="{DynamicResource Simple.Caption}" VerticalAlignment="Center" Text="DNS" />
+                            <TextBlock Style="{DynamicResource Simple.Value}" VerticalAlignment="Center" Text="{Binding SimpleDns}" ToolTip="{Binding SimpleDns}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock Margin="0,6,0,0" Style="{DynamicResource Simple.Caption}" TextWrapping="Wrap" Text="{Binding SimpleMonitoring}"
+                           Visibility="{Binding SimpleMonitoring, Converter={StaticResource VisibleWhen}}" />
+            </StackPanel>
 
-            <!-- Draft: five compact IPv4 rows; per row: Load current value, Clear this row, Copy (right-click / Shift+F10 on Copy: restore from last DHCP).
-                 Phase 6.2.2-a5: in a wide docked zone the field column grows up to 400 px (room for the validation messages) and stay
-                 grouped with their row buttons instead of pushing them to the far edge. -->
-            <Grid Margin="0,6,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" MinWidth="52" />
-                    <ColumnDefinition Width="*" MaxWidth="400" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Style="{StaticResource FieldLabel}" Text="IPv4" />
-                <controls:Ipv4Box x:Name="AddressBox" Grid.Row="0" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Address}" AllowPrefix="False"
-                                  Text="{Binding AddressText}" ErrorText="{Binding AddressError}" Left="OnFieldLeft" AutomationProperties.Name="IPv4 address (draft)" ToolTip="IPv4 address (draft)" />
-                <Button Grid.Row="0" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Address}"
-                        ToolTip="Load the current IPv4 of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current IPv4">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
-                </Button>
-                <Button Grid.Row="0" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Address}"
-                        ToolTip="Clear this IPv4 row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear IPv4">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
-                </Button>
-                <Button Grid.Row="0" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Address}"
-                        ToolTip="Copy this IPv4 value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy IPv4">
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="_Copy IPv4" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Address}" />
-                            <MenuItem Header="_Restore IPv4 from the last DHCP lease (draft only)" Command="{Binding RestoreAddressCommand}" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
-                </Button>
-                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding AddressError}"
-                           Visibility="{Binding AddressError, Converter={StaticResource VisibleWhen}}" />
-                <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Mask" />
-                <controls:Ipv4Box x:Name="MaskBox" Grid.Row="2" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Mask}" AllowPrefix="True"
-                                  Text="{Binding MaskText}" ErrorText="{Binding MaskError}" Left="OnFieldLeft" AutomationProperties.Name="Subnet mask (draft) — paste /24 to get 255.255.255.0" ToolTip="Subnet mask (draft) — paste /24 to get 255.255.255.0" />
-                <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Mask}"
-                        ToolTip="Load the current Mask of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current Mask">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
-                </Button>
-                <Button Grid.Row="2" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Mask}"
-                        ToolTip="Clear this Mask row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear Mask">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
-                </Button>
-                <Button Grid.Row="2" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Mask}"
-                        ToolTip="Copy this Mask value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy Mask">
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="_Copy Mask" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Mask}" />
-                            <MenuItem Header="_Restore Mask from the last DHCP lease (draft only)" Command="{Binding RestoreMaskCommand}" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
-                </Button>
-                <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding MaskError}"
-                           Visibility="{Binding MaskError, Converter={StaticResource VisibleWhen}}" />
-                <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="Gateway" />
-                <controls:Ipv4Box x:Name="GatewayBox" Grid.Row="4" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Gateway}" AllowPrefix="False"
-                                  Text="{Binding GatewayText}" ErrorText="{Binding GatewayError}" Left="OnFieldLeft" AutomationProperties.Name="Gateway (draft) — empty = no gateway" ToolTip="Gateway (draft) — empty = no gateway" />
-                <Button Grid.Row="4" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}"
-                        ToolTip="Load the current Gateway of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current Gateway">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
-                </Button>
-                <Button Grid.Row="4" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}"
-                        ToolTip="Clear this Gateway row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear Gateway">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
-                </Button>
-                <Button Grid.Row="4" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}"
-                        ToolTip="Copy this Gateway value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy Gateway">
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="_Copy Gateway" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}" />
-                            <MenuItem Header="_Restore Gateway from the last DHCP lease (draft only)" Command="{Binding RestoreGatewayCommand}" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
-                </Button>
-                <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding GatewayError}"
-                           Visibility="{Binding GatewayError, Converter={StaticResource VisibleWhen}}" />
-                <TextBlock Grid.Row="6" Style="{StaticResource FieldLabel}" Text="DNS 1" />
-                <controls:Ipv4Box x:Name="Dns1Box" Grid.Row="6" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Dns1}" AllowPrefix="False"
-                                  Text="{Binding Dns1Text}" ErrorText="{Binding Dns1Error}" Left="OnFieldLeft" AutomationProperties.Name="DNS server 1 (draft) — optional" ToolTip="DNS server 1 (draft) — optional" />
-                <Button Grid.Row="6" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}"
-                        ToolTip="Load the current DNS 1 of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current DNS 1">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
-                </Button>
-                <Button Grid.Row="6" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}"
-                        ToolTip="Clear this DNS 1 row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear DNS 1">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
-                </Button>
-                <Button Grid.Row="6" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}"
-                        ToolTip="Copy this DNS 1 value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy DNS 1">
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="_Copy DNS 1" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}" />
-                            <MenuItem Header="_Restore DNS 1 from the last DHCP lease (draft only)" Command="{Binding RestoreDns1Command}" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
-                </Button>
-                <TextBlock Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding Dns1Error}"
-                           Visibility="{Binding Dns1Error, Converter={StaticResource VisibleWhen}}" />
-                <TextBlock Grid.Row="8" Style="{StaticResource FieldLabel}" Text="DNS 2" />
-                <controls:Ipv4Box x:Name="Dns2Box" Grid.Row="8" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Dns2}" AllowPrefix="False"
-                                  Text="{Binding Dns2Text}" ErrorText="{Binding Dns2Error}" Left="OnFieldLeft" AutomationProperties.Name="DNS server 2 (draft) — optional" ToolTip="DNS server 2 (draft) — optional" />
-                <Button Grid.Row="8" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns2}"
-                        ToolTip="Load the current DNS 2 of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current DNS 2">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
-                </Button>
-                <Button Grid.Row="8" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns2}"
-                        ToolTip="Clear this DNS 2 row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear DNS 2">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
-                </Button>
-                <Button Grid.Row="8" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns2}"
-                        ToolTip="Copy this DNS 2 value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy DNS 2">
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="_Copy DNS 2" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns2}" />
-                            <MenuItem Header="_Restore DNS 2 from the last DHCP lease (draft only)" Command="{Binding RestoreDns2Command}" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
-                </Button>
-                <TextBlock Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding Dns2Error}"
-                           Visibility="{Binding Dns2Error, Converter={StaticResource VisibleWhen}}" />
-            </Grid>
-            <TextBlock Style="{StaticResource Small}" FontStyle="Italic" Text="{Binding DraftNote}" />
-            <ItemsControl ItemsSource="{Binding DraftErrors}" Focusable="False">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding}" FontSize="11" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" TextTrimming="None" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <!-- r5.2 Advanced view: every existing state line, the draft editor, actions and details (unchanged) -->
+            <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource VisibleWhen}}">
+                <!-- Actual state, separate from the draft -->
+                <DockPanel Margin="0,4,0,0">
+                    <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding Link, Converter={StaticResource LinkBrush}}" />
+                    <TextBlock FontSize="11" Text="{Binding LinkText}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Small}" Text="{Binding StateText}" />
+                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding ActualText}" TextTrimming="CharacterEllipsis" ToolTip="Actual configuration now (not the draft)" />
+                <TextBlock Style="{StaticResource Small}" Foreground="{StaticResource CyanBrush}" Text="{Binding LeaseText}"
+                           Visibility="{Binding LeaseText, Converter={StaticResource VisibleWhen}}" ToolTip="Current address, as observed by EVA Pulse" />
+                <TextBlock Style="{StaticResource Small}" FontStyle="Italic" Text="{Binding LastDhcpText}"
+                           Visibility="{Binding LastDhcpText, Converter={StaticResource VisibleWhen}}" ToolTip="History only: not the current configuration" />
+                <TextBlock Style="{StaticResource Small}" Foreground="{StaticResource WarningBrush}" Text="{Binding HistoryText}"
+                           Visibility="{Binding HistoryText, Converter={StaticResource VisibleWhen}}" />
 
-            <!-- Apply + draft / DHCP / profile icons -->
-            <DockPanel Margin="0,5,0,0">
-                <Button DockPanel.Dock="Left" Style="{StaticResource PrimaryButton}" Content="Apply…" Padding="12,3" Command="{Binding ApplyCommand}"
-                        ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Review the draft against the current configuration, check the address on this link, then write it (administrator prompt). Disabled while the draft is incomplete or invalid."
-                        AutomationProperties.Name="Apply the draft" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Style="{StaticResource Icon}" Command="{Binding LoadCurrentCommand}"
-                            ToolTip="Load current: put the configuration active on this interface now into all rows (draft only, nothing is written)" AutomationProperties.Name="Load current configuration into the draft">
-                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
-                    </Button>
-                    <Button Style="{StaticResource Icon}" Command="{Binding LoadDhcpCommand}"
-                            ToolTip="Load DHCP: put this adapter's last known DHCP lease into all rows (may be history; draft only, nothing is written)" AutomationProperties.Name="Load last DHCP lease into the draft">
-                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadDhcp}" />
-                    </Button>
-                    <Button Style="{StaticResource Icon}" Command="{Binding ResetCommand}"
-                            ToolTip="Clear all: empty the five rows (draft only, Windows is not changed; not refilled automatically)" AutomationProperties.Name="Clear all draft rows">
-                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Reset}" />
-                    </Button>
-                    <Button Style="{StaticResource Icon}" Command="{Binding RenewCommand}"
-                            ToolTip="Renew DHCP on this adapter (no guarantee of a new address)" AutomationProperties.Name="Renew DHCP lease">
-                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Renew}" />
-                    </Button>
-                    <Button Style="{StaticResource Icon}" Command="{Binding SaveConfigCommand}"
-                            ToolTip="Save config: keep the draft as a named profile" AutomationProperties.Name="Save draft as profile">
-                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Save}" />
-                    </Button>
-                    <Button Style="{StaticResource Icon}" Command="{Binding LoadConfigCommand}"
-                            ToolTip="Load config: put a saved profile into the draft (nothing is written)" AutomationProperties.Name="Load profile into draft">
-                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Open}" />
-                    </Button>
-                </StackPanel>
-            </DockPanel>
-            <TextBlock Style="{StaticResource Small}" Margin="0,3,0,0" Text="{Binding StatusText}" Visibility="{Binding StatusText, Converter={StaticResource VisibleWhen}}" />
-            <TextBlock Style="{StaticResource Small}" Text="{Binding FlushText}" Visibility="{Binding FlushText, Converter={StaticResource VisibleWhen}}" />
-
-            <!-- Details and less frequent actions (collapsed by default) -->
-            <StackPanel Margin="0,6,0,0" Visibility="{Binding IsExpanded, Converter={StaticResource VisibleWhen}}">
-                <WrapPanel>
-                    <Button Style="{StaticResource Action}" Content="Return to DHCP…" Command="{Binding ReturnToDhcpCommand}"
-                            ToolTip="Obtain the address (and optionally DNS) automatically again — reviewed before anything is written" />
-                    <Button Style="{StaticResource Action}" Content="Release &amp; Renew…" Command="{Binding ReleaseRenewCommand}"
-                            ToolTip="Releases the lease (connectivity drops) then asks for a new one; a new address is not guaranteed" />
-                    <Button Style="{StaticResource Action}" Content="Flush DNS (Windows-wide)…" Command="{Binding FlushDnsCommand}"
-                            ToolTip="Clears the Windows DNS cache for the whole computer, not only this adapter" />
-                    <Button Style="{StaticResource Action}" Content="Restore previous…" Command="{Binding RestorePreviousCommand}"
-                            ToolTip="{Binding PreviousText}" />
-                    <Button Style="{StaticResource Action}" Content="Manage profiles…" Command="{Binding ManageProfilesCommand}" />
-                </WrapPanel>
-                <TextBlock Style="{StaticResource Small}" Margin="0,3,0,0" Foreground="{StaticResource WarningBrush}" Text="{Binding BlockerText}"
-                           Visibility="{Binding BlockerText, Converter={StaticResource VisibleWhen}}" />
-
+                <!-- Draft: five compact IPv4 rows; per row: Load current value, Clear this row, Copy (right-click / Shift+F10 on Copy: restore from last DHCP).
+                     Phase 6.2.2-a5: in a wide docked zone the field column grows up to 400 px (room for the validation messages) and stay
+                     grouped with their row buttons instead of pushing them to the far edge. -->
                 <Grid Margin="0,6,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" MinWidth="86" />
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" MinWidth="52" />
+                        <ColumnDefinition Width="*" MaxWidth="400" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                        <RowDefinition /><RowDefinition />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Mode" />
-                    <TextBlock Grid.Column="1" Style="{StaticResource Small}" Text="{Binding ModeText}" />
-                    <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="DHCP server" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding DhcpServerText}" />
-                    <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Lease obtained" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding LeaseObtainedText}" />
-                    <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Lease expires" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Small}">
-                        <Run Text="{Binding LeaseExpiresText, Mode=OneWay}" /><Run Text=" · remaining " /><Run Text="{Binding LeaseRemainingText, Mode=OneWay}" />
-                    </TextBlock>
-                    <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="MAC" />
-                    <TextBox Grid.Row="4" Grid.Column="1" Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
-                             Foreground="{StaticResource TextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Text="{Binding MacText, Mode=OneWay}" />
-                    <TextBlock Grid.Row="5" Style="{StaticResource FieldLabel}" Text="Link speed" />
-                    <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding LinkSpeedText}" />
-                    <TextBlock Grid.Row="6" Style="{StaticResource FieldLabel}" Text="DNS in use" />
-                    <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding DnsText}" />
-                    <TextBlock Grid.Row="7" Style="{StaticResource FieldLabel}" Text="Other IPv4" />
-                    <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding ExtraAddressesText}" />
-                    <TextBlock Grid.Row="8" Style="{StaticResource FieldLabel}" Text="IPv6" />
-                    <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding Ipv6Text}" ToolTip="IPv6 is never changed by EVA Pulse" />
-                    <TextBlock Grid.Row="9" Style="{StaticResource FieldLabel}" Text="Driver" />
-                    <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding DriverText}" />
-                    <TextBlock Grid.Row="10" Style="{StaticResource FieldLabel}" Text="VLAN" />
-                    <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding VlanText}" />
-                    <TextBlock Grid.Row="11" Style="{StaticResource FieldLabel}" Text="Reconnections" />
-                    <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding ReconnectionsText}" />
-                    <TextBlock Grid.Row="12" Style="{StaticResource FieldLabel}" Text="Ping target" />
-                    <TextBox Grid.Row="12" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding PingTarget, UpdateSourceTrigger=LostFocus}"
-                             AutomationProperties.Name="Ping target" ToolTip="IPv4 address pinged by Play (default 1.1.1.1)" />
-                    <TextBlock Grid.Row="13" Style="{StaticResource FieldLabel}" Text="Ping" />
-                    <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource Small}">
-                        <Run Text="{Binding PingText, Mode=OneWay}" /><LineBreak /><Run Text="{Binding PingNote, Mode=OneWay}" />
-                    </TextBlock>
-                    <TextBlock Grid.Row="14" Style="{StaticResource FieldLabel}" Text="Update" />
-                    <TextBlock Grid.Row="14" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding LatencyText}" />
-                    <TextBlock Grid.Row="15" Style="{StaticResource FieldLabel}" Text="Adapter GUID" />
-                    <TextBox Grid.Row="15" Grid.Column="1" Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" TextWrapping="Wrap"
-                             Foreground="{StaticResource TextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="10" Text="{Binding AdapterGuid, Mode=OneWay}" />
+                    <TextBlock Grid.Row="0" Style="{StaticResource FieldLabel}" Text="IPv4" />
+                    <controls:Ipv4Box x:Name="AddressBox" Grid.Row="0" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Address}" AllowPrefix="False"
+                                      Text="{Binding AddressText}" ErrorText="{Binding AddressError}" Left="OnFieldLeft" AutomationProperties.Name="IPv4 address (draft)" ToolTip="IPv4 address (draft)" />
+                    <Button Grid.Row="0" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Address}"
+                            ToolTip="Load the current IPv4 of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current IPv4">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
+                    </Button>
+                    <Button Grid.Row="0" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Address}"
+                            ToolTip="Clear this IPv4 row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear IPv4">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
+                    </Button>
+                    <Button Grid.Row="0" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Address}"
+                            ToolTip="Copy this IPv4 value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy IPv4">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="_Copy IPv4" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Address}" />
+                                <MenuItem Header="_Restore IPv4 from the last DHCP lease (draft only)" Command="{Binding RestoreAddressCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                    </Button>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding AddressError}"
+                               Visibility="{Binding AddressError, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Mask" />
+                    <controls:Ipv4Box x:Name="MaskBox" Grid.Row="2" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Mask}" AllowPrefix="True"
+                                      Text="{Binding MaskText}" ErrorText="{Binding MaskError}" Left="OnFieldLeft" AutomationProperties.Name="Subnet mask (draft) — paste /24 to get 255.255.255.0" ToolTip="Subnet mask (draft) — paste /24 to get 255.255.255.0" />
+                    <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Mask}"
+                            ToolTip="Load the current Mask of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current Mask">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
+                    </Button>
+                    <Button Grid.Row="2" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Mask}"
+                            ToolTip="Clear this Mask row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear Mask">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
+                    </Button>
+                    <Button Grid.Row="2" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Mask}"
+                            ToolTip="Copy this Mask value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy Mask">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="_Copy Mask" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Mask}" />
+                                <MenuItem Header="_Restore Mask from the last DHCP lease (draft only)" Command="{Binding RestoreMaskCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                    </Button>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding MaskError}"
+                               Visibility="{Binding MaskError, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="Gateway" />
+                    <controls:Ipv4Box x:Name="GatewayBox" Grid.Row="4" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Gateway}" AllowPrefix="False"
+                                      Text="{Binding GatewayText}" ErrorText="{Binding GatewayError}" Left="OnFieldLeft" AutomationProperties.Name="Gateway (draft) — empty = no gateway" ToolTip="Gateway (draft) — empty = no gateway" />
+                    <Button Grid.Row="4" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}"
+                            ToolTip="Load the current Gateway of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current Gateway">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
+                    </Button>
+                    <Button Grid.Row="4" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}"
+                            ToolTip="Clear this Gateway row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear Gateway">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
+                    </Button>
+                    <Button Grid.Row="4" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}"
+                            ToolTip="Copy this Gateway value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy Gateway">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="_Copy Gateway" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Gateway}" />
+                                <MenuItem Header="_Restore Gateway from the last DHCP lease (draft only)" Command="{Binding RestoreGatewayCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                    </Button>
+                    <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding GatewayError}"
+                               Visibility="{Binding GatewayError, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Grid.Row="6" Style="{StaticResource FieldLabel}" Text="DNS 1" />
+                    <controls:Ipv4Box x:Name="Dns1Box" Grid.Row="6" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Dns1}" AllowPrefix="False"
+                                      Text="{Binding Dns1Text}" ErrorText="{Binding Dns1Error}" Left="OnFieldLeft" AutomationProperties.Name="DNS server 1 (draft) — optional" ToolTip="DNS server 1 (draft) — optional" />
+                    <Button Grid.Row="6" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}"
+                            ToolTip="Load the current DNS 1 of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current DNS 1">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
+                    </Button>
+                    <Button Grid.Row="6" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}"
+                            ToolTip="Clear this DNS 1 row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear DNS 1">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
+                    </Button>
+                    <Button Grid.Row="6" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}"
+                            ToolTip="Copy this DNS 1 value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy DNS 1">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="_Copy DNS 1" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns1}" />
+                                <MenuItem Header="_Restore DNS 1 from the last DHCP lease (draft only)" Command="{Binding RestoreDns1Command}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                    </Button>
+                    <TextBlock Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding Dns1Error}"
+                               Visibility="{Binding Dns1Error, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Grid.Row="8" Style="{StaticResource FieldLabel}" Text="DNS 2" />
+                    <controls:Ipv4Box x:Name="Dns2Box" Grid.Row="8" Grid.Column="1" Margin="0,2" Tag="{x:Static ip:DraftField.Dns2}" AllowPrefix="False"
+                                      Text="{Binding Dns2Text}" ErrorText="{Binding Dns2Error}" Left="OnFieldLeft" AutomationProperties.Name="DNS server 2 (draft) — optional" ToolTip="DNS server 2 (draft) — optional" />
+                    <Button Grid.Row="8" Grid.Column="2" Style="{StaticResource RowIcon}" Command="{Binding LoadCurrentFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns2}"
+                            ToolTip="Load the current DNS 2 of this interface into this row (draft only; disabled when Windows reports none)" AutomationProperties.Name="Load current DNS 2">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
+                    </Button>
+                    <Button Grid.Row="8" Grid.Column="3" Style="{StaticResource RowIcon}" Command="{Binding WipeFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns2}"
+                            ToolTip="Clear this DNS 2 row (draft only; other rows and Windows unchanged)" AutomationProperties.Name="Clear DNS 2">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wipe}" />
+                    </Button>
+                    <Button Grid.Row="8" Grid.Column="4" Style="{StaticResource RowIcon}" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns2}"
+                            ToolTip="Copy this DNS 2 value (right-click: restore from the last DHCP lease)" AutomationProperties.Name="Copy DNS 2">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="_Copy DNS 2" Command="{Binding CopyFieldCommand}" CommandParameter="{x:Static ip:DraftField.Dns2}" />
+                                <MenuItem Header="_Restore DNS 2 from the last DHCP lease (draft only)" Command="{Binding RestoreDns2Command}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Copy}" />
+                    </Button>
+                    <TextBlock Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="4" Style="{StaticResource RowError}" Text="{Binding Dns2Error}"
+                               Visibility="{Binding Dns2Error, Converter={StaticResource VisibleWhen}}" />
                 </Grid>
-                <TextBlock Style="{StaticResource Small}" Margin="0,4,0,0"
-                           Text="Public IP and ISP: see the dashboard (public IP is opt-in in Settings; no ISP provider is approved yet)." />
+                <TextBlock Style="{StaticResource Small}" FontStyle="Italic" Text="{Binding DraftNote}" />
+                <ItemsControl ItemsSource="{Binding DraftErrors}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" FontSize="11" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" TextTrimming="None" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Apply + draft / DHCP / profile icons -->
+                <DockPanel Margin="0,5,0,0">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource PrimaryButton}" Content="Apply…" Padding="12,3" Command="{Binding ApplyCommand}"
+                            ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Review the draft against the current configuration, check the address on this link, then write it (administrator prompt). Disabled while the draft is incomplete or invalid."
+                            AutomationProperties.Name="Apply the draft" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource Icon}" Command="{Binding LoadCurrentCommand}"
+                                ToolTip="Load current: put the configuration active on this interface now into all rows (draft only, nothing is written)" AutomationProperties.Name="Load current configuration into the draft">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadCurrent}" />
+                        </Button>
+                        <Button Style="{StaticResource Icon}" Command="{Binding LoadDhcpCommand}"
+                                ToolTip="Load DHCP: put this adapter's last known DHCP lease into all rows (may be history; draft only, nothing is written)" AutomationProperties.Name="Load last DHCP lease into the draft">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.LoadDhcp}" />
+                        </Button>
+                        <Button Style="{StaticResource Icon}" Command="{Binding ResetCommand}"
+                                ToolTip="Clear all: empty the five rows (draft only, Windows is not changed; not refilled automatically)" AutomationProperties.Name="Clear all draft rows">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Reset}" />
+                        </Button>
+                        <Button Style="{StaticResource Icon}" Command="{Binding RenewCommand}"
+                                ToolTip="Renew DHCP on this adapter (no guarantee of a new address)" AutomationProperties.Name="Renew DHCP lease">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Renew}" />
+                        </Button>
+                        <Button Style="{StaticResource Icon}" Command="{Binding SaveConfigCommand}"
+                                ToolTip="Save config: keep the draft as a named profile" AutomationProperties.Name="Save draft as profile">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Save}" />
+                        </Button>
+                        <Button Style="{StaticResource Icon}" Command="{Binding LoadConfigCommand}"
+                                ToolTip="Load config: put a saved profile into the draft (nothing is written)" AutomationProperties.Name="Load profile into draft">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Open}" />
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock Style="{StaticResource Small}" Margin="0,3,0,0" Text="{Binding StatusText}" Visibility="{Binding StatusText, Converter={StaticResource VisibleWhen}}" />
+                <TextBlock Style="{StaticResource Small}" Text="{Binding FlushText}" Visibility="{Binding FlushText, Converter={StaticResource VisibleWhen}}" />
+
+                <!-- Details and less frequent actions (collapsed by default) -->
+                <StackPanel Margin="0,6,0,0" Visibility="{Binding IsExpanded, Converter={StaticResource VisibleWhen}}">
+                    <WrapPanel>
+                        <Button Style="{StaticResource Action}" Content="Return to DHCP…" Command="{Binding ReturnToDhcpCommand}"
+                                ToolTip="Obtain the address (and optionally DNS) automatically again — reviewed before anything is written" />
+                        <Button Style="{StaticResource Action}" Content="Release &amp; Renew…" Command="{Binding ReleaseRenewCommand}"
+                                ToolTip="Releases the lease (connectivity drops) then asks for a new one; a new address is not guaranteed" />
+                        <Button Style="{StaticResource Action}" Content="Flush DNS (Windows-wide)…" Command="{Binding FlushDnsCommand}"
+                                ToolTip="Clears the Windows DNS cache for the whole computer, not only this adapter" />
+                        <Button Style="{StaticResource Action}" Content="Restore previous…" Command="{Binding RestorePreviousCommand}"
+                                ToolTip="{Binding PreviousText}" />
+                        <Button Style="{StaticResource Action}" Content="Manage profiles…" Command="{Binding ManageProfilesCommand}" />
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Small}" Margin="0,3,0,0" Foreground="{StaticResource WarningBrush}" Text="{Binding BlockerText}"
+                               Visibility="{Binding BlockerText, Converter={StaticResource VisibleWhen}}" />
+
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" MinWidth="86" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Mode" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource Small}" Text="{Binding ModeText}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="DHCP server" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding DhcpServerText}" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Lease obtained" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding LeaseObtainedText}" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Lease expires" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Small}">
+                            <Run Text="{Binding LeaseExpiresText, Mode=OneWay}" /><Run Text=" · remaining " /><Run Text="{Binding LeaseRemainingText, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="MAC" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
+                                 Foreground="{StaticResource TextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Text="{Binding MacText, Mode=OneWay}" />
+                        <TextBlock Grid.Row="5" Style="{StaticResource FieldLabel}" Text="Link speed" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding LinkSpeedText}" />
+                        <TextBlock Grid.Row="6" Style="{StaticResource FieldLabel}" Text="DNS in use" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding DnsText}" />
+                        <TextBlock Grid.Row="7" Style="{StaticResource FieldLabel}" Text="Other IPv4" />
+                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding ExtraAddressesText}" />
+                        <TextBlock Grid.Row="8" Style="{StaticResource FieldLabel}" Text="IPv6" />
+                        <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding Ipv6Text}" ToolTip="IPv6 is never changed by EVA Pulse" />
+                        <TextBlock Grid.Row="9" Style="{StaticResource FieldLabel}" Text="Driver" />
+                        <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding DriverText}" />
+                        <TextBlock Grid.Row="10" Style="{StaticResource FieldLabel}" Text="VLAN" />
+                        <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding VlanText}" />
+                        <TextBlock Grid.Row="11" Style="{StaticResource FieldLabel}" Text="Reconnections" />
+                        <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding ReconnectionsText}" />
+                        <TextBlock Grid.Row="12" Style="{StaticResource FieldLabel}" Text="Ping target" />
+                        <TextBox Grid.Row="12" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding PingTarget, UpdateSourceTrigger=LostFocus}"
+                                 AutomationProperties.Name="Ping target" ToolTip="IPv4 address pinged by Play (default 1.1.1.1)" />
+                        <TextBlock Grid.Row="13" Style="{StaticResource FieldLabel}" Text="Ping" />
+                        <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource Small}">
+                            <Run Text="{Binding PingText, Mode=OneWay}" /><LineBreak /><Run Text="{Binding PingNote, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Grid.Row="14" Style="{StaticResource FieldLabel}" Text="Update" />
+                        <TextBlock Grid.Row="14" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding LatencyText}" />
+                        <TextBlock Grid.Row="15" Style="{StaticResource FieldLabel}" Text="Adapter GUID" />
+                        <TextBox Grid.Row="15" Grid.Column="1" Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" TextWrapping="Wrap"
+                                 Foreground="{StaticResource TextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="10" Text="{Binding AdapterGuid, Mode=OneWay}" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource Small}" Margin="0,4,0,0"
+                               Text="Public IP and ISP: see the dashboard (public IP is opt-in in Settings; no ISP provider is approved yet)." />
+                </StackPanel>
             </StackPanel>
         </StackPanel>
     </Border>

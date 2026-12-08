@@ -14,6 +14,22 @@
         </Style>
     </UserControl.Resources>
     <StackPanel Orientation="Horizontal">
+        <!-- r5.2: Simple / Advanced, only for modules that offer both (same live module; nothing restarts) -->
+        <Button Command="{Binding TogglePresentationModeCommand}" ToolTip="{Binding PresentationModeToolTip}"
+                Visibility="{Binding SupportsPresentationModes, Converter={StaticResource VisibleWhen}}">
+            <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource HeaderIcon}">
+                    <Setter Property="AutomationProperties.Name" Value="Switch to Advanced view (Simple view shown)" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsAdvanced}" Value="True">
+                            <Setter Property="AutomationProperties.Name" Value="Switch to Simple view (Advanced view shown)" />
+                            <Setter Property="Foreground" Value="{DynamicResource Deck.Accent}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Button.Style>
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Sliders}" />
+        </Button>
         <!-- Phase 6.2.2-a5: More (⋯) opens the module's menu (secondary commands, Dock / Detach, settings) -->
         <Button x:Name="SettingsButton" Style="{StaticResource HeaderIcon}" Command="{Binding SettingsCommand}"
                 ToolTip="More actions (details, Dock / Detach, settings…)" AutomationProperties.Name="More actions">

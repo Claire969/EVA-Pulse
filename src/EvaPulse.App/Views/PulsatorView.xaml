@@ -29,12 +29,20 @@
             <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
         </Style>
 
+        <!-- r5.2: parts shown in the Advanced view only (statistics, cadence, route, probe settings). The interim Simple
+             view keeps each probe's label, state, target and last reading, the run controls and the chart; the full
+             Simple V1 design is m3. Switching keeps every lease, reading, history and open edit. -->
+        <Style x:Key="AdvancedOnly" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
+        </Style>
+
         <!-- One probe card; the colour bar is set by the container below (Gateway / Upstream / Internet). -->
         <DataTemplate x:Key="SlotCard">
             <StackPanel>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Edit" Command="{Binding EditCommand}" Padding="8,0"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Edit this probe" />
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Edit this probe"
+                            Visibility="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
                     <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding Label}" Foreground="{StaticResource TextBrush}" />
                     <TextBlock Margin="8,2,0,0" FontSize="11" Text="{Binding StateText}" Foreground="{StaticResource TextSecondaryBrush}"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding StateText}" />
@@ -42,8 +50,12 @@
                 <TextBlock Style="{StaticResource Small}">
                     <Run Text="{Binding TargetText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Method, Mode=OneWay}" />
                 </TextBlock>
-                <TextBlock Style="{StaticResource Small}" Text="{Binding CadenceText}" />
-                <Grid Margin="0,4,0,0">
+                <TextBlock Style="{StaticResource Small}" Text="{Binding CadenceText}"
+                           Visibility="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
+                <!-- Simple: the last reading, prominent -->
+                <TextBlock Margin="0,4,0,0" FontSize="20" FontWeight="SemiBold" Text="{Binding LastText}" Foreground="{DynamicResource Deck.Foreground}"
+                           Visibility="{Binding DataContext.IsSimple, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
+                <Grid Margin="0,4,0,0" Style="{StaticResource AdvancedOnly}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -61,9 +73,11 @@
                     <TextBlock Grid.Row="3" Grid.Column="1" FontSize="11" Text="{Binding RollingLoss}" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding SessionLoss}" />
                 </Grid>
-                <TextBlock Style="{StaticResource Small}" Text="{Binding RouteText}" />
+                <TextBlock Style="{StaticResource Small}" Text="{Binding RouteText}"
+                           Visibility="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
 
-                <!-- Editor -->
+                <!-- Editor (Advanced view; an open edit is kept while the Simple view is shown) -->
+                <Grid Style="{StaticResource AdvancedOnly}">
                 <Border Margin="0,6,0,0" Padding="8" BorderBrush="{StaticResource PulseBorder}" BorderThickness="1" CornerRadius="5"
                         Visibility="{Binding IsEditing, Converter={StaticResource VisibleWhen}}">
                     <StackPanel>
@@ -101,6 +115,7 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+                </Grid>
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>

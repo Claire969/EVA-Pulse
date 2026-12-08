@@ -93,7 +93,51 @@ public abstract class HostedModule : ObservableObject, IWorkspaceModule
         MinimizeCommand = new RelayCommand(() => IsMinimized = true, () => IsWindowed && !IsMinimized);
         PinCommand = new RelayCommand(() => IsPinned = !IsPinned, () => IsWindowed);
         CloseCommand = new RelayCommand(RequestClose);
+        TogglePresentationModeCommand = new RelayCommand(
+            () => PresentationMode = IsAdvanced ? ModulePresentationMode.Simple : ModulePresentationMode.Advanced,
+            () => SupportsPresentationModes);
     }
+
+    // ----- r5.2: Simple / Advanced presentation (same live instance: nothing restarts, nothing is sent) -------------
+
+    private ModulePresentationMode _presentationMode = ModulePresentationMode.Simple;
+
+    /// <summary>r5.2: the module offers Simple and Advanced views (the header shows the toggle). Default: no.</summary>
+    public virtual bool SupportsPresentationModes => false;
+
+    /// <summary>
+    /// r5.2: current presentation. Changing it only changes the view: the same view model, settings, drafts, interface
+    /// selection, leases, histories and monitoring state continue. Ignored by modules without modes.
+    /// </summary>
+    public ModulePresentationMode PresentationMode
+    {
+        get => _presentationMode;
+        set
+        {
+            if (!SupportsPresentationModes || _presentationMode == value)
+            {
+                return;
+            }
+
+            _presentationMode = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsAdvanced));
+            OnPropertyChanged(nameof(IsSimple));
+            OnPropertyChanged(nameof(PresentationModeToolTip));
+            OnPropertyChanged(PresentationProperty); // saved with the window state, like the other presentation memories
+        }
+    }
+
+    public bool IsAdvanced => _presentationMode == ModulePresentationMode.Advanced;
+
+    public bool IsSimple => _presentationMode == ModulePresentationMode.Simple;
+
+    public string PresentationModeToolTip => IsAdvanced
+        ? "Advanced view (analyze and configure). Switch to Simple view (observe and understand)"
+        : "Simple view (observe and understand). Switch to Advanced view (analyze and configure)";
+
+    /// <summary>r5.2: header toggle Simple ⇄ Advanced.</summary>
+    public RelayCommand TogglePresentationModeCommand { get; }
 
     /// <summary>Stable module id (type for singletons, "ip:&lt;guid&gt;" for IP instances).</summary>
     public abstract string Id { get; }
@@ -169,7 +213,10 @@ public abstract class HostedModule : ObservableObject, IWorkspaceModule
     /// 6.5-r2 — the module's window state in the common contract (presentation, pin, desktop placement). What every
     /// module saves; restored with <see cref="ApplyWindowState"/>.
     /// </summary>
-    public ModuleWindowState WindowState => new(_isFloating, _isRecalled, _isHidden, _isMinimized, _isPinned, Bounds);
+    public ModuleWindowState WindowState => new(_isFloating, _isRecalled, _isHidden, _isMinimized, _isPinned, Bounds)
+    {
+        Mode = SupportsPresentationModes ? _presentationMode : null,
+    };
 
     /// <summary>
     /// 6.5-r2 — restores a saved window state (start-up, configuration restore, reopening) without activation. The
@@ -182,6 +229,11 @@ public abstract class HostedModule : ObservableObject, IWorkspaceModule
         var normalized = state.Normalized(SupportsDocking);
         IsPinned = normalized.Pinned;
         Bounds = normalized.Bounds;
+        if (SupportsPresentationModes && state.Mode is { } mode)
+        {
+            PresentationMode = mode; // r5.2: recorded (or migrated) mode; none recorded: the default (Simple) is kept
+        }
+
         LoadPresentation(normalized.Floating, normalized.Recalled, normalized.Hidden, normalized.Minimized);
     }
 

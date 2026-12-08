@@ -74,45 +74,80 @@
                 </views:ModuleShellHeader.ModuleMenu>
             </views:ModuleShellHeader>
 
-            <!-- Summary (definitions in the tooltip) -->
-            <TextBlock Margin="0,6,0,2" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding Monitor.SummaryText}"
-                       TextWrapping="Wrap" ToolTip="Active: streams sending now. Streams: every shared measurement (one per target, protocol, interface and source). Consumers: subscriptions (Classic monitoring, IP instances). Suspended / faulted: streams not sending." />
-            <TextBlock FontSize="11" Text="{Binding Monitor.EngineText}" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+            <!-- r5.2 Simple view: Pulse Core at the centre, one satellite per actual shared stream around it (at most 12; the
+                 rest is counted). A satellite flashes only on a real transport attempt (the same dispatch signal as the
+                 list); the system's reduced-motion setting turns the flashes off. No timer per satellite, nothing sent. -->
+            <StackPanel Margin="0,6,0,0" Visibility="{Binding IsSimple, Converter={StaticResource VisibleWhen}}">
+                <Grid Width="220" Height="200" HorizontalAlignment="Center">
+                    <Ellipse Width="196" Height="176" Stroke="{DynamicResource Deck.Border}" StrokeThickness="1" Opacity="0.7" />
+                    <Ellipse Width="120" Height="108" Stroke="{DynamicResource Deck.Border}" StrokeThickness="1" Opacity="0.45" StrokeDashArray="2 4" />
+                    <Path HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource HeartbeatGeometry}"
+                          Stroke="{DynamicResource Deck.Accent}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          ToolTip="{Binding Monitor.EngineText}" AutomationProperties.Name="Pulse Core" />
+                    <ItemsControl ItemsSource="{Binding Monitor.OrbitRows}" ItemTemplate="{StaticResource StreamSatellite}" Focusable="False"
+                                  AutomationProperties.Name="Shared streams">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <controls:OrbitPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="ToolTip" Value="{Binding AccessibleName}" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                    </ItemsControl>
+                </Grid>
+                <TextBlock HorizontalAlignment="Center" Margin="0,4,0,0" Style="{DynamicResource Simple.Value}" Text="{Binding Monitor.SummaryText}"
+                           ToolTip="Active: streams sending now. Streams: every shared measurement (one per target, protocol, interface and source). Consumers: subscriptions." />
+                <TextBlock HorizontalAlignment="Center" Style="{DynamicResource Simple.Caption}" Text="{Binding Monitor.EngineText}" TextWrapping="Wrap" />
+                <TextBlock HorizontalAlignment="Center" Style="{DynamicResource Simple.Caption}" Text="{Binding Monitor.OrbitMoreText}"
+                           Visibility="{Binding Monitor.OrbitMoreText, Converter={StaticResource VisibleWhen}}" />
+            </StackPanel>
 
-            <!-- Bounded live list: one row per actual shared stream -->
-            <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Monitor.CompactRows}" Focusable="False">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Margin="0,2" Padding="6,4" Background="{StaticResource ProbeTile}" CornerRadius="5"
-                                AutomationProperties.Name="{Binding AccessibleName}" ToolTip="{Binding AccessibleName}">
-                            <Border.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="{Binding SuspendLabel}" Command="{Binding ToggleSuspendCommand}" />
-                                </ContextMenu>
-                            </Border.ContextMenu>
-                            <DockPanel>
-                                <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource StreamSatellite}" VerticalAlignment="Center" />
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ResultMark}" VerticalAlignment="Center" />
-                                    <TextBlock Margin="4,0,0,0" FontSize="11" MinWidth="44" Text="{Binding LastResult}" Foreground="{StaticResource TextBrush}"
-                                               TextTrimming="CharacterEllipsis" MaxWidth="110" />
-                                </StackPanel>
-                                <StackPanel Margin="6,0,0,0">
-                                    <TextBlock FontSize="12" Text="{Binding Target}" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding Protocol, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Interface, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Interval, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding ConsumerText, Mode=OneWay}" />
-                                    </TextBlock>
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Margin="2,6" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
-                       Text="No probe is running. Pulse Core is idle — start Classic monitoring or Play an IP instance."
-                       Visibility="{Binding Monitor.Rows.Count, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
-            <Button Margin="0,4,0,0" HorizontalAlignment="Left" Content="{Binding Monitor.MoreText}" Command="{Binding OpenManagerCommand}"
-                    Visibility="{Binding Monitor.MoreCount, Converter={StaticResource VisibleWhen}}" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+            <!-- r5.2 Advanced view: the technical list (unchanged) -->
+            <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource VisibleWhen}}">
+                <!-- Summary (definitions in the tooltip) -->
+                <TextBlock Margin="0,6,0,2" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding Monitor.SummaryText}"
+                           TextWrapping="Wrap" ToolTip="Active: streams sending now. Streams: every shared measurement (one per target, protocol, interface and source). Consumers: subscriptions (Classic monitoring, IP instances). Suspended / faulted: streams not sending." />
+                <TextBlock FontSize="11" Text="{Binding Monitor.EngineText}" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+
+                <!-- Bounded live list: one row per actual shared stream -->
+                <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Monitor.CompactRows}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,2" Padding="6,4" Background="{StaticResource ProbeTile}" CornerRadius="5"
+                                    AutomationProperties.Name="{Binding AccessibleName}" ToolTip="{Binding AccessibleName}">
+                                <Border.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{Binding SuspendLabel}" Command="{Binding ToggleSuspendCommand}" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
+                                <DockPanel>
+                                    <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource StreamSatellite}" VerticalAlignment="Center" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ResultMark}" VerticalAlignment="Center" />
+                                        <TextBlock Margin="4,0,0,0" FontSize="11" MinWidth="44" Text="{Binding LastResult}" Foreground="{StaticResource TextBrush}"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="110" />
+                                    </StackPanel>
+                                    <StackPanel Margin="6,0,0,0">
+                                        <TextBlock FontSize="12" Text="{Binding Target}" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Protocol, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Interface, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Interval, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding ConsumerText, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Margin="2,6" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                           Text="No probe is running. Pulse Core is idle — start Classic monitoring or Play an IP instance."
+                           Visibility="{Binding Monitor.Rows.Count, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                <Button Margin="0,4,0,0" HorizontalAlignment="Left" Content="{Binding Monitor.MoreText}" Command="{Binding OpenManagerCommand}"
+                        Visibility="{Binding Monitor.MoreCount, Converter={StaticResource VisibleWhen}}" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+            </StackPanel>
 
             <!-- Actions -->
             <StackPanel Margin="0,8,0,0" Orientation="Horizontal">

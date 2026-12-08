@@ -107,6 +107,12 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
     protected override WidgetMetrics DeclaredMetrics => new(360, 300, 520, 520);
 
+    /// <summary>
+    /// r5.2: Simple (heartbeat: the three readings, controls and chart) / Advanced (plus per-probe statistics and
+    /// settings). Interim: the full Simple V1 design is m3.
+    /// </summary>
+    public override bool SupportsPresentationModes => true;
+
     /// <summary>r5.1 (UX-02): the chart uses extra height; the width is free.</summary>
     public override ModuleSizing Sizing { get; } = new(StretchHeight: true);
 
@@ -347,7 +353,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         var vm = new PulsatorViewModel(id, adapterId, services, slots);
-        vm.ApplyWindowState(ModuleWindowState.ReadFrom(o, ModuleWindowState.Window, out _));
+        vm.ApplyWindowState(ModuleWindowState.ReadFrom(o, ModuleWindowState.Window, out _).SavedBeforeModes()); // r5.2: legacy → Advanced
         return vm;
     }
 

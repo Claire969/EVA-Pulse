@@ -29,6 +29,13 @@ namespace EvaPulse.Presentation.Workspace;
 /// <param name="Bounds">Last desktop window bounds (DIPs), or null (first placement).</param>
 public sealed record ModuleWindowState(bool Floating, bool Recalled, bool Hidden, bool Minimized, bool Pinned, WindowBounds? Bounds)
 {
+    /// <summary>
+    /// r5.2: presentation mode of a module that offers Simple / Advanced (JSON key "mode", written only when set; older
+    /// readers ignore it). Null: not recorded. A new instance keeps its default (Simple); state saved before r5.2 is
+    /// applied through <see cref="SavedBeforeModes"/>, which gives Advanced: the full view it had.
+    /// </summary>
+    public ModulePresentationMode? Mode { get; init; }
+
     /// <summary>Docked, shown, not pinned, no remembered window (the state of a module that was never placed).</summary>
     public static ModuleWindowState Docked { get; } = new(false, false, false, false, false, null);
 
@@ -47,6 +54,9 @@ public sealed record ModuleWindowState(bool Floating, bool Recalled, bool Hidden
         var minimized = floating && !Hidden && Minimized;
         return this with { Floating = floating, Recalled = recalled, Minimized = minimized };
     }
+
+    /// <summary>r5.2 migration: state read from settings with no recorded mode was saved before r5.2 → Advanced.</summary>
+    public ModuleWindowState SavedBeforeModes() => Mode is null ? this with { Mode = ModulePresentationMode.Advanced } : this;
 
     /// <summary>The same placement as an explicit opening shows it (not hidden, not minimised).</summary>
     public ModuleWindowState Reopened() => this with { Hidden = false, Minimized = false };
@@ -70,6 +80,12 @@ public sealed record ModuleWindowState(bool Floating, bool Recalled, bool Hidden
         node.Remove("recalled");
         node.Remove("hidden");
         node.Remove("minimized");
+        node.Remove("mode");
+        if (Mode is { } mode)
+        {
+            node["mode"] = mode == ModulePresentationMode.Simple ? "simple" : "advanced";
+        }
+
         return node.WithPresentation(Recalled, Hidden, Minimized);
     }
 
@@ -113,9 +129,37 @@ public sealed record ModuleWindowState(bool Floating, bool Recalled, bool Hidden
             Bool("minimized", false),
             Bool("pinned", fallback.Pinned),
             node["bounds"] is JsonObject bounds ? WorkspaceLayout.ReadBounds(bounds) : node.ContainsKey("bounds") ? null : fallback.Bounds);
+        if (node["mode"] is { } modeNode)
+        {
+            var text = modeNode is JsonValue mv && mv.TryGetValue(out string? m) ? m : null;
+            if (string.Equals(text, "simple", StringComparison.OrdinalIgnoreCase))
+            {
+                state = state with { Mode = ModulePresentationMode.Simple };
+            }
+            else if (string.Equals(text, "advanced", StringComparison.OrdinalIgnoreCase))
+            {
+                state = state with { Mode = ModulePresentationMode.Advanced };
+            }
+            else
+            {
+                bad = true; // unknown value: not recorded (the module's legacy default applies)
+            }
+        }
+        else
+        {
+            state = state with { Mode = fallback.Mode };
+        }
+
         invalid = bad;
         return state;
     }
+}
+
+/// <summary>r5.2 — how a module presents itself: Simple = observe and understand; Advanced = analyze and configure.</summary>
+public enum ModulePresentationMode
+{
+    Simple,
+    Advanced,
 }
 
 /// <summary>

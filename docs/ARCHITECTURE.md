@@ -1297,6 +1297,28 @@ MainViewModel (composition / binding facade)
   re-enables `SizeToContent=Height` after a manual resize for content-fit modules (deferred, loop-free), caps the width,
   and restores the height of stretch modules.
 
+## Phase 6.5-r5.2 — Module Experience (Simple / Advanced)
+
+- **Golden rule:** Simple = observe and understand. Advanced = analyse and configure. Theme = change the atmosphere
+  without changing behaviour.
+- **Contract:** `HostedModule.SupportsPresentationModes` (default false) gates `PresentationMode`, `IsSimple` /
+  `IsAdvanced` and `TogglePresentationModeCommand` (cannot execute when unsupported; setting the mode is then ignored and
+  nothing is recorded). The toggle lives in the shared `ModuleHeaderActions`; no new per-type hosting path.
+- **One live view model:** a module's two views are two templates over the same instance (drafts, adapter selection,
+  leases, histories, monitoring). A mode change raises property notifications only. Content-fit floating windows refit
+  on a mode change; the Workspace adapts locally (r5.1) and never saves the adapted geometry.
+- **State:** `ModuleWindowState.Mode` (nullable), written as `"mode"`. `SavedBeforeModes()` is applied where a saved
+  instance is restored (IP entries, Pulsator, Probe Launcher, hosted placements; the Access Point via
+  `WorkspaceLayout.AccessPointMode`): an absent mode means a pre-r5.2 instance → Advanced. New instances record Simple
+  from their first save. Parsing stays a pure round trip.
+- **Data availability (IP Simple):** `SimpleFreshness` = not available yet / current / last known (interface absent or
+  link down); no value is presented as current when it is not.
+- **Tokens:** `Themes/Tokens.xaml` (merged before `Theme.xaml`): `Deck.*`, `Status.*`, `Instrument.*`, `Radius.*`,
+  `Spacing.*`, `Motion.Intensity`, and `Simple.*` styles. Controls: `ArcDial` (rendered arc, no animation), `OrbitPanel`
+  (layout only).
+- **Roadmap only (not implemented):** r5.3 Theme Engine — swap token dictionaries at run time; themes may change
+  resources only, never behaviour, layout contracts or data. r5.4 Space Shipyard — a theme editor producing token sets.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

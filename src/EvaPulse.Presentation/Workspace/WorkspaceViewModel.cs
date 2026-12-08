@@ -274,6 +274,11 @@ public sealed class WorkspaceViewModel : ObservableObject
             {
                 Update(_layout with { AccessPointPinned = accessPoint.IsPinned });
             }
+
+            if (e.PropertyName == nameof(HostedModule.PresentationMode) && accessPoint.WindowState.Mode != _layout.AccessPointMode)
+            {
+                Update(_layout with { AccessPointMode = accessPoint.WindowState.Mode }); // r5.2: Simple / Advanced
+            }
         };
 
         ResetLayoutCommand = new RelayCommand(() => ResetLayout());

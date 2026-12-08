@@ -43,4 +43,7 @@ public sealed class ProbeLauncherViewModel : HostedModule
     public RelayCommand OpenManagerCommand { get; }
 
     protected override WidgetMetrics DeclaredMetrics => new(300, 160, 360, 260);
+
+    /// <summary>r5.2: Simple (Pulse Core and its constellation) / Advanced (the technical stream list).</summary>
+    public override bool SupportsPresentationModes => true;
 }

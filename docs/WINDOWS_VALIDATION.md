@@ -931,3 +931,19 @@ Wireshark / pktmon capture on both adapters.
       height (no empty band); expanding IP details refits it; width beyond 420 DIPs is refused for IP. Pulsator: height
       can grow (chart), and is restored at restart. Mixed DPI / monitors: windows stay in the work area.
 
+## 38. Phase 6.5-r5.2 — Module Experience (Simple / Advanced)
+
+- [ ] AP, IP, Probe Launcher and Pulsator headers show the sliders button (tooltip, Tab + Enter/Space work); the sample
+      module has none.
+- [ ] A new IP / Pulsator / fresh install starts Simple. Upgrading from r5.1 settings: every existing module keeps its
+      full (Advanced) view.
+- [ ] Two IP instances in different modes: restart → each keeps its own mode (docked and detached).
+- [ ] IP: type an address (draft), start monitoring, switch modes several times: the draft and the monitoring are kept,
+      nothing is applied; stop monitoring from Simple. Unplug the cable: Simple shows "Last known — link down".
+      Copy buttons copy the address, subnet, gateway and DNS.
+- [ ] AP: the dial follows the RSSI in dBm (not the quality %); disconnected → no value.
+- [ ] Probe Launcher Simple: one satellite per shared stream (more than 12 → "+N"), flashes only when a probe is sent;
+      Windows animations off → no flash; pause / resume all works from Simple.
+- [ ] Pulsator: Simple hides edit / statistics; a running Pulsator keeps running across switches.
+- [ ] Switching modes with AP in the Workspace: only local adaptation (r5.1), nothing else moves; restart → base layout.
+
