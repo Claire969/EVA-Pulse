@@ -107,22 +107,22 @@
 
     <Border Background="{StaticResource PulsePanel}" BorderBrush="{StaticResource PulseBorder}" BorderThickness="1" CornerRadius="8">
         <StackPanel Margin="10,6,10,10">
-            <!-- Header: grip (caption), title, standard actions -->
-            <DockPanel>
-                <Path Margin="0,0,6,0" Style="{StaticResource IconPath}" Data="{StaticResource Icon.Grip}" StrokeThickness="2.2"
-                      Stroke="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" ToolTip="Drag to move" />
-                <views:ModuleHeaderActions x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <views:ModuleHeaderActions.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="_Play" Command="{Binding PlayCommand}" />
-                            <MenuItem Header="P_ause" Command="{Binding PauseCommand}" />
-                            <MenuItem Header="_Stop" Command="{Binding StopCommand}" />
-                        </ContextMenu>
-                    </views:ModuleHeaderActions.ContextMenu>
-                </views:ModuleHeaderActions>
-                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Heartbeat}" Stroke="{StaticResource CyanBrush}" VerticalAlignment="Center" />
-                <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Text="PULSATOR" Foreground="{StaticResource TextBrush}" />
-            </DockPanel>
+            <!-- 6.5-r2 ModuleShell header: grip, heartbeat icon, title | More (Play / Pause / Stop), Minimize, Pin, Close -->
+            <views:ModuleShellHeader GripToolTip="Drag to move">
+                <views:ModuleShellHeader.Icon>
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Heartbeat}" Stroke="{StaticResource CyanBrush}" />
+                </views:ModuleShellHeader.Icon>
+                <views:ModuleShellHeader.Heading>
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="PULSATOR" Foreground="{StaticResource TextBrush}" />
+                </views:ModuleShellHeader.Heading>
+                <views:ModuleShellHeader.ModuleMenu>
+                    <ContextMenu>
+                        <MenuItem Header="_Play" Command="{Binding PlayCommand}" />
+                        <MenuItem Header="P_ause" Command="{Binding PauseCommand}" />
+                        <MenuItem Header="_Stop" Command="{Binding StopCommand}" />
+                    </ContextMenu>
+                </views:ModuleShellHeader.ModuleMenu>
+            </views:ModuleShellHeader>
 
             <!-- Interface and monitoring controls -->
             <DockPanel Margin="0,8,0,0">

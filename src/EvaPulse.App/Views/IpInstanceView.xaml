@@ -52,68 +52,43 @@
 
     <Border x:Name="Frame" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8">
         <StackPanel Margin="8,5,8,8">
-            <!-- Phase 6.2.2-a5 header: handle, interface icon, identity | More (⋯), Minimize, Pin, Close -->
-            <DockPanel>
-                <Border x:Name="DragHandle" Background="Transparent" shell:WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,4,0" Cursor="SizeAll" VerticalAlignment="Center"
-                        ToolTip="Drag to another zone, or outside the window to detach. Floating: drag to move, release over a workspace zone to dock."
-                        MouseLeftButtonDown="OnHandleDown" MouseMove="OnHandleMove">
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Grip}" StrokeThickness="2.2"
-                          Stroke="{StaticResource TextSecondaryBrush}" />
-                </Border>
-                <views:ModuleHeaderActions x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <views:ModuleHeaderActions.ContextMenu>
-                        <!-- More: every secondary command of this instance (nothing removed, only moved here) -->
-                        <ContextMenu>
-                            <MenuItem Command="{Binding ExpandCommand}" ToolTip="Show or hide the details and actions of this instance">
-                                <MenuItem.Style>
-                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                        <Setter Property="Header" Value="Show _details" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                                <Setter Property="Header" Value="Hide _details" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </MenuItem.Style>
-                            </MenuItem>
-                            <MenuItem Command="{Binding ToggleDockCommand}" ToolTip="{Binding DockToolTip}">
-                                <MenuItem.Style>
-                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                        <Setter Property="Header" Value="De_tach into a window" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsWindowed}" Value="True">
-                                                <Setter Property="Header" Value="Doc_k into Pulse Workspace" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </MenuItem.Style>
-                            </MenuItem>
-                            <Separator />
-                            <MenuItem Header="Show _connected physical adapters" Command="{Binding ShowActiveCommand}" />
-                            <MenuItem Header="Show physical adapters including _disconnected" Command="{Binding ShowInactiveCommand}" />
-                            <MenuItem Header="Show _all interfaces (advanced)" Command="{Binding ShowAllCommand}" />
-                            <Separator />
-                            <MenuItem Header="IP _profiles…" Command="{Binding ManageProfilesCommand}" />
-                            <Separator />
-                            <MenuItem Header="_Move to zone" ItemsSource="{Binding ZoneChoices}">
-                                <MenuItem.ItemContainerStyle>
-                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                        <Setter Property="Header" Value="{Binding Label}" />
-                                        <Setter Property="Command" Value="{Binding Command}" />
-                                        <Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}" />
-                                    </Style>
-                                </MenuItem.ItemContainerStyle>
-                            </MenuItem>
-                        </ContextMenu>
-                    </views:ModuleHeaderActions.ContextMenu>
-                </views:ModuleHeaderActions>
-                <!-- Phase 6.2.2-a3: interface type icon (RJ45, Wi-Fi, VPN / tunnel, virtual, generic) -->
-                <Path Style="{StaticResource IconPath}" Margin="0,0,6,0" VerticalAlignment="Center" Stroke="{StaticResource CyanBrush}"
-                      Data="{Binding AdapterIconKey, Converter={StaticResource IconGeometry}}"
-                      ToolTip="{Binding AdapterTypeLabel}" AutomationProperties.Name="{Binding AdapterTypeLabel}" />
-                <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Text="{Binding Title}"
-                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
-            </DockPanel>
+            <!-- 6.5-r2 ModuleShell header: grip, interface icon, identity | More (⋯), Minimize, Pin, Close.
+                 More: details, adapter list views, IP profiles, then the common Dock / Detach and Move to zone. -->
+            <views:ModuleShellHeader>
+                <views:ModuleShellHeader.Icon>
+                    <!-- Phase 6.2.2-a3: interface type icon (RJ45, Wi-Fi, VPN / tunnel, virtual, generic) -->
+                    <Path Style="{StaticResource IconPath}" Stroke="{StaticResource CyanBrush}"
+                          Data="{Binding AdapterIconKey, Converter={StaticResource IconGeometry}}"
+                          ToolTip="{Binding AdapterTypeLabel}" AutomationProperties.Name="{Binding AdapterTypeLabel}" />
+                </views:ModuleShellHeader.Icon>
+                <views:ModuleShellHeader.Heading>
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Text="{Binding Title}"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                </views:ModuleShellHeader.Heading>
+                <views:ModuleShellHeader.ModuleMenu>
+                    <!-- More: every secondary command of this instance (nothing removed) -->
+                    <ContextMenu>
+                        <MenuItem Command="{Binding ExpandCommand}" ToolTip="Show or hide the details and actions of this instance">
+                            <MenuItem.Style>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                    <Setter Property="Header" Value="Show _details" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                            <Setter Property="Header" Value="Hide _details" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </MenuItem.Style>
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem Header="Show _connected physical adapters" Command="{Binding ShowActiveCommand}" />
+                        <MenuItem Header="Show physical adapters including _disconnected" Command="{Binding ShowInactiveCommand}" />
+                        <MenuItem Header="Show _all interfaces (advanced)" Command="{Binding ShowAllCommand}" />
+                        <Separator />
+                        <MenuItem Header="IP _profiles…" Command="{Binding ManageProfilesCommand}" />
+                    </ContextMenu>
+                </views:ModuleShellHeader.ModuleMenu>
+            </views:ModuleShellHeader>
 
             <!-- This instance's adapter (does not change the global monitoring selection) + this instance's monitoring -->
             <Grid Margin="0,5,0,0">

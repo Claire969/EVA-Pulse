@@ -12,3 +12,6 @@ artifacts/
 src/EvaPulse.App/MacVendors/*.csv
 src/EvaPulse.App/MacVendors/SOURCE.txt
 *.download
+
+# CI delivery staging
+dist/

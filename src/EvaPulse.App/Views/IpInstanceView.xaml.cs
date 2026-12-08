@@ -1,7 +1,6 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using EvaPulse.Presentation.IpConfig;
@@ -11,8 +10,6 @@ namespace EvaPulse.App.Views;
 /// <summary>Module 02 — IP Configuration instance, compact (~330 DIPs). Same view docked or in a floating window.</summary>
 public partial class IpInstanceView : UserControl
 {
-    private Point _dragStart;
-    private bool _pressed;
     private IpInstanceViewModel? _viewModel;
 
     public IpInstanceView()
@@ -29,7 +26,6 @@ public partial class IpInstanceView : UserControl
             _viewModel.FocusLastOctetRequested -= OnFocusLastOctet;
             _viewModel.AttentionRequested -= OnAttention;
             _viewModel.CopyRequested -= OnCopyRequested;
-            _viewModel.SettingsRequested -= OnSettingsRequested;
         }
 
         _viewModel = e.NewValue as IpInstanceViewModel;
@@ -38,7 +34,6 @@ public partial class IpInstanceView : UserControl
             _viewModel.FocusLastOctetRequested += OnFocusLastOctet;
             _viewModel.AttentionRequested += OnAttention;
             _viewModel.CopyRequested += OnCopyRequested;
-            _viewModel.SettingsRequested += OnSettingsRequested;
         }
     }
 
@@ -84,50 +79,5 @@ public partial class IpInstanceView : UserControl
         BringIntoView();
         var flash = new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(300)) { AutoReverse = false, RepeatBehavior = new RepeatBehavior(3) };
         Frame.BeginAnimation(OpacityProperty, flash);
-    }
-
-    /// <summary>Header Settings: this instance's own options (no global dialog).</summary>
-    private void OnSettingsRequested(object? sender, EventArgs e)
-    {
-        if (IsVisible && HeaderActions.ContextMenu is { } menu) // Phase 6.3.2: the menu opens on the active presentation only
-        {
-            menu.DataContext = _viewModel;
-            menu.PlacementTarget = HeaderActions.SettingsAnchor;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
-    }
-
-    private void OnHandleDown(object sender, MouseButtonEventArgs e)
-    {
-        // Phase 6.3: floating — the grip moves the window and can dock it into a workspace zone.
-        if (_viewModel is { IsWindowed: true } floating && Window.GetWindow(this) is { } window)
-        {
-            e.Handled = true;
-            ModuleDragging.MoveFloating(window, floating);
-            return;
-        }
-
-        _dragStart = e.GetPosition(this);
-        _pressed = true;
-    }
-
-    private void OnHandleMove(object sender, MouseEventArgs e)
-    {
-        if (!_pressed || e.LeftButton != MouseButtonState.Pressed || _viewModel is not { IsWindowed: false } vm)
-        {
-            _pressed = false;
-            return;
-        }
-
-        var delta = e.GetPosition(this) - _dragStart;
-        if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance
-            && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance)
-        {
-            return;
-        }
-
-        _pressed = false;
-        ModuleDragging.StartDockedDrag(DragHandle, vm); // zone → move; outside the shell → detach
     }
 }

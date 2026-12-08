@@ -32,65 +32,37 @@
             </Grid>
 
             <StackPanel Margin="10,4,10,8">
-                <!-- Header: drag handle, SSID (first thing read), actions -->
-                <DockPanel>
-                    <Border x:Name="DragHandle" Background="Transparent" shell:WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,6,0" Cursor="SizeAll" VerticalAlignment="Center"
-                            ToolTip="Drag to another zone, or outside the window to detach. Floating: drag to move, release over a workspace zone to dock."
-                            MouseLeftButtonDown="OnHandleDown" MouseMove="OnHandleMove">
-                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Grip}" StrokeThickness="2.2"
-                              Stroke="{StaticResource TextSecondaryBrush}" />
-                    </Border>
-                    <!-- Phase 6.2.2-a5 title bar: More (⋯: history, Dock / Detach, display, Wi-Fi refresh, sound, names), Minimize, Pin, Close -->
-                    <views:ModuleHeaderActions x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center">
-                        <views:ModuleHeaderActions.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="AP _history…" Command="{Binding ShowHistoryCommand}" ToolTip="Access points connected during this session" />
-                                <MenuItem Header="Manufacturer _database…" Command="{Binding ShowVendorDatabaseCommand}" />
-                                <Separator />
-                                <MenuItem Command="{Binding ToggleDockCommand}" ToolTip="{Binding DockToolTip}">
-                                    <MenuItem.Style>
-                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                            <Setter Property="Header" Value="De_tach into a window" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsWindowed}" Value="True">
-                                                    <Setter Property="Header" Value="Doc_k into Pulse Workspace" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </MenuItem.Style>
-                                </MenuItem>
-                                <Separator />
-                                <MenuItem Header="_Move to zone" ItemsSource="{Binding ZoneChoices}">
-                                    <MenuItem.ItemContainerStyle>
-                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                            <Setter Property="Header" Value="{Binding Label}" />
-                                            <Setter Property="Command" Value="{Binding Command}" />
-                                            <Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}" />
-                                        </Style>
-                                    </MenuItem.ItemContainerStyle>
-                                </MenuItem>
-                                <Separator />
-                                <MenuItem Header="Signal _bar" Command="{Binding UseBarCommand}" />
-                                <MenuItem Header="Signal _gauge" Command="{Binding UseGaugeCommand}" />
-                                <Separator />
-                                <MenuItem Header="Read Wi-Fi every _1 s (fast)" Command="{Binding Refresh1Command}" />
-                                <MenuItem Header="Read Wi-Fi every _2 s (default)" Command="{Binding Refresh2Command}" />
-                                <MenuItem Header="Read Wi-Fi every _5 s" Command="{Binding Refresh5Command}" />
-                                <MenuItem Header="Read Wi-Fi every 1_0 s" Command="{Binding Refresh10Command}" />
-                                <Separator />
-                                <MenuItem Header="_Sound on AP change" IsChecked="{Binding SoundEnabled, Mode=OneWay}" Command="{Binding ToggleSoundCommand}" />
-                                <Separator />
-                                <MenuItem Header="Re_name access point…" Command="{Binding BeginRenameCommand}" />
-                                <MenuItem Header="Restore _automatic name" Command="{Binding ClearAliasCommand}" />
-                            </ContextMenu>
-                        </views:ModuleHeaderActions.ContextMenu>
-                    </views:ModuleHeaderActions>
-                    <!-- Phase 6.2.2-a5: typed icon + identity (SSID) -->
-                    <Path Style="{StaticResource IconPath}" Margin="0,0,6,0" VerticalAlignment="Center" Stroke="{StaticResource CyanBrush}"
-                          Data="{StaticResource Icon.Wifi}" ToolTip="Wi-Fi access point" AutomationProperties.Name="Wi-Fi access point" />
-                    <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Ssid}"
-                               TextTrimming="CharacterEllipsis" ToolTip="Network name (SSID)" />
-                </DockPanel>
+                <!-- 6.5-r2 ModuleShell header: grip, Wi-Fi icon, SSID | More (⋯), Minimize, Pin, Close.
+                     More: history, display, Wi-Fi refresh, sound, names, then the common Dock / Detach and Move to zone. -->
+                <views:ModuleShellHeader>
+                    <views:ModuleShellHeader.Icon>
+                        <Path Style="{StaticResource IconPath}" Stroke="{StaticResource CyanBrush}"
+                              Data="{StaticResource Icon.Wifi}" ToolTip="Wi-Fi access point" AutomationProperties.Name="Wi-Fi access point" />
+                    </views:ModuleShellHeader.Icon>
+                    <views:ModuleShellHeader.Heading>
+                        <TextBlock Style="{StaticResource Small}" FontWeight="SemiBold" Text="{Binding Ssid}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="Network name (SSID)" />
+                    </views:ModuleShellHeader.Heading>
+                    <views:ModuleShellHeader.ModuleMenu>
+                        <ContextMenu>
+                            <MenuItem Header="AP _history…" Command="{Binding ShowHistoryCommand}" ToolTip="Access points connected during this session" />
+                            <MenuItem Header="Manufacturer _database…" Command="{Binding ShowVendorDatabaseCommand}" />
+                            <Separator />
+                            <MenuItem Header="Signal _bar" Command="{Binding UseBarCommand}" />
+                            <MenuItem Header="Signal _gauge" Command="{Binding UseGaugeCommand}" />
+                            <Separator />
+                            <MenuItem Header="Read Wi-Fi every _1 s (fast)" Command="{Binding Refresh1Command}" />
+                            <MenuItem Header="Read Wi-Fi every _2 s (default)" Command="{Binding Refresh2Command}" />
+                            <MenuItem Header="Read Wi-Fi every _5 s" Command="{Binding Refresh5Command}" />
+                            <MenuItem Header="Read Wi-Fi every 1_0 s" Command="{Binding Refresh10Command}" />
+                            <Separator />
+                            <MenuItem Header="_Sound on AP change" IsChecked="{Binding SoundEnabled, Mode=OneWay}" Command="{Binding ToggleSoundCommand}" />
+                            <Separator />
+                            <MenuItem Header="Re_name access point…" Command="{Binding BeginRenameCommand}" />
+                            <MenuItem Header="Restore _automatic name" Command="{Binding ClearAliasCommand}" />
+                        </ContextMenu>
+                    </views:ModuleShellHeader.ModuleMenu>
+                </views:ModuleShellHeader>
 
                 <!-- AP change notice (5 s) -->
                 <Border Margin="0,6,0,0" Padding="8,4" CornerRadius="6" Background="#1D3A45" BorderBrush="{StaticResource CyanBrush}" BorderThickness="1"

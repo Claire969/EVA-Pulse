@@ -5,6 +5,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-r2: consolidation step 2 (InterfaceContext, ModuleShell, window contract)
+- **`InterfaceContext`** (`Presentation/Interfaces`): one shared, passive read of the adapter lists for every module
+  instance (bounded: every 5 s, sooner after a Windows change notification; the full interface list only while an
+  instance shows it). Each instance owns an `InterfaceSelection` (its own selected adapter; no global module selection;
+  the Classic monitoring selection is unchanged). IP instances and Pulsators use it; disposing an instance releases its
+  selection. Only operating-system lists are read: no probe, no packet.
+- **Pulsator:** its interface list now follows adapters that appear or go away while it is open (it was only read when
+  the Pulsator opened or its interface changed).
+- **`ModuleShellHeader`** (`App/Views`): the one header of every module view — grip and drag gestures, type icon,
+  heading, More / Minimize / Pin / Close, and the More menu (module entries, then the common window section Dock /
+  Detach and Move to zone, shown only for modules that can dock). Access Point, IP Configuration, Probe Launcher and
+  Pulsator use it; their copied header XAML, menu-opening and drag code is gone. Visible difference: in the Access Point
+  and IP More menus, Dock / Detach and Move to zone are now grouped at the end (every command is kept).
+- **`ModuleWindowState`**: the common window and persistence contract (floating, recalled, hidden, minimised, pinned,
+  bounds) captured with `HostedModule.WindowState` and restored with `ApplyWindowState` (normalised: a window-only
+  module is always a detached window). Same JSON keys as before: existing settings files are read unchanged.
+- **Versioned module state:** Pulsator entries and the Probe Launcher section are stamped `stateVersion: 1`; files
+  without it (6.5-m1 / r1) are read as before. State written by a newer version is read for the keys this build knows,
+  and a backup copy of the settings file (`…before-6.5-r2-module-state-…`) is written once before it is rewritten; if
+  that copy fails, those sections are left untouched for the session.
+- **Pulsator:** a minimised Pulsator window is restored minimised (as Access Point and IP windows already were).
+- **Delivery:** one CI artifact, `Eva Pulse - Module Kit V6.5-r2`, with `Application/`, `Source/`, `TestResults/`, the
+  build manifest (exact commit) and the root documents; the name comes from `release.json`.
+
 ### Changed — Phase 6.5-r1: consolidation step 1 (shared Pulse consumer) — no visible behaviour change
 - **`PulseProbeConsumer`** (`Presentation/Probes`): the one Pulse Core consumer component for modules — subscribe /
   update / pause / resume / release a lease, deliver each attributed sample once (cursor), report a new measurement
