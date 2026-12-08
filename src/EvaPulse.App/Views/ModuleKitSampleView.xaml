@@ -26,14 +26,18 @@
                 </views:ModuleShellHeader.ModuleMenu>
             </views:ModuleShellHeader>
 
-            <ComboBox Margin="0,8,0,0" ItemsSource="{Binding AdapterChoices}" SelectedValuePath="Id" SelectedValue="{Binding AdapterId}"
-                      shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Interface of this sample">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+            <!-- r5.1 UX-01: Refresh beside the selector -->
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshAdaptersCommand}" />
+                <ComboBox Margin="0,8,0,0" ItemsSource="{Binding AdapterChoices}" SelectedValuePath="Id" SelectedValue="{Binding AdapterId}"
+                          shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Interface of this sample">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
             <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding AdapterText}" />
             <TextBox Margin="0,8,0,0" MinHeight="44" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="500"
                      Text="{Binding Note, UpdateSourceTrigger=PropertyChanged, Delay=400}" AutomationProperties.Name="Note" />

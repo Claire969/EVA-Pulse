@@ -554,7 +554,7 @@ public sealed class SmartWorkspaceTests
     // ----- Content-aware limits -------------------------------------------------------------------------------------
 
     [Fact]
-    public void Zone_minimums_come_from_the_widgets_largest_width_and_stacked_heights()
+    public void Zone_minimums_come_from_the_widgets_largest_width_and_tallest_useful_height()
     {
         var (workspace, module, _) = Create(WorkspaceLayout.Default with { AccessPointZone = DockZone.Right });
         var world = new IpWorld();
@@ -567,7 +567,10 @@ public sealed class SmartWorkspaceTests
         var ap = module.Metrics;
         var ipm = ip.Metrics;
         Assert.Equal(Math.Max(ap.MinWidth, ipm.MinWidth) + WorkspaceViewModel.ZoneChromeWidth, right.Width);
-        Assert.Equal(ap.MinHeight + ipm.MinHeight + (2 * WorkspaceViewModel.StackSpacing) + WorkspaceViewModel.ZoneChromeHeight, right.Height);
+        // r5.1 (authorized policy change, Bridge #issuecomment-7514987514): the hard minimum is the tallest widget's useful
+        // height; the stacked sum is what the zone would like (local adaptation), never a hard minimum.
+        Assert.Equal(Math.Max(ap.MinHeight, ipm.MinHeight) + WorkspaceViewModel.StackSpacing + WorkspaceViewModel.ZoneChromeHeight, right.Height);
+        Assert.Equal(ap.MinHeight + ipm.MinHeight + (2 * WorkspaceViewModel.StackSpacing) + WorkspaceViewModel.ZoneChromeHeight, workspace.ZoneWantedHeightDips(DockZone.Right));
         Assert.Equal((WorkspaceViewModel.EmptyZoneDips, WorkspaceViewModel.EmptyZoneDips), empty);
     }
 

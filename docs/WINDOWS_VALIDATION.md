@@ -911,3 +911,23 @@ Wireshark / pktmon capture on both adapters.
 - [ ] Quit and restart: the samples come back where they were with their notes; close one: it does not come back.
 - [ ] Everything from §34–35 unchanged (AP, IP, Pulsator, Probe Launcher, zones, windows, Pulse Dock tiles).
 
+## 37. Phase 6.5-r5.1 — Interface Stability
+
+- [ ] BUG-01: pin Pulse Dock, expand the Workspace, click another application: it comes in front of EVA Pulse. Collapse:
+      the Dock is on top again. Passive updates (monitoring, Wi-Fi reads) never bring EVA Pulse forward.
+- [ ] BUG-04: with EVA Pulse open (monitoring stopped, then running), plug a USB adapter: it appears in the Classic, IP
+      (connected view when up; "including disconnected" otherwise), Pulsator and sample lists within ~5 s, or at once
+      with ↻. Unplug + ↻: it disappears (a selected one stays, shown as gone). No selection changes; no traffic.
+- [ ] BUG-06: three columns — AP above an empty zone (left), empty centre, two IPs (right). Open AP Details: only the
+      AP zone grows into the empty zone below; the IP column, its separator and the centre do not move; no Workspace
+      scroll bar. Close Details: everything is back exactly. Repeat several times: no drift. Restart: the saved layout is
+      the base one.
+- [ ] Same with an IP in the zone below the AP: nothing moves; the AP zone shows its own scroll bar.
+- [ ] BUG-03: dividers above / between IP widgets move down to the tallest widget's useful height (no clipped header or
+      controls); stacked widgets scroll inside their zone.
+- [ ] Drag a separator while AP Details are open: the zones show the saved layout during the drag; after release the
+      edit is kept and the AP zone borrows again.
+- [ ] BUG-05: detached IP / AP / Probe Launcher / sample windows: dragging the bottom edge snaps back to the content
+      height (no empty band); expanding IP details refits it; width beyond 420 DIPs is refused for IP. Pulsator: height
+      can grow (chart), and is restored at restart. Mixed DPI / monitors: windows stay in the work area.
+

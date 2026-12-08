@@ -5,6 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Fixed — Phase 6.5-r5.1: Interface Stability
+- **BUG-01:** the expanded Workspace no longer stays above other applications. `MainWindow.Topmost` was bound to the
+  Pulse Dock pin in both modes; it now follows `IsShellTopmost` (pinned **and** collapsed). The Dock pin is kept.
+- **BUG-04 / UX-01:** adapters plugged or removed while EVA Pulse runs reach every selector. The shared
+  `InterfaceContext` listens to Windows change notifications for every module; the Classic selector has its own
+  selection on it (it was re-read only after an address notification); the Pulsator lists adapters without link (up
+  first). A **Refresh** button beside every adapter selector re-reads the list (bounded: clicks within 500 ms reuse the
+  last read; passive; never changes a selection; never sends anything).
+- **BUG-06 / BUG-03 / UX-03:** opening Access Point details no longer grows the whole Workspace. The view no longer
+  derives a global minimum height from content ÷ zone share. A zone's hard minimum is the tallest widget's useful height
+  in its current state (stacked widgets scroll inside their zone); dividers use it. A zone that needs more height first
+  **borrows from a directly adjacent empty zone** through the one boundary between them — only when that boundary
+  borders exactly these two zones and is not aligned or shared; every other zone and separator stays exactly as it was.
+  The borrowed space is temporary (the saved layout is the user's base, never written with it) and is given back when no
+  longer needed; edits during a drag apply to the base. Without a legal donor the zone shows its own scroll bar.
+- **BUG-05 / UX-02:** module windows have a per-axis sizing policy (`ModuleSizing`): content-fit height by default (a
+  manual resize snaps back to the content, no empty backdrop), stretch height for the Pulsator chart (its height is
+  restored), useful maximum width for IP Configuration (420 DIPs of content).
+
 ### Added — Phase 6.5-r4: Module Kit (registry-driven creation, coordinators, example, guide)
 - **Registry-driven creation:** `ModuleDescriptor` gained `Factory`, `DefaultWindow`, `Summary` and
   `InLauncherCatalogue`; the former Pulse Dock catalogue record (`InstrumentDescriptor`) is folded into the registry

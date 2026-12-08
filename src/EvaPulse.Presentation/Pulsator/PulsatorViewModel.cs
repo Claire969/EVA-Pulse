@@ -81,6 +81,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             Slots.Add(new PulsatorSlotViewModel(this, saved.TryGetValue(kind, out var config) ? config : PulsatorSlotConfig.Default(kind)));
         }
 
+        RefreshAdaptersCommand = new RelayCommand(() => ApplyAdapters(_interfaces.Refresh())); // r5.1 UX-01
         PlayCommand = new RelayCommand(Play, () => _run != PulsatorRunState.Running && _adapterId is not null);
         PauseCommand = new RelayCommand(Pause, () => _run == PulsatorRunState.Running);
         StopCommand = new RelayCommand(Stop, () => _run != PulsatorRunState.Stopped);
@@ -105,6 +106,9 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     }
 
     protected override WidgetMetrics DeclaredMetrics => new(360, 300, 520, 520);
+
+    /// <summary>r5.1 (UX-02): the chart uses extra height; the width is free.</summary>
+    public override ModuleSizing Sizing { get; } = new(StretchHeight: true);
 
     public ObservableCollection<PulsatorSlotViewModel> Slots { get; } = [];
 
@@ -142,6 +146,9 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         PulsatorRunState.Paused => "Paused (this Pulsator only)",
         _ => "Stopped — press Play to start",
     };
+
+    /// <summary>r5.1 (UX-01): re-reads the interface list now (bounded, passive; never changes the selection or sends).</summary>
+    public RelayCommand RefreshAdaptersCommand { get; }
 
     public RelayCommand PlayCommand { get; }
 
@@ -284,7 +291,9 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
     private void ApplyAdapters(IReadOnlyList<NetworkAdapterInfo> adapters)
     {
-        var wanted = adapters.Where(a => a.IsUp || a.Id == _adapterId).ToList();
+        // r5.1 (BUG-04): every interface is offered, up ones first (an adapter plugged without link was never listed, unlike
+        // what this method's description promised); the selected one is always kept.
+        var wanted = adapters.OrderByDescending(a => a.IsUp).ToList();
         if (!AdapterChoices.SequenceEqual(wanted))
         {
             AdapterChoices.Clear();

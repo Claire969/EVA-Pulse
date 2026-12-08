@@ -7,7 +7,7 @@
         Title="EVA Pulse"
         Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
         WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight" ShowInTaskbar="True" ShowActivated="False"
-        Topmost="{Binding IsLauncherPinned, Mode=OneWay}"
+        Topmost="{Binding IsShellTopmost, Mode=OneWay}"
         Background="{StaticResource BackgroundBrush}"
         Foreground="{StaticResource TextBrush}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -173,8 +173,12 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionTitle}" Text="MONITORED ADAPTER" />
-                    <ComboBox ItemsSource="{Binding AdapterChoices}" SelectedItem="{Binding SelectedAdapter}" DisplayMemberPath="Display"
-                              AutomationProperties.Name="Monitored adapter" ToolTip="Changing the adapter saves the choice and restarts monitoring" />
+                    <!-- r5.1 UX-01: Refresh beside the selector -->
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshAdaptersCommand}" />
+                        <ComboBox ItemsSource="{Binding AdapterChoices}" SelectedItem="{Binding SelectedAdapter}" DisplayMemberPath="Display"
+                                  AutomationProperties.Name="Monitored adapter" ToolTip="Changing the adapter saves the choice and restarts monitoring" />
+                    </DockPanel>
                     <CheckBox Margin="0,8,0,0" IsChecked="{Binding ShowAllAdapters}" Content="Show all interfaces (advanced)"
                               ToolTip="Also list virtual, tunnel and disconnected interfaces" />
                 </StackPanel>
