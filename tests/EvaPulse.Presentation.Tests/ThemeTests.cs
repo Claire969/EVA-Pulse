@@ -364,7 +364,8 @@ public sealed class ThemeTests
         var defined = xaml.Values.SelectMany(t => Regex.Matches(t, "x:Key=\"([^\"]+)\"").Select(m => m.Groups[1].Value)).ToHashSet(StringComparer.Ordinal);
         defined.UnionWith(keys);
         var used = xaml.Values.SelectMany(t => Regex.Matches(t, @"\{DynamicResource ([A-Za-z0-9.]+)\}").Select(m => m.Groups[1].Value)).ToHashSet(StringComparer.Ordinal);
-        Assert.Empty(used.Where(k => !defined.Contains(k)));
+        var missing = used.Where(k => !defined.Contains(k)).ToList();
+        Assert.True(missing.Count == 0, "Resources used but defined nowhere: " + string.Join(", ", missing));
     }
 
     [Fact]
