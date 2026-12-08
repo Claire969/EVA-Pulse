@@ -74,6 +74,7 @@ public static class ThemeFile
         try
         {
             node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { MaxDepth = 4, CommentHandling = JsonCommentHandling.Disallow });
+            Materialize(node); // objects are built lazily: repeated keys surface here, inside the guard
         }
         catch (JsonException ex)
         {
@@ -378,6 +379,27 @@ public static class ThemeFile
         }
 
         return text;
+    }
+
+    private static void Materialize(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject o:
+                foreach (var (_, child) in o)
+                {
+                    Materialize(child);
+                }
+
+                break;
+            case JsonArray a:
+                foreach (var child in a)
+                {
+                    Materialize(child);
+                }
+
+                break;
+        }
     }
 
     private static string Short(string text) => text.Length <= 60 ? text : text[..60] + "…";

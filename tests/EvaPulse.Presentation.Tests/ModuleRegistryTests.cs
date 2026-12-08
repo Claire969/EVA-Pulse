@@ -48,7 +48,7 @@ public sealed class ModuleRegistryTests
     public async Task The_built_in_registry_describes_every_module_view_model()
     {
         var registry = MainViewModel.CreateRegistry();
-        Assert.Equal(new[] { "accessPoint", "ipConfiguration", "probeLauncher", "pulsator", "moduleKitSample" }, registry.Descriptors.Select(d => d.TypeId));
+        Assert.Equal(new[] { "accessPoint", "ipConfiguration", "probeLauncher", "pulsator", "moduleKitSample", "themeGallery" }, registry.Descriptors.Select(d => d.TypeId));
         Assert.All(registry.Descriptors, d => Assert.True(d.CanDock));
 
         await using var harness = new Harness();
