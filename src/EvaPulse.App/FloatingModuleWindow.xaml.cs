@@ -44,7 +44,107 @@ public partial class FloatingModuleWindow : Window
         StateChanged += OnStateChanged;
         DpiChanged += (_, _) => Dispatcher.InvokeAsync(FitToWorkArea, DispatcherPriority.Loaded);
         _viewModel.PropertyChanged += OnViewModelChanged;
+        SourceInitialized += OnSourceInitialized;
+        Palette.Changed += OnThemeChanged;
     }
+
+    // ----- r5.4.1 chassis: native edge like the Pulse Dock, resize only on the module's resizable axes -----------------
+
+    /// <summary>Modules preferring more than this width (DIPs) open at their preferred size (Space Shipyard).</summary>
+    private const double WideModule = 900;
+
+    /// <summary>Thickness of the resize band of WindowChrome (DIPs), inside the visible window.</summary>
+    private const double ResizeBand = 5;
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(handle)?.AddHook(WindowProc);
+        ApplyNativeEdge();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => ApplyNativeEdge();
+
+    /// <summary>
+    /// Windows 11: small rounded corners and a 1 px border in the theme's border colour, drawn by DWM along the visible
+    /// window (as for the Pulse Dock); the WPF edge is then not drawn (one edge only). Elsewhere the WPF edge stays.
+    /// </summary>
+    private void ApplyNativeEdge()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var round = DwmRoundSmall;
+        var c = Palette.Border.Color;
+        var border = c.R | (c.G << 8) | (c.B << 16);
+        var native = DwmSetWindowAttribute(handle, DwmWindowCornerPreference, ref round, sizeof(int)) == 0
+            && DwmSetWindowAttribute(handle, DwmBorderColor, ref border, sizeof(int)) == 0;
+        Edge.BorderThickness = new Thickness(native ? 0 : 1);
+    }
+
+    /// <summary>
+    /// A content-fit module (height follows its content: IP Navigator, WiFi Comms, Theme Gallery…) cannot be resized
+    /// vertically by hand: the top and bottom resize bands become caption / client (the side corners stay horizontal
+    /// resize), and any vertical sizing that still starts (system menu Size, keyboard) is held to the current height.
+    /// </summary>
+    private IntPtr WindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (_viewModel.Sizing.StretchHeight)
+        {
+            return IntPtr.Zero;
+        }
+
+        if (message == WmNcHitTest && GetWindowRect(hwnd, out var rect))
+        {
+            var x = (short)((long)lParam & 0xFFFF);
+            var y = (short)(((long)lParam >> 16) & 0xFFFF);
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+            var bandX = (int)Math.Ceiling(ResizeBand * dpi.DpiScaleX);
+            var bandY = (int)Math.Ceiling(ResizeBand * dpi.DpiScaleY);
+            var top = y < rect.Top + bandY;
+            var bottom = y >= rect.Bottom - bandY;
+            if (top || bottom)
+            {
+                handled = true;
+                return x < rect.Left + bandX ? (IntPtr)HtLeft
+                    : x >= rect.Right - bandX ? (IntPtr)HtRight
+                    : top ? (IntPtr)HtCaption : (IntPtr)HtClient;
+            }
+        }
+        else if (message == WmSizing && wParam.ToInt64() is >= WmszTop and <= WmszBottomRight && GetWindowRect(hwnd, out var current))
+        {
+            var wanted = Marshal.PtrToStructure<NativeRect>(lParam);
+            wanted.Top = current.Top;
+            wanted.Bottom = current.Bottom;
+            Marshal.StructureToPtr(wanted, lParam, false);
+            handled = true;
+            return (IntPtr)1;
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private const int WmNcHitTest = 0x0084;
+    private const int WmSizing = 0x0214;
+    private const long WmszTop = 3;
+    private const long WmszBottomRight = 8;
+    private const int HtClient = 1;
+    private const int HtCaption = 2;
+    private const int HtLeft = 10;
+    private const int HtRight = 11;
+    private const int DwmWindowCornerPreference = 33;
+    private const int DwmBorderColor = 34;
+    private const int DwmRoundSmall = 3;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
 
     /// <summary>
     /// Phase 6.2.1: shows, restores (if minimised) and activates this window at its last valid position. The size, the
@@ -168,7 +268,21 @@ public partial class FloatingModuleWindow : Window
         var sizing = _viewModel.Sizing;
         if (sizing.MaxContentWidth is { } cap)
         {
+            // r5.4.1: the window is exactly as wide as its content may be (the old +24 frame left empty side bands).
             MaxWidth = Math.Max(MinWidth, cap + ContentFrameWidth);
+        }
+
+        // r5.4.1: a module that prefers more room than the default width (Space Shipyard's three columns) opens at it;
+        // the saved width wins when there is one, and the monitor's work area caps both.
+        if (_viewModel.Metrics.PreferredWidth > WideModule)
+        {
+            Width = Math.Min(_viewModel.Metrics.PreferredWidth, SystemParameters.WorkArea.Width);
+        }
+
+        if (sizing.StretchHeight && _viewModel.Metrics.PreferredWidth > WideModule && _viewModel.Metrics.PreferredHeight > 0)
+        {
+            SizeToContent = SizeToContent.Manual;
+            Height = Math.Min(_viewModel.Metrics.PreferredHeight, SystemParameters.WorkArea.Height);
         }
 
         if (sizing.StretchHeight)
@@ -177,8 +291,11 @@ public partial class FloatingModuleWindow : Window
         }
     }
 
-    /// <summary>Window frame and the content scroll bar around a module's view (DIPs).</summary>
-    private const double ContentFrameWidth = 24;
+    /// <summary>
+    /// r5.4.1: the window adds no frame around a module's view (WindowStyle None; the 1 px edge, when WPF draws it, is
+    /// inside the cap). Was 24 (a frame that does not exist), which produced the empty bands beside capped modules.
+    /// </summary>
+    private const double ContentFrameWidth = 2;
 
     /// <summary>
     /// r5.1 (BUG-05): a content-fit module's height snaps back to its content after a manual resize (WPF switches
@@ -251,6 +368,15 @@ public partial class FloatingModuleWindow : Window
         try
         {
             MaxHeight = Math.Max(MinHeight, area.Height);
+            if (ActualWidth > area.Width)
+            {
+                Width = Math.Max(MinWidth, area.Width); // r5.4.1: never wider than the monitor's work area either
+            }
+
+            if (Left < area.Left || Left + ActualWidth > area.Right)
+            {
+                Left = Math.Max(area.Left, Math.Min(Left, area.Right - Math.Min(ActualWidth, area.Width)));
+            }
             if (ActualHeight > 0 && Top + ActualHeight > area.Bottom)
             {
                 Top = Math.Max(area.Top, area.Bottom - ActualHeight);
@@ -336,6 +462,7 @@ public partial class FloatingModuleWindow : Window
         _closed = true;
         _saveTimer.Stop();
         _viewModel.PropertyChanged -= OnViewModelChanged;
+        Palette.Changed -= OnThemeChanged;
         base.OnClosed(e);
     }
 

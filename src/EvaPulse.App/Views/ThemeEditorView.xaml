@@ -7,16 +7,17 @@
              MinWidth="340" ToolTipService.InitialShowDelay="1500"
              AutomationProperties.Name="Space Shipyard theme editor">
     <!--
-        r5.4 Space Shipyard: settings on the left (colours with a picker, appearance), live previews on the right. The
-        previews use the draft's own resources (scoped to PreviewHost; rebuilt after a short pause while dragging): nothing
-        is applied to the application unless "Test on Workspace" is used. Below about 720 DIPs the previews go under the
-        settings and everything scrolls inside the module.
+        r5.4.1 Space Shipyard studio: Colours | Appearance | Live preview side by side (from about 1000 DIPs), a compact
+        project bar on top, one persistent action bar below. The eight main colours are always visible; the derived or
+        overridden ones sit in collapsible groups. Narrower: the preview goes under the two setting columns, then one
+        column; each column scrolls inside the module (the Workspace never grows). The previews use the draft's own
+        resources (scoped to PreviewHost), rebuilt after a short pause.
     -->
     <UserControl.Resources>
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Style x:Key="ColumnTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,10,0,4" />
+            <Setter Property="Margin" Value="0,0,0,6" />
             <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
         </Style>
         <Style x:Key="PreviewCard" TargetType="Border">
@@ -31,10 +32,66 @@
             <Setter Property="FontSize" Value="10" />
             <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
         </Style>
+        <Style x:Key="Chip" TargetType="Border">
+            <Setter Property="Padding" Value="7,1" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+                                <DataTemplate x:Key="ColorRow">
+                                    <DockPanel Margin="0,1" ToolTip="{Binding Uses}">
+                                        <Button DockPanel.Dock="Left" Width="20" Height="20" Margin="0,0,6,0" Command="{Binding SelectCommand}"
+                                                Background="{Binding Effective, Converter={StaticResource HexBrush}}" BorderBrush="{DynamicResource Deck.Border}"
+                                                AutomationProperties.Name="{Binding AccessibleName, StringFormat='Pick {0}'}" ToolTip="Edit with the picker">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" />
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Deck.Focus}" />
+                                                            <Setter TargetName="Chip" Property="BorderThickness" Value="2" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding RevertCommand}"
+                                                ToolTip="Back to the source's value" AutomationProperties.Name="{Binding Label, StringFormat='Revert {0} to the source'}">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Undo}" />
+                                        </Button>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding ResetToDerivedCommand}"
+                                                ToolTip="Remove the override: derive it from the main colours again"
+                                                AutomationProperties.Name="{Binding Label, StringFormat='Derive {0} again'}">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Restore}" />
+                                        </Button>
+                                        <TextBlock DockPanel.Dock="Right" Margin="4,0,0,0" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Text="⚠"
+                                                   Foreground="{DynamicResource Status.Error}" ToolTip="{Binding Error}" Visibility="{Binding Error, Converter={StaticResource VisibleWhen}}" />
+                                        <TextBox DockPanel.Dock="Right" Width="72" Margin="4,0,2,0" FontFamily="Cascadia Mono, Consolas" MaxLength="7"
+                                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=200}" ToolTip="{Binding Error}"
+                                                 AutomationProperties.Name="{Binding Label, StringFormat='{}{0} hex colour'}">
+                                        </TextBox>
+                                        <TextBlock VerticalAlignment="Center" FontSize="11" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Label, Mode=OneWay}" Foreground="{DynamicResource Deck.Foreground}" />
+                                            <Run Text="{Binding StateText, Mode=OneWay}" FontSize="9">
+                                                <Run.Style>
+                                                    <Style TargetType="Run">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsExplicit}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Deck.Accent}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Run.Style>
+                                            </Run>
+                                        </TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
-        <DockPanel Margin="10,6,10,10">
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
+        <DockPanel Margin="10,6,10,8">
             <views:ModuleShellHeader DockPanel.Dock="Top">
                 <views:ModuleShellHeader.Icon>
                     <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Wrench}" Stroke="{DynamicResource CyanBrush}" />
@@ -52,212 +109,167 @@
                 </views:ModuleShellHeader.ModuleMenu>
             </views:ModuleShellHeader>
 
-            <!-- Project: source, name, author; then the state in words -->
-            <StackPanel DockPanel.Dock="Top" Margin="0,6,0,0">
-                <WrapPanel>
-                    <StackPanel Margin="0,0,10,4">
-                        <TextBlock Style="{StaticResource PreviewCaption}" Text="Source theme" />
-                        <ComboBox MinWidth="170" ItemsSource="{Binding Sources}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SourceId}"
-                                  shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Source theme"
-                                  ToolTip="The theme this draft starts from. Official themes are never changed: saving creates a new theme." />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,10,4">
-                        <TextBlock Style="{StaticResource PreviewCaption}" Text="Name" />
-                        <TextBox Width="170" MaxLength="48" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Theme name" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,10,4">
-                        <TextBlock Style="{StaticResource PreviewCaption}" Text="Author (optional)" />
-                        <TextBox Width="140" MaxLength="48" Text="{Binding Author, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Theme author" />
-                    </StackPanel>
-                </WrapPanel>
-                <TextBlock FontSize="11" Foreground="{DynamicResource Deck.Secondary}" Text="{Binding StateLine}" TextWrapping="Wrap" />
-            </StackPanel>
+            <!-- Project bar: source, name, author and state chips (words, not colour only) -->
+            <WrapPanel DockPanel.Dock="Top" Margin="0,6,0,6">
+                <ComboBox Width="150" Margin="0,0,6,4" ItemsSource="{Binding Sources}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SourceId}"
+                          shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Source theme"
+                          ToolTip="Source theme. Official themes are never changed: saving creates a new theme." />
+                <TextBox Width="150" Margin="0,0,6,4" MaxLength="48" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                         ToolTip="Theme name" AutomationProperties.Name="Theme name" />
+                <TextBox Width="110" Margin="0,0,10,4" MaxLength="48" Text="{Binding Author, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                         ToolTip="Author (optional)" AutomationProperties.Name="Theme author" />
+                <Border Style="{StaticResource Chip}" BorderBrush="{DynamicResource Deck.Border}" Margin="0,0,4,4"
+                        ToolTip="Official themes are read-only: Save creates a new theme" Visibility="{Binding SourceIsOfficial, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock FontSize="10" Foreground="{DynamicResource Deck.Secondary}" Text="Official · read-only" />
+                </Border>
+                <Border Style="{StaticResource Chip}" BorderBrush="{DynamicResource Status.Warning}" Margin="0,0,4,4" Visibility="{Binding ShowsChangedChip, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock FontSize="10" Foreground="{DynamicResource Deck.Foreground}" Text="Draft · not saved" />
+                </Border>
+                <Border Style="{StaticResource Chip}" BorderBrush="{DynamicResource Status.Healthy}" Margin="0,0,4,4" Visibility="{Binding IsSourceActive, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock FontSize="10" Foreground="{DynamicResource Deck.Foreground}" Text="Applied" />
+                </Border>
+                <Border Style="{StaticResource Chip}" BorderBrush="{DynamicResource Status.Warning}" Background="{DynamicResource Deck.Notice}" Margin="0,0,4,4"
+                        Visibility="{Binding IsTesting, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock FontSize="10" Foreground="{DynamicResource Deck.Foreground}" Text="Testing on Workspace" />
+                </Border>
+            </WrapPanel>
 
-            <!-- Problems, outcome and actions -->
-            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                <ItemsControl ItemsSource="{Binding Problems}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Status.Error}">
-                                <Run Text="⚠ " /><Run Text="{Binding Mode=OneWay}" />
-                            </TextBlock>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock FontSize="11" TextWrapping="Wrap" Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource VisibleWhen}}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding StatusIsError}" Value="True">
-                                    <Setter Property="Foreground" Value="{DynamicResource Status.Error}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-                <WrapPanel Margin="0,6,0,0" HorizontalAlignment="Right">
-                    <Button Padding="10,3" Margin="0,0,6,4" Content="Reset" Command="{Binding ResetDraftCommand}"
-                            ToolTip="Back to the source theme (asks first)" AutomationProperties.Name="Reset draft to source" />
-                    <Button Padding="10,3" Margin="0,0,6,4" Content="Discard" Command="{Binding DiscardCommand}"
-                            ToolTip="Forget the changes and stop any Workspace test (asks first when changed)" AutomationProperties.Name="Discard draft" />
-                    <Button Padding="10,3" Margin="0,0,6,4" Content="Test on Workspace" Command="{Binding TestOnWorkspaceCommand}"
-                            ToolTip="Show this draft on every window, temporarily (not saved). Stop it here, in the Gallery or from the Dock."
-                            AutomationProperties.Name="Test the draft on the Workspace"
+            <!-- Persistent action bar; problems on demand -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                    <Button Padding="9,3" Margin="0,0,5,0" Content="Reset" Command="{Binding ResetDraftCommand}" ToolTip="Back to the source theme (asks first)" AutomationProperties.Name="Reset draft to source" />
+                    <Button Padding="9,3" Margin="0,0,5,0" Content="Discard" Command="{Binding DiscardCommand}" ToolTip="Forget the changes and stop a Workspace test" AutomationProperties.Name="Discard draft" />
+                    <Button Padding="9,3" Margin="0,0,5,0" Content="Test" Command="{Binding TestOnWorkspaceCommand}"
+                            ToolTip="Test on Workspace: every window shows the draft, temporarily (not saved)" AutomationProperties.Name="Test the draft on the Workspace"
                             Visibility="{Binding IsTesting, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
-                    <Button Padding="10,3" Margin="0,0,6,4" Content="Stop test" Command="{Binding StopTestCommand}"
-                            ToolTip="Show the saved theme again" AutomationProperties.Name="Stop the Workspace test"
+                    <Button Padding="9,3" Margin="0,0,5,0" Content="Stop test" Command="{Binding StopTestCommand}" ToolTip="Show the saved theme again" AutomationProperties.Name="Stop the Workspace test"
                             Visibility="{Binding IsTesting, Converter={StaticResource VisibleWhen}}" />
-                    <Button Padding="10,3" Margin="0,0,6,4" Content="Export…" Command="{Binding ExportCommand}"
-                            ToolTip="Write the draft to a .evatheme file" AutomationProperties.Name="Export the draft" />
-                    <Button Padding="10,3" Margin="0,0,6,4" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}"
-                            ToolTip="Save to My collection (an official source is never changed). Not applied." AutomationProperties.Name="Save the theme" />
-                    <Button Style="{StaticResource PrimaryButton}" Padding="12,3" Margin="0,0,0,4" Content="Save &amp; apply" Command="{Binding SaveAndApplyCommand}"
-                            ToolTip="Save, then make it the active theme" AutomationProperties.Name="Save and apply the theme" />
+                    <Button Padding="9,3" Margin="0,0,5,0" Content="Export…" Command="{Binding ExportCommand}" ToolTip="Write the draft to a .evatheme file" AutomationProperties.Name="Export the draft" />
+                    <Button Padding="9,3" Margin="0,0,5,0" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" ToolTip="Save to My collection (not applied)" AutomationProperties.Name="Save the theme" />
+                    <Button Style="{StaticResource PrimaryButton}" Padding="11,3" Content="Save &amp; apply" Command="{Binding SaveAndApplyCommand}" ToolTip="Save, then make it the active theme" AutomationProperties.Name="Save and apply the theme" />
                 </WrapPanel>
-            </StackPanel>
-
-            <!-- Settings | previews (stacked when narrow) -->
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <Grid x:Name="Columns" Margin="0,8,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition x:Name="LeftColumn" Width="*" MinWidth="300" />
-                        <ColumnDefinition x:Name="RightColumn" Width="340" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <!-- ===== Settings ===== -->
-                    <StackPanel x:Name="Settings" Grid.Column="0" Margin="0,0,12,0">
-                        <!-- Picker for the selected colour -->
-                        <Border Padding="8" CornerRadius="6" Background="{DynamicResource Deck.Inset}" BorderBrush="{DynamicResource Deck.Border}" BorderThickness="1">
-                            <DockPanel>
-                                <Border DockPanel.Dock="Left" Width="46" Height="46" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Deck.Border}"
-                                        Background="{Binding SelectedColor.Effective, Converter={StaticResource HexBrush}}" VerticalAlignment="Top" />
-                                <StackPanel Margin="10,0,0,0">
-                                    <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Foreground}">
-                                        <Run Text="{Binding SelectedColor.Label, Mode=OneWay}" /> <Run Text="{Binding SelectedColor.StateText, Mode=OneWay}" FontSize="10" Foreground="{DynamicResource Deck.Secondary}" />
-                                    </TextBlock>
-                                    <TextBlock FontSize="10" Foreground="{DynamicResource Deck.Secondary}" Text="{Binding SelectedColor.Uses}" TextWrapping="Wrap" />
-                                    <Grid Margin="0,6,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="70" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="34" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition />
-                                            <RowDefinition />
-                                            <RowDefinition />
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="0" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Text="Hue" />
-                                        <Slider Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="360" SmallChange="1" LargeChange="15" Value="{Binding Hue}"
-                                                AutomationProperties.Name="Hue of the selected colour" />
-                                        <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Hue, StringFormat={}{0:0}°}" />
-                                        <TextBlock Grid.Row="1" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Text="Saturation" />
-                                        <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Saturation}"
-                                                AutomationProperties.Name="Saturation of the selected colour" />
-                                        <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Saturation, StringFormat={}{0:0}%}" />
-                                        <TextBlock Grid.Row="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Text="Lightness" />
-                                        <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Lightness}"
-                                                AutomationProperties.Name="Lightness of the selected colour" />
-                                        <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Lightness, StringFormat={}{0:0}%}" />
-                                    </Grid>
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
-
-                        <!-- Colours by group -->
-                        <ItemsControl ItemsSource="{Binding ColorGroups}" Focusable="False">
+                <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Expander Visibility="{Binding ProblemSummary, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Problems of the draft">
+                        <Expander.Header>
+                            <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Status.Error}">
+                                <Run Text="⚠ " /><Run Text="{Binding ProblemSummary, Mode=OneWay}" /><Run Text=" — not saved or tested" FontWeight="Normal" />
+                            </TextBlock>
+                        </Expander.Header>
+                        <ItemsControl ItemsSource="{Binding Problems}" Focusable="False" MaxHeight="90">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Name}" />
-                                        <ItemsControl ItemsSource="{Binding Fields}" Focusable="False">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <DockPanel Margin="0,1" ToolTip="{Binding Uses}">
-                                                        <Button DockPanel.Dock="Left" Width="22" Height="22" Margin="0,0,6,0" Command="{Binding SelectCommand}"
-                                                                Background="{Binding Effective, Converter={StaticResource HexBrush}}" BorderBrush="{DynamicResource Deck.Border}"
-                                                                AutomationProperties.Name="{Binding AccessibleName, StringFormat='Pick {0}'}"
-                                                                ToolTip="Edit with the picker">
-                                                            <Button.Template>
-                                                                <ControlTemplate TargetType="Button">
-                                                                    <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" />
-                                                                    <ControlTemplate.Triggers>
-                                                                        <Trigger Property="IsKeyboardFocused" Value="True">
-                                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Deck.Focus}" />
-                                                                            <Setter TargetName="Chip" Property="BorderThickness" Value="2" />
-                                                                        </Trigger>
-                                                                    </ControlTemplate.Triggers>
-                                                                </ControlTemplate>
-                                                            </Button.Template>
-                                                        </Button>
-                                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding RevertCommand}"
-                                                                ToolTip="Back to the source's value" AutomationProperties.Name="{Binding Label, StringFormat='Revert {0} to the source'}">
-                                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Undo}" />
-                                                        </Button>
-                                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding ResetToDerivedCommand}"
-                                                                ToolTip="Remove the override: derive this colour from the required ones again"
-                                                                AutomationProperties.Name="{Binding Label, StringFormat='Derive {0} again'}">
-                                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Restore}" />
-                                                        </Button>
-                                                        <TextBox DockPanel.Dock="Right" Width="78" Margin="6,0,4,0" FontFamily="Cascadia Mono, Consolas" MaxLength="7"
-                                                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=200}" AutomationProperties.Name="{Binding Label, StringFormat='{}{0} hex colour'}" />
-                                                        <TextBlock DockPanel.Dock="Right" Width="54" VerticalAlignment="Center" FontSize="10" Text="{Binding StateText}">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsExplicit}" Value="True">
-                                                                            <Setter Property="Foreground" Value="{DynamicResource Deck.Foreground}" />
-                                                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                        <StackPanel VerticalAlignment="Center">
-                                                            <TextBlock FontSize="11" Foreground="{DynamicResource Deck.Foreground}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock FontSize="10" Foreground="{DynamicResource Status.Error}" Text="{Binding Error}" TextWrapping="Wrap"
-                                                                       Visibility="{Binding Error, Converter={StaticResource VisibleWhen}}" />
-                                                        </StackPanel>
-                                                    </DockPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                    <TextBlock FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource Status.Error}" Text="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Expander>
+                    <TextBlock FontSize="10" TextTrimming="CharacterEllipsis" Text="{Binding Status}" ToolTip="{Binding Status}"
+                               Visibility="{Binding Status, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Status.Error}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Studio: Colours | Appearance | Preview (reflowed by the code-behind when narrow) -->
+            <Grid x:Name="Studio">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ColorsColumn" Width="*" MinWidth="300" />
+                    <ColumnDefinition x:Name="AppearanceColumn" Width="250" />
+                    <ColumnDefinition x:Name="PreviewColumn" Width="330" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- ===== Colours ===== -->
+                <ScrollViewer x:Name="ColorsPane" Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource ColumnTitle}" Text="COLOURS" />
+                        <!-- Picker for the selected colour -->
+                        <Border Padding="8,6" Margin="0,0,0,6" CornerRadius="6" Background="{DynamicResource Deck.Inset}" BorderBrush="{DynamicResource Deck.Border}" BorderThickness="1">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Deck.Border}" VerticalAlignment="Top"
+                                        Background="{Binding SelectedColor.Effective, Converter={StaticResource HexBrush}}" ToolTip="{Binding SelectedColor.Uses}" />
+                                <Grid Margin="8,0,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="32" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition />
+                                        <RowDefinition />
+                                        <RowDefinition />
+                                        <RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.ColumnSpan="3" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Foreground}" Text="{Binding SelectedColor.Label}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Row="1" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Margin="0,0,6,0" Text="H" ToolTip="Hue" />
+                                    <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="360" SmallChange="1" LargeChange="15" Value="{Binding Hue}" AutomationProperties.Name="Hue of the selected colour" />
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Hue, StringFormat={}{0:0}°}" />
+                                    <TextBlock Grid.Row="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Margin="0,0,6,0" Text="S" ToolTip="Saturation" />
+                                    <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Saturation}" AutomationProperties.Name="Saturation of the selected colour" />
+                                    <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Saturation, StringFormat={}{0:0}%}" />
+                                    <TextBlock Grid.Row="3" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" Margin="0,0,6,0" Text="L" ToolTip="Lightness" />
+                                    <Slider Grid.Row="3" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Lightness}" AutomationProperties.Name="Lightness of the selected colour" />
+                                    <TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource PreviewCaption}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding Lightness, StringFormat={}{0:0}%}" />
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource PreviewCaption}" Margin="0,2,0,3" Text="Main colours (every theme states them)" />
+                        <ItemsControl ItemsSource="{Binding MainColors}" ItemTemplate="{StaticResource ColorRow}" Focusable="False" />
+                        <TextBlock Style="{StaticResource PreviewCaption}" Margin="0,8,0,3" Text="More colours (derived unless overridden)" />
+                        <ItemsControl ItemsSource="{Binding MoreColorGroups}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Expander Margin="0,1" Header="{Binding Name}" Foreground="{DynamicResource Deck.Foreground}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} colours'}">
+                                        <ItemsControl Margin="0,3,0,3" ItemsSource="{Binding Fields}" ItemTemplate="{StaticResource ColorRow}" Focusable="False" />
+                                    </Expander>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ===== Appearance ===== -->
+                <ScrollViewer x:Name="AppearancePane" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource ColumnTitle}" Text="APPEARANCE" ToolTip="Schema 1: colours and these values only (no typography or per-module settings)" />
+                        <ItemsControl ItemsSource="{Binding AppearanceFields}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,8">
+                                        <DockPanel ToolTip="{Binding Uses}">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding ResetCommand}"
+                                                    ToolTip="{Binding RangeText, StringFormat='Back to the default ({0})'}" AutomationProperties.Name="{Binding Label, StringFormat='Reset {0}'}">
+                                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Restore}" />
+                                            </Button>
+                                            <TextBlock DockPanel.Dock="Right" Margin="6,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Deck.Accent}" Text="{Binding ValueText}" />
+                                            <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Deck.Foreground}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <Slider Minimum="{Binding Min}" Maximum="{Binding Max}" SmallChange="{Binding Step}" LargeChange="{Binding Step}"
+                                                Value="{Binding Value}" ToolTip="{Binding RangeText}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding RangeText}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <!-- Appearance -->
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Appearance" />
-                        <ItemsControl ItemsSource="{Binding AppearanceFields}" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel Margin="0,2" ToolTip="{Binding Uses}">
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding ResetCommand}"
-                                                ToolTip="{Binding RangeText, StringFormat='Back to the default ({0})'}" AutomationProperties.Name="{Binding Label, StringFormat='Reset {0}'}">
-                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Restore}" />
-                                        </Button>
-                                        <TextBlock DockPanel.Dock="Right" Width="64" Margin="6,0" VerticalAlignment="Center" TextAlignment="Right" FontSize="11"
-                                                   Foreground="{DynamicResource Deck.Foreground}" Text="{Binding ValueText}" />
-                                        <TextBlock DockPanel.Dock="Left" Width="120" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Deck.Foreground}" Text="{Binding Label}" />
-                                        <Slider Minimum="{Binding Min}" Maximum="{Binding Max}" SmallChange="{Binding Step}" LargeChange="{Binding Step}" VerticalAlignment="Center"
-                                                Value="{Binding Value}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding RangeText}" />
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Margin="0,6,0,0" FontSize="10" Foreground="{DynamicResource Deck.Secondary}" TextWrapping="Wrap"
-                                   Text="Schema 1 has no typography, per-module or per-instrument settings: only the colours and values above exist in a theme." />
                     </StackPanel>
+                </ScrollViewer>
 
+                <!-- ===== Live preview ===== -->
+                <ScrollViewer x:Name="PreviewPane" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <!-- ===== Live previews (the draft's own resources, illustrative data) ===== -->
-                    <Border x:Name="PreviewHost" Grid.Column="1" Padding="10" CornerRadius="8" Background="{DynamicResource Deck.Background}"
+                    <Border x:Name="PreviewHost" Padding="10" CornerRadius="8" Background="{DynamicResource Deck.Background}"
                             BorderBrush="{DynamicResource Deck.Border}" BorderThickness="1" VerticalAlignment="Top" AutomationProperties.Name="Preview of the draft">
                         <StackPanel>
                             <TextBlock Margin="0,0,0,6" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Secondary}" Text="PREVIEW — illustrative data" />
@@ -397,8 +409,8 @@
                             </Border>
                         </StackPanel>
                     </Border>
-                </Grid>
-            </ScrollViewer>
+                </ScrollViewer>
+            </Grid>
         </DockPanel>
     </Border>
 </UserControl>

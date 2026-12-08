@@ -116,6 +116,10 @@ Theme editing (r5.4): edit themes only through `ThemeFile.Build` and `ThemeServi
 `EndPreview`); never write an official theme, never apply globally without an explicit user action, and scope preview
 resources to the preview element.
 
+Frames (r5.4.1): a module view's outer border uses `Module.FrameThickness` / `Module.FrameRadius` (1 / 8 docked; 0 in a
+detached window, whose edge is the window's). Declare the window policy with `Sizing`: content-fit height (default;
+vertical resize refused by the window) or `StretchHeight: true`; `MaxContentWidth` caps the width.
+
 ## Extension points and limits (this version)
 
 - Pulse Dock tiles for AP, IP, Probe Launcher and Pulsator remain dedicated. New modules appear in the **Modules** menu.

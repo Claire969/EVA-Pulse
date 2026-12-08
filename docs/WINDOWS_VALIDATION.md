@@ -1029,3 +1029,15 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 44. Phase 6.5-r5.4.1 — window chassis and Space Shipyard studio
+
+- [ ] Detached WiFi Comms, IP Navigator, Probe Launcher, Pulsator, Gallery, Space Shipyard in each official theme: one
+      thin edge like the Pulse Dock, rounded corners on Windows 11, no side bands, header aligned; compare with the Dock.
+- [ ] IP Navigator / WiFi Comms / Gallery: top and bottom edges do not resize (no resize cursor, no glimpse); left / right
+      and the side corners resize the width; Simple / Advanced, draft rows and data changes still refit the height.
+- [ ] Probe Launcher, Pulsator, Space Shipyard: resizable on both axes; heights kept after restart.
+- [ ] Drag, pin, minimize / restore, recall, close, dock / undock, monitor change and DPI 100 / 150 %: unchanged.
+- [ ] Space Shipyard opens in three columns on a normal desktop; narrower window → two, then one column; actions always
+      visible; main colours visible, groups expand; problems summary expands; preview and Test on Workspace as before.
+- [ ] Bounded Workspace (r5.4) still holds with detached / re-docked modules.
+

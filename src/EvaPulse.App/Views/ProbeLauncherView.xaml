@@ -52,7 +52,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="{DynamicResource ProbePanel}" BorderBrush="{DynamicResource ProbeBorder}" BorderThickness="1" CornerRadius="8">
+    <Border Background="{DynamicResource ProbePanel}" BorderBrush="{DynamicResource ProbeBorder}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
         <StackPanel Margin="10,6,10,10">
             <!-- 6.5-r2 ModuleShell header: grip, satellite icon, title | More (Pause all, Probe Manager), Minimize, Pin, Close -->
             <views:ModuleShellHeader GripToolTip="Drag to move">

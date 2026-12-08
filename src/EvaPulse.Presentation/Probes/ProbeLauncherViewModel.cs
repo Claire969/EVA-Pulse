@@ -46,4 +46,7 @@ public sealed class ProbeLauncherViewModel : HostedModule
 
     /// <summary>r5.2: Simple (Pulse Core and its constellation) / Advanced (the technical stream list).</summary>
     public override bool SupportsPresentationModes => true;
+
+    /// <summary>r5.4.1: the Launcher's window is resizable on both axes (the constellation and the list use the room).</summary>
+    public override ModuleSizing Sizing { get; } = new(StretchHeight: true);
 }

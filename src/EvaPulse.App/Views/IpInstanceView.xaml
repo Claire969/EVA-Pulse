@@ -50,7 +50,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Border x:Name="Frame" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+    <Border x:Name="Frame" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
         <StackPanel Margin="8,5,8,8">
             <!-- 6.5-r2 ModuleShell header: grip, interface icon, identity | More (⋯), Minimize, Pin, Close.
                  More: details, adapter list views, IP profiles, then the common Dock / Detach and Move to zone. -->

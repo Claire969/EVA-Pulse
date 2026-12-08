@@ -11,7 +11,7 @@
         grip, More / Minimize / Pin / Close, Dock / Detach and Move to zone come from ModuleShellHeader; windows and zones
         come from the shared hosts (template: Themes/ModuleTemplates.xaml).
     -->
-    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
         <StackPanel Margin="10,6,10,10">
             <views:ModuleShellHeader>
                 <views:ModuleShellHeader.Icon>
