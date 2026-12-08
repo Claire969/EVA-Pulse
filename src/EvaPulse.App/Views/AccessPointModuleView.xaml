@@ -23,7 +23,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
         <StackPanel>
             <!-- Read cycle: fills toward the next Wi-Fi read; colour shows waiting / reading / error / stale -->
             <Grid x:Name="ReadStrip" Height="3" Margin="8,0" ToolTip="{Binding ReadStateText}" ClipToBounds="True">

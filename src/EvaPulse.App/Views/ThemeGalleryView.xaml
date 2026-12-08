@@ -109,7 +109,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
         <DockPanel Margin="10,6,10,10">
             <views:ModuleShellHeader DockPanel.Dock="Top">
                 <views:ModuleShellHeader.Icon>

@@ -1392,6 +1392,31 @@ MainViewModel (composition / binding facade)
 - **Unchanged:** base topology, ids, saved shares, hard limits of separator edits (relaxed to the baseline), no automatic
   detachment, no mode switch, no merge, no reset. Themes change no geometry token that affects zone minimums.
 
+## Phase 6.5-r5.4.1 — Window & Shipyard polish (checkpoint)
+
+- **Chassis root causes and fix:** see CHANGELOG r5.4.1. `FloatingModuleWindow`: `WindowStyle=None` + WindowChrome
+  (caption 32, resize band 5 inside the visible window), DWM corner preference (small) + DWM border colour (theme
+  border, updated on `Palette.Changed`) with a WPF `Edge` fallback, `Module.Frame*` = 0 in the window, `ContentFrameWidth`
+  2 (the WPF edge). `WindowProc`: content-fit modules answer `WM_NCHITTEST` top / bottom bands with caption / client
+  (corners → left / right) and hold top / bottom in `WM_SIZING`. Widths capped to the monitor work area; wide modules
+  (preferred width > 900) open at their preferred size. Docked modules: unchanged (frame from `Module.Frame*` = 1 / 8;
+  zone minimums from the view's measured content, never from a window).
+- **Real transparency — finding (not implemented in this checkpoint):** schema-1 `surfaceOpacity` composites panels
+  over the theme background inside the window. Seeing the desktop behind a detached window needs per-pixel alpha at the
+  HWND level. Options in WPF: (a) `AllowsTransparency=True` (layered window): genuine alpha with crisp opaque content,
+  but it must be decided before the window is shown (a change at run time means re-hosting the window — the view model
+  stays, the HWND is recreated), loses the DWM border, rounded corners and shadow (a WPF edge replaces them) and has a
+  composition cost on large windows; (b) DWM frame extension into the client area with a transparent composition
+  background: no re-hosting, but its look without a system backdrop (Mica / Acrylic = blur, not required) is not
+  reliable across Windows builds. Proposal: (a) for detached windows only, opt-in per theme (opaque by default), new
+  schema-2 keys `windowOpacity` (0.6–1) and `borderOpacity` (0–1) beside `surfaceOpacity` (unchanged meaning), schema-1
+  files read unchanged (defaults 1), re-hosting on change, Dock and Workspace untouched; validated first with a Windows
+  prototype measured by Kura. Waiting for that decision rather than shipping a slider whose result cannot be checked
+  here.
+- **Roadmap only (not implemented):** IP Navigator Apply vs Check & Apply (ARP / ICMP, optional authorized TCP checks,
+  conflict-safe rollback), driver-dependent 802.1Q VLAN, read-only IP Checker, WiFi Comms client TX retry counters
+  (driver support), per-instrument visual polish — starting with Pulsator.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

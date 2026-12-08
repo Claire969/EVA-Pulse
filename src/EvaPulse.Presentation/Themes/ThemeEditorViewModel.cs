@@ -255,8 +255,8 @@ public sealed class ThemeEditorViewModel : HostedModule, IModuleTick, IDisposabl
         set => _zone = value;
     }
 
-    /// <summary>A comfortable editor (two columns from about 720 DIPs; one column with local scrolling below).</summary>
-    protected override WidgetMetrics DeclaredMetrics => new(340, 320, 860, 640);
+    /// <summary>r5.4.1 studio: Colours | Appearance | Preview side by side from about 1000 DIPs (opens at 1120 × 660 when the monitor allows); fewer columns, with local scrolling, below.</summary>
+    protected override WidgetMetrics DeclaredMetrics => new(340, 320, 1120, 660);
 
     /// <summary>The window height is the user's (the editor scrolls inside); the content is not capped in width.</summary>
     public override ModuleSizing Sizing { get; } = new(StretchHeight: true);
@@ -322,6 +322,33 @@ public sealed class ThemeEditorViewModel : HostedModule, IModuleTick, IDisposabl
     public ObservableCollection<ThemeColorGroup> ColorGroups { get; } = [];
 
     public IEnumerable<ThemeColorFieldViewModel> ColorFields => ColorGroups.SelectMany(g => g.Fields);
+
+    /// <summary>r5.4.1: the eight colours every theme states, always visible at the top of the Colours column.</summary>
+    public IReadOnlyList<ThemeColorFieldViewModel> MainColors => _main ??= ThemeFile.RequiredColors.Select(k => ColorFields.Single(f => f.Key == k)).ToList();
+
+    /// <summary>r5.4.1: the optional (derived or overridden) colours by group, in collapsible sections.</summary>
+    public IReadOnlyList<ThemeColorGroup> MoreColorGroups => _more ??= ColorGroups
+        .Select(g => new ThemeColorGroup(g.Name, g.Fields.Where(f => !f.IsRequired).ToList()))
+        .Where(g => g.Fields.Count > 0).ToList();
+
+    private IReadOnlyList<ThemeColorFieldViewModel>? _main;
+    private IReadOnlyList<ThemeColorGroup>? _more;
+
+    /// <summary>r5.4.1: "2 problems" (details on demand), or null when the draft is valid.</summary>
+    public string? ProblemSummary
+    {
+        get
+        {
+            var count = Problems.Count + ColorFields.Count(f => f.Error is not null);
+            return count == 0 ? null : count == 1 ? "1 problem" : $"{count} problems";
+        }
+    }
+
+    /// <summary>r5.4.1 state chips: the draft differs from its source.</summary>
+    public bool ShowsChangedChip => IsDirty;
+
+    /// <summary>The source is the active theme (and the draft is unchanged): what you see is applied.</summary>
+    public bool IsSourceActive => ReferenceEquals(_source, _themes.Active);
 
     public IReadOnlyList<ThemeAppearanceFieldViewModel> AppearanceFields { get; }
 
@@ -471,6 +498,7 @@ public sealed class ThemeEditorViewModel : HostedModule, IModuleTick, IDisposabl
     internal void FieldInvalid(ThemeColorFieldViewModel field)
     {
         OnPropertyChanged(nameof(IsValid));
+        OnPropertyChanged(nameof(ProblemSummary));
         RaiseCommands();
         Show(false, $"{field.Label}: the colour is not valid; the last valid draft stays in the preview.");
     }
@@ -603,6 +631,9 @@ public sealed class ThemeEditorViewModel : HostedModule, IModuleTick, IDisposabl
         OnPropertyChanged(nameof(IsValid));
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(StateLine));
+        OnPropertyChanged(nameof(ProblemSummary));
+        OnPropertyChanged(nameof(ShowsChangedChip));
+        OnPropertyChanged(nameof(IsSourceActive));
         RaiseCommands();
     }
 
@@ -776,6 +807,7 @@ public sealed class ThemeEditorViewModel : HostedModule, IModuleTick, IDisposabl
     {
         OnPropertyChanged(nameof(Sources));
         OnPropertyChanged(nameof(StateLine));
+        OnPropertyChanged(nameof(IsSourceActive));
     }
 
     private void Show(bool ok, string? message)

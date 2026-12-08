@@ -114,7 +114,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="{DynamicResource PulsePanel}" BorderBrush="{DynamicResource PulseBorder}" BorderThickness="1" CornerRadius="8">
+    <Border Background="{DynamicResource PulsePanel}" BorderBrush="{DynamicResource PulseBorder}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
         <StackPanel Margin="10,6,10,10">
             <!-- 6.5-r2 ModuleShell header: grip, heartbeat icon, title | More (Play / Pause / Stop), Minimize, Pin, Close -->
             <views:ModuleShellHeader GripToolTip="Drag to move">

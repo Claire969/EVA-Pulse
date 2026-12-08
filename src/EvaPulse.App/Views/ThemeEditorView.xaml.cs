@@ -10,11 +10,12 @@ namespace EvaPulse.App.Views;
 /// <summary>
 /// r5.4 — Space Shipyard view. The previews use the draft's resources, scoped to <c>PreviewHost</c> (the application's
 /// theme is untouched); they are rebuilt after a short pause, so dragging a slider does not rebuild on every step.
-/// Below about 720 DIPs the previews move under the settings.
+/// r5.4.1: three columns when wide, two or one when narrower (see SyncColumns).
 /// </summary>
 public partial class ThemeEditorView : UserControl
 {
-    private const double TwoColumnWidth = 720;
+    private const double ThreeColumnWidth = 1000;
+    private const double TwoColumnWidth = 640;
     private readonly DispatcherTimer _rebuild;
     private ThemeEditorViewModel? _viewModel;
 
@@ -65,15 +66,50 @@ public partial class ThemeEditorView : UserControl
         PreviewHost.Resources = ThemeResources.Build(_viewModel.PreviewTheme); // scoped: only the previews change
     }
 
+    /// <summary>
+    /// r5.4.1 reflow: three columns (Colours | Appearance | Preview) from 1000 DIPs; two columns with the preview under
+    /// them from 640; one column below. Each pane scrolls inside the module (never the Workspace).
+    /// </summary>
     private void SyncColumns()
     {
-        var wide = ActualWidth >= TwoColumnWidth;
-        Grid.SetRow(PreviewHost, wide ? 0 : 1);
-        Grid.SetColumn(PreviewHost, wide ? 1 : 0);
-        Grid.SetColumnSpan(Settings, wide ? 1 : 2);
-        Grid.SetColumnSpan(PreviewHost, wide ? 1 : 2);
-        PreviewHost.Margin = wide ? new Thickness(0) : new Thickness(0, 12, 0, 0);
-        Settings.Margin = wide ? new Thickness(0, 0, 12, 0) : new Thickness(0);
-        RightColumn.Width = wide ? new GridLength(340) : new GridLength(0);
+        var width = ActualWidth;
+        var three = width >= ThreeColumnWidth;
+        var two = !three && width >= TwoColumnWidth;
+        void Put(UIElement element, int row, int column, int span)
+        {
+            Grid.SetRow(element, row);
+            Grid.SetColumn(element, column);
+            Grid.SetColumnSpan(element, span);
+        }
+
+        if (three)
+        {
+            Put(ColorsPane, 0, 0, 1);
+            Put(AppearancePane, 0, 1, 1);
+            Put(PreviewPane, 0, 2, 1);
+            AppearanceColumn.Width = new GridLength(250);
+            PreviewColumn.Width = new GridLength(330);
+        }
+        else if (two)
+        {
+            Put(ColorsPane, 0, 0, 1);
+            Put(AppearancePane, 0, 1, 2);
+            Put(PreviewPane, 1, 0, 3);
+            AppearanceColumn.Width = new GridLength(250);
+            PreviewColumn.Width = new GridLength(0);
+        }
+        else
+        {
+            Put(ColorsPane, 0, 0, 3);
+            Put(AppearancePane, 1, 0, 3);
+            Put(PreviewPane, 2, 0, 3);
+            AppearanceColumn.Width = new GridLength(0);
+            PreviewColumn.Width = new GridLength(0);
+        }
+
+        AppearancePane.Margin = three ? new Thickness(0, 0, 10, 0) : two ? new Thickness(0) : new Thickness(0, 8, 0, 0);
+        PreviewPane.Margin = three ? new Thickness(0) : new Thickness(0, 8, 0, 0);
+        PreviewPane.MaxHeight = three ? double.PositiveInfinity : 300; // below the settings: a bounded, scrollable strip
+        AppearancePane.MaxHeight = three || two ? double.PositiveInfinity : 220;
     }
 }

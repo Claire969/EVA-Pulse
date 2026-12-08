@@ -93,3 +93,10 @@ The theme editor offers exactly the keys above, through the same builder and val
 "derive again" removes an override. Nothing else (fonts, per-module settings, assets) can be set.
 - **Duplicate** (right-click): a personal copy of any theme.
 - **Remove** (right-click, personal themes only). Removing the active theme applies Upper Deck first.
+
+## Transparency (r5.4.1 note)
+
+`surfaceOpacity` lets the theme background show through panels **inside** EVA Pulse windows; it does not make windows
+see-through. Real desktop transparency of detached windows is not part of schema 1; a schema-2 proposal (window and
+border opacity, schema-1 files read unchanged) is described in ARCHITECTURE r5.4.1 and awaits validation.
+

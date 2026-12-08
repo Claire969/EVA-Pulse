@@ -5,6 +5,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-r5.4.1: Window & Shipyard polish (checkpoint)
+- **Detached module windows (chassis), the Pulse Dock as reference.** Causes of the thick side bands and the phantom
+  resize areas: (1) the module windows used a standard window style with WindowChrome and `SizeToContent`, so WPF added
+  a frame that does not exist to the window size (empty bands, resize areas outside the visible module); (2) a capped
+  module (IP Navigator, 420 DIPs) got a window 24 DIPs wider than its content (`ContentFrameWidth`), shown as two side
+  bands; (3) the module's docked frame (1 px, rounded) was drawn inside a square window, giving a second edge. Now:
+  `WindowStyle=None` like the Dock; the window is exactly as wide as the content may be; Windows 11 draws one thin border
+  (theme border colour) with small rounded corners, as for the Dock (a 1 px WPF edge elsewhere); the module's own frame
+  is not drawn in a window (`Module.FrameThickness` / `Module.FrameRadius` resources; docked modules keep it).
+- **Resize only on the module's axes.** Content-fit modules (IP Navigator, WiFi Comms, Theme Gallery, the sample) can no
+  longer be resized vertically: the top and bottom resize bands answer caption / client (side corners stay horizontal)
+  and a vertical sizing that still starts (system menu, keyboard) keeps the height. Probe Launcher is now resizable on
+  both axes, like Pulsator and Space Shipyard. A window is never wider than its monitor's work area.
+- **Space Shipyard studio:** Colours | Appearance | Live preview side by side (opens at 1120 × 660 when the monitor
+  allows; two columns from 640 DIPs, one below; each pane scrolls inside). Compact project bar (source, name, author)
+  with state chips (Official · read-only, Draft · not saved, Applied, Testing on Workspace); the eight main colours
+  always visible, the derived / overridden ones in collapsible groups; compact rows (swatch, label + state, hex, derive
+  again, revert; ⚠ with the reason in its tooltip); appearance sliders with their value (range and default in the
+  tooltip); problems summarised ("2 problems") with the details on demand; one persistent action bar.
+- **Not in this checkpoint:** real desktop transparency of detached windows (window / panel / border opacity) — see
+  ARCHITECTURE r5.4.1 for the technical findings and the proposed path; nothing is faked meanwhile.
+
 ### Fixed — Phase 6.5-r5.4 addendum: bounded Workspace
 - **The Workspace is a finite space.** Before, the zones area took a minimum width = for every zone, its widest
   module's minimum width ÷ the zone's share (r5.1 kept this width rule). A module wider than its zone (for example a
