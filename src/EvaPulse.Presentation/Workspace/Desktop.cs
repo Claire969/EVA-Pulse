@@ -485,7 +485,7 @@ public sealed class LauncherViewModel : ObservableObject
                 && !_main.IpInstances.Any(i => string.Equals(i.AdapterId, adapterId, StringComparison.OrdinalIgnoreCase)))
             {
                 var kind = AdapterIcons.Classify(info);
-                wanted.Add(("closed:" + adapterId.ToUpperInvariant(), WorkspaceLayout.IpConfigurationModuleId, null, IpTitlePrefix + info.Name, ModulePlacement.Closed, adapterId,
+                wanted.Add(("closed:" + adapterId.ToUpperInvariant(), WorkspaceLayout.IpConfigurationModuleId, null, LauncherItem.IpTitlePrefix + info.Name, ModulePlacement.Closed, adapterId,
                     AdapterIcons.IconKey(kind), AdapterIcons.TypeLabel(kind)));
             }
         }
