@@ -61,6 +61,7 @@ jobs:
         id: test
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path TestResults | Out-Null
           $failed = $false
           foreach ($project in Get-ChildItem tests -Filter *.csproj -Recurse) {
             $name = $project.BaseName
