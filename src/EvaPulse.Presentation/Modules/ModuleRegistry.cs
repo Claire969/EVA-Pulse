@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using EvaPulse.Core.Abstractions;
 using EvaPulse.Core.Events;
+using EvaPulse.Core.Models;
 using EvaPulse.Presentation.Interfaces;
 using EvaPulse.Presentation.Workspace;
 
