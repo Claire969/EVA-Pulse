@@ -85,6 +85,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         PauseCommand = new RelayCommand(Pause, () => _run == PulsatorRunState.Running);
         StopCommand = new RelayCommand(Stop, () => _run != PulsatorRunState.Stopped);
         RefreshAdapters();
+        LoadPresentation(floating: true, recalled: false, hidden: false, minimized: false); // default: its own window (dockable since r3)
     }
 
     public Guid InstanceId { get; }
