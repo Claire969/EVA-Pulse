@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using EvaPulse.Core.AccessPoints;
+using EvaPulse.Presentation.IpConfig;
 using EvaPulse.Presentation.Pulsator;
 using EvaPulse.Presentation.Tests.Support;
 using EvaPulse.Presentation.Workspace;

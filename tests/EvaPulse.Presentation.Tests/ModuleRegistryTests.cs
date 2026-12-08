@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using EvaPulse.Presentation.IpConfig;
 using EvaPulse.Presentation.Modules;
-using EvaPulse.Presentation.Probes;
+using EvaPulse.Presentation.Pulsator;
 using EvaPulse.Presentation.Tests.Support;
 using EvaPulse.Presentation.Workspace;
 
