@@ -93,10 +93,10 @@ $results = Join-Path $out 'TestResults'
 New-Item -ItemType Directory -Path $results | Out-Null
 $logs = @(Get-ChildItem $TestResults -File | Where-Object { $_.Extension -in '.trx', '.log' })
 $logs += @(Get-ChildItem $repo -File -Filter *.log)
-$replacements = [ordered]@{ $repo = '<source>' }
+$replacements = [ordered]@{ $repo = '[source]' }  # no angle brackets: the TRX files are XML
 foreach ($value in @($env:COMPUTERNAME, $env:USERNAME)) {
     if ($value -and $value.Length -ge 3) {
-        $replacements[$value] = '<runner>'
+        $replacements[$value] = '[runner]'
     }
 }
 
@@ -141,8 +141,8 @@ foreach ($file in 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
 }
 
 $builtAt = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss')
-$readme = (Get-Content (Join-Path $repo 'tools/delivery/README.template.md') -Raw).
-    Replace('{{NAME}}', $name).Replace('{{COMMIT}}', $commit).Replace('{{BUILT_AT}}', $builtAt)
+$template = Get-Content (Join-Path $repo 'tools/delivery/README.template.md') -Raw
+$readme = $template.Replace('{{NAME}}', $name).Replace('{{COMMIT}}', $commit).Replace('{{BUILT_AT}}', $builtAt)
 [IO.File]::WriteAllText((Join-Path $out 'README.md'), $readme, [Text.UTF8Encoding]::new($false))
 
 # ----- Checks: privacy, layout, no nested archives --------------------------------------------------------------
