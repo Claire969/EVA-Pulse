@@ -14,7 +14,23 @@ namespace EvaPulse.App.Controls;
 /// </summary>
 public sealed class EmissionHalo : FrameworkElement
 {
-    private static readonly Brush HaloBrush = CreateBrush();
+    private static Brush? _haloBrush;
+    private static int _haloVersion = -1;
+
+    /// <summary>r5.3: the halo in the active theme's accent (rebuilt only when the theme changes).</summary>
+    private static Brush HaloBrush
+    {
+        get
+        {
+            if (_haloBrush is null || _haloVersion != Palette.Version)
+            {
+                _haloBrush = CreateBrush();
+                _haloVersion = Palette.Version;
+            }
+
+            return _haloBrush;
+        }
+    }
     private static readonly Duration PulseDuration = new(TimeSpan.FromMilliseconds(160));
 
     public static readonly DependencyProperty EmissionsProperty = DependencyProperty.Register(
@@ -85,7 +101,8 @@ public sealed class EmissionHalo : FrameworkElement
 
     private static Brush CreateBrush()
     {
-        var brush = new RadialGradientBrush(Color.FromArgb(0xB0, 0x55, 0xCB, 0xD8), Color.FromArgb(0x00, 0x55, 0xCB, 0xD8));
+        var accent = Palette.AccentColor;
+        var brush = new RadialGradientBrush(Color.FromArgb(0xB0, accent.R, accent.G, accent.B), Color.FromArgb(0x00, accent.R, accent.G, accent.B));
         brush.Freeze();
         return brush;
     }

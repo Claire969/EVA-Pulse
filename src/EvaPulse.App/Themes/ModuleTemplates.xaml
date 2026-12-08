@@ -5,7 +5,8 @@
                     xmlns:ip="clr-namespace:EvaPulse.Presentation.IpConfig;assembly=EvaPulse.Presentation"
                     xmlns:probes="clr-namespace:EvaPulse.Presentation.Probes;assembly=EvaPulse.Presentation"
                     xmlns:pulsator="clr-namespace:EvaPulse.Presentation.Pulsator;assembly=EvaPulse.Presentation"
-                    xmlns:modules="clr-namespace:EvaPulse.Presentation.Modules;assembly=EvaPulse.Presentation">
+                    xmlns:modules="clr-namespace:EvaPulse.Presentation.Modules;assembly=EvaPulse.Presentation"
+                    xmlns:themes="clr-namespace:EvaPulse.Presentation.Themes;assembly=EvaPulse.Presentation">
     <!--
         6.5-r3: the one view template of each module type, used by every host (Workspace zones and module windows).
         A new module type adds its template here; the hosts need no change. A host may override a template locally only
@@ -27,5 +28,9 @@
     <!-- 6.5-r4: the Module Kit example (registry factory, generic path) -->
     <DataTemplate DataType="{x:Type modules:ModuleKitSampleViewModel}">
         <views:ModuleKitSampleView />
+    </DataTemplate>
+    <!-- r5.3: Theme Gallery (registry factory, generic path) -->
+    <DataTemplate DataType="{x:Type themes:ThemeGalleryViewModel}">
+        <views:ThemeGalleryView />
     </DataTemplate>
 </ResourceDictionary>

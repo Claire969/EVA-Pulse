@@ -45,7 +45,7 @@
                 Cursor="SizeAll" VerticalAlignment="Center" ToolTip="{Binding GripToolTip, RelativeSource={RelativeSource AncestorType=views:ModuleShellHeader}}"
                 AutomationProperties.Name="Move module" MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove">
             <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Grip}" StrokeThickness="2.2"
-                  Stroke="{StaticResource TextSecondaryBrush}" />
+                  Stroke="{DynamicResource TextSecondaryBrush}" />
         </Border>
         <views:ModuleHeaderActions x:Name="Actions" DockPanel.Dock="Right" VerticalAlignment="Center" />
         <ContentPresenter Margin="0,0,6,0" VerticalAlignment="Center"

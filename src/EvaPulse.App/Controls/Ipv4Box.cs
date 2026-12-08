@@ -51,14 +51,14 @@ public sealed class Ipv4Box : UserControl
                 Padding = new Thickness(0, 1, 0, 1),
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent,
-                Foreground = (Brush)FindResourceOrDefault("TextBrush", Brushes.White),
-                CaretBrush = (Brush)FindResourceOrDefault("CyanBrush", Brushes.Cyan),
                 FontFamily = new FontFamily("Cascadia Mono, Consolas"),
                 FontSize = 13,
                 TextAlignment = TextAlignment.Center,
                 Tag = i,
                 IsTabStop = i == 0,
             };
+            box.SetResourceReference(ForegroundProperty, "TextBrush"); // r5.3: follows the active theme
+            box.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "CyanBrush");
             AutomationProperties.SetName(box, $"Octet {i + 1}");
             box.PreviewTextInput += OnPreviewTextInput;
             box.PreviewKeyDown += OnPreviewKeyDown;
@@ -70,15 +70,16 @@ public sealed class Ipv4Box : UserControl
             row.Children.Add(box);
             if (i < 3)
             {
-                row.Children.Add(new TextBlock
+                var dot = new TextBlock
                 {
                     Text = ".",
                     FontFamily = new FontFamily("Cascadia Mono, Consolas"),
                     FontSize = 13,
                     VerticalAlignment = VerticalAlignment.Bottom,
-                    Foreground = (Brush)FindResourceOrDefault("TextSecondaryBrush", Brushes.Gray),
                     Margin = new Thickness(0, 0, 0, 2),
-                });
+                };
+                dot.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+                row.Children.Add(dot);
             }
         }
 
@@ -88,20 +89,20 @@ public sealed class Ipv4Box : UserControl
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(4, 0, 2, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)FindResourceOrDefault("ErrorBrush", Brushes.Red),
             Visibility = Visibility.Collapsed,
         };
+        _cue.SetResourceReference(TextBlock.ForegroundProperty, "ErrorBrush");
         row.Children.Add(_cue);
 
         // Subtle frame: only a bottom line, cyan while focused, red when the field is invalid.
         _frame = new Border
         {
             BorderThickness = new Thickness(0, 0, 0, 1),
-            BorderBrush = (Brush)FindResourceOrDefault("BorderBrush", Brushes.Gray),
             Padding = new Thickness(0),
             Child = row,
         };
         Content = _frame;
+        UpdateFrame();
         IsKeyboardFocusWithinChanged += (_, _) =>
         {
             UpdateFrame();
@@ -132,8 +133,6 @@ public sealed class Ipv4Box : UserControl
         last.SelectAll();
     }
 
-    private object FindResourceOrDefault(string key, object fallback) => TryFindResource(key) ?? Application.Current?.TryFindResource(key) ?? fallback;
-
     private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((Ipv4Box)d).ShowText((string?)e.NewValue);
 
     private static void OnErrorChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -152,9 +151,7 @@ public sealed class Ipv4Box : UserControl
     }
 
     private void UpdateFrame() =>
-        _frame.BorderBrush = (Brush)(ErrorText is not null
-            ? FindResourceOrDefault("ErrorBrush", Brushes.Red)
-            : IsKeyboardFocusWithin ? FindResourceOrDefault("CyanBrush", Brushes.Cyan) : FindResourceOrDefault("BorderBrush", Brushes.Gray));
+        _frame.SetResourceReference(Border.BorderBrushProperty, ErrorText is not null ? "ErrorBrush" : IsKeyboardFocusWithin ? "CyanBrush" : "BorderBrush");
 
     private void ShowText(string? text)
     {
@@ -214,7 +211,7 @@ public sealed class Ipv4Box : UserControl
     private void MarkOctet(TextBox box, bool judge)
     {
         var invalid = judge && Ipv4Octets.IsInvalidOctet(box.Text);
-        box.Foreground = (Brush)FindResourceOrDefault(invalid ? "ErrorBrush" : "TextBrush", invalid ? Brushes.Red : Brushes.White);
+        box.SetResourceReference(ForegroundProperty, invalid ? "ErrorBrush" : "TextBrush");
         box.TextDecorations = invalid ? TextDecorations.Underline : null; // non-colour cue
     }
 

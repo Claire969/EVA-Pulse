@@ -8,8 +8,8 @@
         Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
         WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight" ShowInTaskbar="True" ShowActivated="False"
         Topmost="{Binding IsShellTopmost, Mode=OneWay}"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
 
@@ -38,7 +38,7 @@
                     <Style x:Key="Figure" TargetType="TextBlock" BasedOn="{StaticResource Value}">
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsStale}" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource StaleBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource StaleBrush}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -53,7 +53,7 @@
                     </DockPanel>
                     <TextBlock Style="{StaticResource Label}" Margin="18,2,0,0" Text="{Binding Target}" ToolTip="{Binding Method}" />
                     <TextBlock Style="{StaticResource Label}" Margin="18,0,0,0" Text="{Binding Method}" FontSize="11" />
-                    <TextBlock Margin="18,4,0,0" Text="{Binding BindingWarning}" Foreground="{StaticResource WarningBrush}" FontSize="11"
+                    <TextBlock Margin="18,4,0,0" Text="{Binding BindingWarning}" Foreground="{DynamicResource WarningBrush}" FontSize="11"
                                TextWrapping="Wrap" Visibility="{Binding BindingWarning, Converter={StaticResource VisibleWhen}}" />
 
                     <!-- Current reading: never "0 ms" for a timeout -->
@@ -61,7 +61,7 @@
                                Foreground="{Binding CurrentKind, Converter={StaticResource StatusBrush}}"
                                AutomationProperties.Name="Current reading" />
                     <TextBlock Style="{StaticResource Label}" Text="{Binding Summary}" TextWrapping="Wrap" TextTrimming="None" />
-                    <TextBlock Margin="0,4,0,0" Text="{Binding StaleNote}" Foreground="{StaticResource StaleBrush}" FontStyle="Italic"
+                    <TextBlock Margin="0,4,0,0" Text="{Binding StaleNote}" Foreground="{DynamicResource StaleBrush}" FontStyle="Italic"
                                Visibility="{Binding StaleNote, Converter={StaticResource VisibleWhen}}" />
 
                     <!-- Rolling window -->
@@ -91,15 +91,15 @@
                     </UniformGrid>
                     <DockPanel Margin="0,6,0,0" Visibility="{Binding HasLocalErrors, Converter={StaticResource VisibleWhen}}"
                                ToolTip="Requests this computer could not send (no route, adapter down…). Not counted as network loss.">
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Foreground="{StaticResource WarningBrush}" Text="{Binding LocalErrors}" />
-                        <TextBlock Foreground="{StaticResource WarningBrush}" FontSize="12" Text="Local errors (not loss)" />
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Foreground="{DynamicResource WarningBrush}" Text="{Binding LocalErrors}" />
+                        <TextBlock Foreground="{DynamicResource WarningBrush}" FontSize="12" Text="Local errors (not loss)" />
                     </DockPanel>
                 </StackPanel>
             </Border>
         </DataTemplate>
     </Window.Resources>
 
-    <Border x:Name="Shell" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource BackgroundBrush}">
+    <Border x:Name="Shell" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource BackgroundBrush}">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />  <!-- Pulse Dock bar (both modes) -->
@@ -125,31 +125,31 @@
         <!-- ===== Notices: settings recovery, read-only file, adapter fallback… ===== -->
         <StackPanel Grid.Row="1">
             <!-- Phase 6.1 final: first-run manufacturer database (non-blocking; download only on request) -->
-            <Border Style="{StaticResource Card}" BorderBrush="{StaticResource CyanBrush}" Padding="10,6" DataContext="{Binding VendorData}"
+            <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource CyanBrush}" Padding="10,6" DataContext="{Binding VendorData}"
                     Visibility="{Binding IsBannerVisible, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Manufacturer database">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="_Not now" Command="{Binding DismissCommand}" VerticalAlignment="Center"
-                            ToolTip="Hide for this session (access points stay named Unknown AP; offered again at next start or from the Access Point ⋯ menu)" />
+                            ToolTip="Hide for this session (access points stay named Unknown AP; offered again at next start or from the WiFi Comms ⋯ menu)" />
                     <Button DockPanel.Dock="Right" Content="{Binding DownloadLabel}" Command="{Binding DownloadCommand}" VerticalAlignment="Center"
                             Style="{StaticResource PrimaryButton}" Visibility="{Binding CanDownload, Converter={StaticResource VisibleWhen}}"
                             ToolTip="Download the official IEEE public listings now (HTTPS GET only; no MAC address or BSSID is sent)" />
                     <StackPanel Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Title}" Foreground="{StaticResource CyanBrush}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource CyanBrush}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" TextTrimming="None" FontSize="12" />
-                        <TextBlock Text="{Binding ProgressText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                        <TextBlock Text="{Binding ProgressText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
                                    Visibility="{Binding ProgressText, Converter={StaticResource VisibleWhen}}" />
                     </StackPanel>
                 </DockPanel>
             </Border>
-            <Border Style="{StaticResource Card}" BorderBrush="{StaticResource WarningBrush}" Padding="10,6"
+            <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource WarningBrush}" Padding="10,6"
                     Visibility="{Binding AdapterNotice, Converter={StaticResource VisibleWhen}}">
-                <TextBlock Text="{Binding AdapterNotice}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" TextTrimming="None" />
+                <TextBlock Text="{Binding AdapterNotice}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" TextTrimming="None" />
             </Border>
             <ItemsControl ItemsSource="{Binding Notices}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource Card}" BorderBrush="{StaticResource WarningBrush}" Padding="10,6">
-                            <TextBlock Text="{Binding}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" TextTrimming="None" />
+                        <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource WarningBrush}" Padding="10,6">
+                            <TextBlock Text="{Binding}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" TextTrimming="None" />
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -187,14 +187,14 @@
             <!-- ===== G. Diagnosis ===== -->
             <Border Grid.Column="1" Style="{StaticResource Card}" BorderBrush="{Binding Banner.Kind, Converter={StaticResource StatusBrush}}">
                 <DockPanel>
-                    <Border DockPanel.Dock="Right" VerticalAlignment="Top" Padding="8,2" CornerRadius="4" Background="{StaticResource SecondaryBrush}">
-                        <TextBlock Text="{Binding Banner.CertaintyLabel}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <Border DockPanel.Dock="Right" VerticalAlignment="Top" Padding="8,2" CornerRadius="4" Background="{DynamicResource SecondaryBrush}">
+                        <TextBlock Text="{Binding Banner.CertaintyLabel}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </Border>
                     <StackPanel>
                         <TextBlock Style="{StaticResource SectionTitle}" Text="DIAGNOSIS" />
                         <TextBlock Text="{Binding Banner.Headline}" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{Binding Banner.Kind, Converter={StaticResource StatusBrush}}" />
-                        <TextBlock Margin="0,4,0,0" Text="{Binding Banner.Explanation}" Foreground="{StaticResource TextSecondaryBrush}"
+                        <TextBlock Margin="0,4,0,0" Text="{Binding Banner.Explanation}" Foreground="{DynamicResource TextSecondaryBrush}"
                                    TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
                 </DockPanel>
@@ -218,7 +218,7 @@
                                           Visibility="{Binding IsWifi, Converter={StaticResource VisibleWhen}}" />
                             <TextBlock Style="{StaticResource Label}" Text="The monitored adapter is not a Wi-Fi adapter."
                                        Visibility="{Binding IsWifi, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
-                            <TextBlock Margin="0,6,0,0" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" TextTrimming="None"
+                            <TextBlock Margin="0,6,0,0" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" TextTrimming="None"
                                        Text="Values marked 'estimated' are derived (e.g. RSSI from signal quality); '—' means Windows did not report it." />
                         </StackPanel>
                     </Border>
@@ -264,14 +264,14 @@
                             </ComboBox>
                             <TextBlock DockPanel.Dock="Right" Style="{StaticResource Label}" Margin="0,0,8,0" VerticalAlignment="Center" Text="History" />
                             <TextBlock Style="{StaticResource SectionTitle}" Margin="0,0,16,0" VerticalAlignment="Center" Text="LATENCY (ms)" />
-                            <CheckBox IsChecked="{Binding ShowGateway}" Foreground="{StaticResource CyanBrush}" Content="Gateway" />
-                            <CheckBox IsChecked="{Binding ShowInternet}" Foreground="{StaticResource GreenBrush}" Content="Internet" />
-                            <CheckBox IsChecked="{Binding ShowDns}" Foreground="{StaticResource PurpleBrush}" Content="DNS" />
+                            <CheckBox IsChecked="{Binding ShowGateway}" Foreground="{DynamicResource CyanBrush}" Content="Gateway" />
+                            <CheckBox IsChecked="{Binding ShowInternet}" Foreground="{DynamicResource GreenBrush}" Content="Internet" />
+                            <CheckBox IsChecked="{Binding ShowDns}" Foreground="{DynamicResource PurpleBrush}" Content="DNS" />
                         </DockPanel>
-                        <TextBlock DockPanel.Dock="Bottom" Margin="0,4,0,0" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="None" TextWrapping="Wrap">
-                            <Run Text="▮" Foreground="{StaticResource ErrorBrush}" /><Run Text=" loss / timeout (top)    " />
-                            <Run Text="▮" Foreground="{StaticResource WarningBrush}" /><Run Text=" DNS error answer (top) · local error, not loss (bottom)    " />
-                            <Run Text="┆" Foreground="{StaticResource TextSecondaryBrush}" /><Run Text=" new connection — lines never join across gaps" />
+                        <TextBlock DockPanel.Dock="Bottom" Margin="0,4,0,0" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="None" TextWrapping="Wrap">
+                            <Run Text="▮" Foreground="{DynamicResource ErrorBrush}" /><Run Text=" loss / timeout (top)    " />
+                            <Run Text="▮" Foreground="{DynamicResource WarningBrush}" /><Run Text=" DNS error answer (top) · local error, not loss (bottom)    " />
+                            <Run Text="┆" Foreground="{DynamicResource TextSecondaryBrush}" /><Run Text=" new connection — lines never join across gaps" />
                         </TextBlock>
                         <controls:LatencyChart Gateway="{Binding GatewaySeries}" Internet="{Binding InternetSeries}" Dns="{Binding DnsSeries}"
                                                Now="{Binding ChartNow}" History="{Binding ChartHistory}"
@@ -291,7 +291,7 @@
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
                                     <Setter Property="Padding" Value="2,1" />
-                                    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                                 </Style>
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
@@ -303,10 +303,10 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Style="{StaticResource Value}" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding Time}" />
+                                        <TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding Time}" />
                                         <TextBlock Grid.Column="1" FontSize="12" Text="{Binding Severity}" Foreground="{Binding Kind, Converter={StaticResource StatusBrush}}" />
                                         <TextBlock Grid.Column="2" FontSize="12" Text="{Binding Message}" TextWrapping="Wrap" TextTrimming="None" />
-                                        <TextBlock Grid.Column="3" Margin="8,0,0,0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding Repeat}" />
+                                        <TextBlock Grid.Column="3" Margin="8,0,0,0" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding Repeat}" />
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

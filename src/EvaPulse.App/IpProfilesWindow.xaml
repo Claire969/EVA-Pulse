@@ -5,20 +5,20 @@
         Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
         Width="820" Height="520" MinWidth="560" MinHeight="360"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
         UseLayoutRounding="True">
 
     <DockPanel Margin="12">
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,0,8"
                    Text="Named IPv4 / DNS configurations kept on this computer. A profile is never applied automatically: Load into draft only fills the instance's fields; its Apply then shows the exact target adapter, the before / after and the address check, and asks for confirmation. A profile can be limited to one adapter. No passwords are stored." />
-        <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource WarningBrush}" Margin="0,0,0,6" TextWrapping="Wrap" TextTrimming="None"
+        <TextBlock DockPanel.Dock="Top" Foreground="{DynamicResource WarningBrush}" Margin="0,0,0,6" TextWrapping="Wrap" TextTrimming="None"
                    Text="These profiles were saved by a newer version of EVA Pulse: changes are kept for this session only."
                    Visibility="{Binding IsReadOnly, Converter={StaticResource VisibleWhen}}" />
 
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Click="OnClose" Padding="14,4" />
-            <TextBlock Text="{Binding Message}" Foreground="{StaticResource CyanBrush}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" />
+            <TextBlock Text="{Binding Message}" Foreground="{DynamicResource CyanBrush}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" />
         </DockPanel>
 
         <Grid>
@@ -44,15 +44,15 @@
                             ToolTip="Limit the selected profile to the monitored adapter, or allow it on any adapter" />
                     <Button Content="_Delete" Command="{Binding DeleteCommand}" Padding="8,2" Margin="0,0,6,4" />
                 </WrapPanel>
-                <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Background="{StaticResource PanelBrush}"
-                         BorderBrush="{StaticResource BorderBrush}" Foreground="{StaticResource TextBrush}" AutomationProperties.Name="IP profiles"
+                <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Background="{DynamicResource PanelBrush}"
+                         BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="IP profiles"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="2,3">
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" TextTrimming="None" />
-                                <TextBlock Text="{Binding Binding}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" TextTrimming="None" />
+                                <TextBlock Text="{Binding Binding}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -75,14 +75,14 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Field}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding Field}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,10,0" />
                                     <TextBlock Grid.Column="1" Text="{Binding Before}" TextWrapping="Wrap" TextTrimming="None" FontSize="12" />
-                                    <TextBlock Grid.Column="2" Text="  →  " Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="  →  " Foreground="{DynamicResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="After" Grid.Column="3" Text="{Binding After}" TextWrapping="Wrap" TextTrimming="None" FontSize="12" />
                                 </Grid>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding Changed}" Value="True">
-                                        <Setter TargetName="After" Property="Foreground" Value="{StaticResource CyanBrush}" />
+                                        <Setter TargetName="After" Property="Foreground" Value="{DynamicResource CyanBrush}" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>

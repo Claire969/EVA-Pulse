@@ -12,15 +12,9 @@
         the full timeline arrives in m3). Opening or hiding this view sends nothing.
     -->
     <UserControl.Resources>
-        <SolidColorBrush x:Key="PulsePanel" Color="#101820" />
-        <SolidColorBrush x:Key="PulseTile" Color="#1B2733" />
-        <SolidColorBrush x:Key="PulseBorder" Color="#344454" />
-        <SolidColorBrush x:Key="SlotGateway" Color="#71D9A0" />
-        <SolidColorBrush x:Key="SlotUpstream" Color="#E8B45E" />
-        <SolidColorBrush x:Key="SlotInternet" Color="#55CBD8" />
         <Style x:Key="Small" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style x:Key="ChromeButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -43,8 +37,8 @@
                     <Button DockPanel.Dock="Right" Content="Edit" Command="{Binding EditCommand}" Padding="8,0"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Edit this probe"
                             Visibility="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
-                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding Label}" Foreground="{StaticResource TextBrush}" />
-                    <TextBlock Margin="8,2,0,0" FontSize="11" Text="{Binding StateText}" Foreground="{StaticResource TextSecondaryBrush}"
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding Label}" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Margin="8,2,0,0" FontSize="11" Text="{Binding StateText}" Foreground="{DynamicResource TextSecondaryBrush}"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding StateText}" />
                 </DockPanel>
                 <TextBlock Style="{StaticResource Small}">
@@ -64,13 +58,13 @@
                         <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                     </Grid.RowDefinitions>
                     <TextBlock Style="{StaticResource Small}" Margin="0,0,8,0" Text="Last" />
-                    <TextBlock Grid.Column="1" FontSize="14" FontWeight="SemiBold" Text="{Binding LastText}" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Grid.Column="1" FontSize="14" FontWeight="SemiBold" Text="{Binding LastText}" Foreground="{DynamicResource TextBrush}" />
                     <TextBlock Grid.Row="1" Style="{StaticResource Small}" Margin="0,0,8,0" Text="Min / avg / max" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" FontSize="11" Text="{Binding MinAvgMax}" Foreground="{StaticResource TextBrush}" ToolTip="Last 60 s" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" FontSize="11" Text="{Binding MinAvgMax}" Foreground="{DynamicResource TextBrush}" ToolTip="Last 60 s" />
                     <TextBlock Grid.Row="2" Style="{StaticResource Small}" Margin="0,0,8,0" Text="Jitter" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" FontSize="11" Text="{Binding Jitter}" Foreground="{StaticResource TextBrush}" ToolTip="Last 60 s" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" FontSize="11" Text="{Binding Jitter}" Foreground="{DynamicResource TextBrush}" ToolTip="Last 60 s" />
                     <TextBlock Grid.Row="3" Style="{StaticResource Small}" Margin="0,0,8,0" Text="Loss" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" FontSize="11" Text="{Binding RollingLoss}" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" FontSize="11" Text="{Binding RollingLoss}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding SessionLoss}" />
                 </Grid>
                 <TextBlock Style="{StaticResource Small}" Text="{Binding RouteText}"
@@ -78,7 +72,7 @@
 
                 <!-- Editor (Advanced view; an open edit is kept while the Simple view is shown) -->
                 <Grid Style="{StaticResource AdvancedOnly}">
-                <Border Margin="0,6,0,0" Padding="8" BorderBrush="{StaticResource PulseBorder}" BorderThickness="1" CornerRadius="5"
+                <Border Margin="0,6,0,0" Padding="8" BorderBrush="{DynamicResource PulseBorder}" BorderThickness="1" CornerRadius="5"
                         Visibility="{Binding IsEditing, Converter={StaticResource VisibleWhen}}">
                     <StackPanel>
                         <Grid>
@@ -97,7 +91,7 @@
                                      AutomationProperties.Name="Target address, empty for automatic" />
                             <TextBlock Grid.Row="2" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Protocol" />
                             <CheckBox Grid.Row="2" Grid.Column="1" Margin="0,4" IsChecked="{Binding EditDns}"
-                                      Content="DNS check (a real DNS query to the target as resolver — not a ping)" Foreground="{StaticResource TextBrush}" />
+                                      Content="DNS check (a real DNS query to the target as resolver — not a ping)" Foreground="{DynamicResource TextBrush}" />
                             <TextBlock Grid.Row="3" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Query name" />
                             <TextBox Grid.Row="3" Grid.Column="1" Margin="0,2" Text="{Binding EditQuery, UpdateSourceTrigger=PropertyChanged}"
                                      IsEnabled="{Binding EditDns}" AutomationProperties.Name="DNS query name" />
@@ -106,7 +100,7 @@
                             <TextBlock Grid.Row="5" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Cadence (ms)" />
                             <TextBox Grid.Row="5" Grid.Column="1" Margin="0,2" Text="{Binding EditInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Cadence in milliseconds" />
                         </Grid>
-                        <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Text="{Binding EditError}"
+                        <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Text="{Binding EditError}"
                                    Visibility="{Binding EditError, Converter={StaticResource VisibleWhen}}" />
                         <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
                             <Button Style="{StaticResource ChromeButton}" Content="Apply" Command="{Binding ApplyEditCommand}" />
@@ -120,15 +114,15 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="{StaticResource PulsePanel}" BorderBrush="{StaticResource PulseBorder}" BorderThickness="1" CornerRadius="8">
+    <Border Background="{DynamicResource PulsePanel}" BorderBrush="{DynamicResource PulseBorder}" BorderThickness="1" CornerRadius="8">
         <StackPanel Margin="10,6,10,10">
             <!-- 6.5-r2 ModuleShell header: grip, heartbeat icon, title | More (Play / Pause / Stop), Minimize, Pin, Close -->
             <views:ModuleShellHeader GripToolTip="Drag to move">
                 <views:ModuleShellHeader.Icon>
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Heartbeat}" Stroke="{StaticResource CyanBrush}" />
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Heartbeat}" Stroke="{DynamicResource CyanBrush}" />
                 </views:ModuleShellHeader.Icon>
                 <views:ModuleShellHeader.Heading>
-                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="PULSATOR" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="PULSATOR" Foreground="{DynamicResource TextBrush}" />
                 </views:ModuleShellHeader.Heading>
                 <views:ModuleShellHeader.ModuleMenu>
                     <ContextMenu>
@@ -163,13 +157,13 @@
             </TextBlock>
 
             <!-- Three probes -->
-            <Border Margin="0,8,0,0" Padding="8" Background="{StaticResource PulseTile}" CornerRadius="5" BorderBrush="{StaticResource SlotGateway}" BorderThickness="3,0,0,0">
+            <Border Margin="0,8,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotGateway}" BorderThickness="3,0,0,0">
                 <ContentPresenter Content="{Binding Gateway}" ContentTemplate="{StaticResource SlotCard}" />
             </Border>
-            <Border Margin="0,6,0,0" Padding="8" Background="{StaticResource PulseTile}" CornerRadius="5" BorderBrush="{StaticResource SlotUpstream}" BorderThickness="3,0,0,0">
+            <Border Margin="0,6,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotUpstream}" BorderThickness="3,0,0,0">
                 <ContentPresenter Content="{Binding Upstream}" ContentTemplate="{StaticResource SlotCard}" />
             </Border>
-            <Border Margin="0,6,0,0" Padding="8" Background="{StaticResource PulseTile}" CornerRadius="5" BorderBrush="{StaticResource SlotInternet}" BorderThickness="3,0,0,0">
+            <Border Margin="0,6,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotInternet}" BorderThickness="3,0,0,0">
                 <ContentPresenter Content="{Binding Internet}" ContentTemplate="{StaticResource SlotCard}" />
             </Border>
 
@@ -181,7 +175,7 @@
                            Text="Latency (ms) · green gateway · amber upstream · cyan Internet · up to 15 min kept in memory" />
             </DockPanel>
             <controls:LatencyChart Height="170" Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
-                                   GatewayBrush="{StaticResource SlotGateway}" DnsBrush="{StaticResource SlotUpstream}" InternetBrush="{StaticResource SlotInternet}"
+                                   GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
                                    GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
                                    InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}" History="{Binding History}"
                                    EmptyText="Press Play to start this Pulsator" AutomationProperties.Name="Pulsator latency chart" />

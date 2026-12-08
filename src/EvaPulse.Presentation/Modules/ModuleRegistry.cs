@@ -107,6 +107,12 @@ public sealed record ModuleServices
 
     /// <summary>Asks the user (true: confirmed).</summary>
     public Func<string, bool> Confirm { get; init; } = _ => false;
+
+    /// <summary>r5.3: the application's theme service (the Theme Gallery uses it; any module may read the active theme).</summary>
+    public EvaPulse.Presentation.Themes.ThemeService? Themes { get; init; }
+
+    /// <summary>r5.3: user-chosen theme files (import / export dialogs).</summary>
+    public EvaPulse.Presentation.Themes.IThemeFiles? ThemeFiles { get; init; }
 }
 
 /// <summary>What a factory receives: the instance identity, shared services and the module's own saved state (or null).</summary>

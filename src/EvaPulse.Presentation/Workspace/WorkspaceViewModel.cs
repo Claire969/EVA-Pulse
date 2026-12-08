@@ -291,7 +291,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         var tiles = new List<ModuleTile> { new(accessPoint.Id, accessPoint.Title, () => Show(accessPoint.Id, null)) };
         if (ipModules)
         {
-            IpTile = new ModuleTile(WorkspaceLayout.IpConfigurationModuleId, "IP Configuration", () => AddIpRequested?.Invoke(this, null)) { IsAvailable = true };
+            IpTile = new ModuleTile(WorkspaceLayout.IpConfigurationModuleId, "IP Navigator", () => AddIpRequested?.Invoke(this, null)) { IsAvailable = true };
             tiles.Add(IpTile);
         }
 

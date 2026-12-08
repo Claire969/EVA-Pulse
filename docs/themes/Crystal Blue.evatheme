@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "Crystal Blue",
+  "author": "Clearcomputing",
+  "colors": {
+    "background": "#BBD9EB",
+    "surface": "#E5F3FA",
+    "border": "#97BED6",
+    "accent": "#327FA8",
+    "foreground": "#194A6B",
+    "secondary": "#3A6380",
+    "healthy": "#278665",
+    "warning": "#8A5A10",
+    "error": "#A93442",
+    "inset": "#EEF7FC",
+    "muted": "#5F7F94",
+    "series3": "#6A4AA8",
+    "band24": "#6F8FA5"
+  },
+  "appearance": {
+    "surfaceOpacity": 0.9,
+    "cornerRadius": 8,
+    "density": 1,
+    "instrumentStroke": 5,
+    "glowIntensity": 0.25,
+    "motionIntensity": 1
+  }
+}

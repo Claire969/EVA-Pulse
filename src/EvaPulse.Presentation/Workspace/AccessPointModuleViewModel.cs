@@ -310,7 +310,7 @@ public sealed partial class AccessPointModuleViewModel : HostedModule
 
     public override string TypeId => WorkspaceLayout.AccessPointModuleId;
 
-    public override string Title => "Access Point";
+    public override string Title => "WiFi Comms"; // r5.3 display name (type id "accessPoint" unchanged)
 
     public RelayCommand BeginRenameCommand { get; }
 

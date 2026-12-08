@@ -2,42 +2,15 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
     <!--
-        r5.2 — semantic design tokens of the Upper Deck theme (default dark), used by the Simple instruments and the new
-        controls through DynamicResource, so a later Theme Engine (r5.3) can swap them without touching views or logic.
+        r5.2 — shared styles of the Simple instruments. r5.3 — their colour and geometry tokens come from the applied
+        theme (Upper Deck by default); views reference them through DynamicResource.
         Status colours (healthy / warning / error) are semantic and never reused as chart series identities.
     -->
-    <Color x:Key="Deck.BackgroundColor">#101820</Color>
-    <Color x:Key="Deck.SurfaceColor">#1B2733</Color>
-    <Color x:Key="Deck.InsetColor">#0C131B</Color>
-    <Color x:Key="Deck.BorderColor">#344454</Color>
-    <Color x:Key="Deck.AccentColor">#55CBD8</Color>
-    <Color x:Key="Deck.ForegroundColor">#F3F7FA</Color>
-    <Color x:Key="Deck.SecondaryColor">#A8BACB</Color>
-    <Color x:Key="Status.HealthyColor">#71D9A0</Color>
-    <Color x:Key="Status.WarningColor">#E8B45E</Color>
-    <Color x:Key="Status.ErrorColor">#E85D68</Color>
-
-    <SolidColorBrush x:Key="Deck.Background" Color="{StaticResource Deck.BackgroundColor}" />
-    <SolidColorBrush x:Key="Deck.Surface" Color="{StaticResource Deck.SurfaceColor}" />
-    <SolidColorBrush x:Key="Deck.Inset" Color="{StaticResource Deck.InsetColor}" />
-    <SolidColorBrush x:Key="Deck.Border" Color="{StaticResource Deck.BorderColor}" />
-    <SolidColorBrush x:Key="Deck.Accent" Color="{StaticResource Deck.AccentColor}" />
-    <SolidColorBrush x:Key="Deck.Foreground" Color="{StaticResource Deck.ForegroundColor}" />
-    <SolidColorBrush x:Key="Deck.Secondary" Color="{StaticResource Deck.SecondaryColor}" />
-    <SolidColorBrush x:Key="Status.Healthy" Color="{StaticResource Status.HealthyColor}" />
-    <SolidColorBrush x:Key="Status.Warning" Color="{StaticResource Status.WarningColor}" />
-    <SolidColorBrush x:Key="Status.Error" Color="{StaticResource Status.ErrorColor}" />
-    <!-- Instrument track: the border colour, muted -->
-    <SolidColorBrush x:Key="Instrument.Track" Color="{StaticResource Deck.BorderColor}" Opacity="0.55" />
-
+    <!-- r5.3: colours, radius, spacing, arc thickness, glow and motion intensity are defined by the applied theme
+         (ThemeResources); only theme-independent type sizes stay here. -->
     <!-- Geometry and type (DIPs) -->
-    <sys:Double x:Key="Instrument.ArcThickness">6</sys:Double>
     <sys:Double x:Key="Instrument.ValueSize">34</sys:Double>
     <sys:Double x:Key="Instrument.CaptionSize">11</sys:Double>
-    <CornerRadius x:Key="Radius.Inset">6</CornerRadius>
-    <Thickness x:Key="Spacing.Inset">10,8</Thickness>
-    <!-- Animation intensity 0 (none) … 1 (full); the system's reduced-motion setting always wins -->
-    <sys:Double x:Key="Motion.Intensity">1</sys:Double>
 
     <Style x:Key="Simple.Caption" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource Instrument.CaptionSize}" />

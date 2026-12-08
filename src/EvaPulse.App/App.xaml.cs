@@ -114,9 +114,13 @@ public partial class App : Application
             PlayApChangeSound = () => System.Media.SystemSounds.Asterisk.Play(),
             Confirm = message => MessageBox.Show(message, "EVA Pulse — Confirm", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+            ThemeFiles = new EvaPulse.App.Themes.WpfThemeFiles(), // r5.3: import / export dialogs
         };
 
+        // r5.3: the theme dictionary is in place before any view is created (Upper Deck), then the saved theme is applied.
+        Resources.MergedDictionaries.Insert(0, EvaPulse.App.Themes.ThemeResources.Build(EvaPulse.Presentation.Themes.OfficialThemes.UpperDeck));
         _viewModel = new MainViewModel(services, loaded, selection);
+        _viewModel.Themes.Attach(new EvaPulse.App.Themes.WpfThemeApplier(this));
         _window = new MainWindow(_viewModel);
         var shell = _window;
         _host = new ModuleWindowHost(_viewModel, Dispatcher, shell.DockBounds, shell.WorkAreaOf); // Phase 6.3.2: compact placement

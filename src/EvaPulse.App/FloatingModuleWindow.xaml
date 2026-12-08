@@ -12,8 +12,8 @@
         Width="340" MinWidth="320" MaxWidth="900" MinHeight="120"
         SizeToContent="Height"
         Topmost="{Binding IsPinned}" ShowInTaskbar="True" ResizeMode="CanResize"
-        Background="{StaticResource PanelBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource PanelBrush}"
+        Foreground="{DynamicResource TextBrush}"
         UseLayoutRounding="True">
     <!--
         Phase 6.2 UI refinement: the window IS the module. No Windows title bar: WindowChrome turns the module header

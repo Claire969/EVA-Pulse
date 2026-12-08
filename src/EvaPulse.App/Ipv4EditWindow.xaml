@@ -5,14 +5,14 @@
         Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
         Width="760" Height="720" MinWidth="560" MinHeight="480"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
         UseLayoutRounding="True">
 
     <Window.Resources>
         <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,4,10,4" />
         </Style>
@@ -22,13 +22,13 @@
             <Setter Property="FontSize" Value="13" />
         </Style>
         <DataTemplate x:Key="ErrorLine">
-            <TextBlock Text="{Binding}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
+            <TextBlock Text="{Binding}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
         </DataTemplate>
         <DataTemplate x:Key="WarningLine">
-            <TextBlock Text="{Binding}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
+            <TextBlock Text="{Binding}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
         </DataTemplate>
         <DataTemplate x:Key="NoteLine">
-            <TextBlock Text="{Binding}" Foreground="{StaticResource CyanBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
+            <TextBlock Text="{Binding}" Foreground="{DynamicResource CyanBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,1" />
         </DataTemplate>
     </Window.Resources>
 
@@ -38,13 +38,13 @@
             <StackPanel>
                 <TextBlock Style="{StaticResource Label}" Text="TARGET ADAPTER (fixed for this dialog)" FontSize="10" />
                 <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding TargetText}" TextWrapping="Wrap" TextTrimming="None" />
-                <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}">
+                <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
                     <Run Text="{Binding TargetState, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding TargetGuid, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" />
                 </TextBlock>
                 <TextBlock Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap" TextTrimming="None">
-                    <Run Text="Now: " Foreground="{StaticResource TextSecondaryBrush}" /><Run Text="{Binding CurrentText, Mode=OneWay}" />
+                    <Run Text="Now: " Foreground="{DynamicResource TextSecondaryBrush}" /><Run Text="{Binding CurrentText, Mode=OneWay}" />
                 </TextBlock>
-                <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding Ipv6Note}" />
+                <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding Ipv6Note}" />
             </StackPanel>
         </Border>
 
@@ -77,12 +77,12 @@
                             <Button Content="_Check address" Command="{Binding CheckAddressCommand}" Padding="8,2" VerticalAlignment="Center"
                                     ToolTip="Best effort: one ARP request on the current link (never a scan). No answer does not prove the address is free." />
                         </StackPanel>
-                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding CheckText}"
+                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding CheckText}"
                                    TextWrapping="Wrap" TextTrimming="None" Visibility="{Binding CheckText, Converter={StaticResource VisibleWhen}}" />
                         <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Subnet mask or prefix" />
                         <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding PrefixText, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.Name="Subnet mask or prefix" ToolTip="255.255.255.0, /24 or 24" />
-                        <TextBlock Grid.Row="2" Grid.Column="2" Margin="8,0,0,0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                        <TextBlock Grid.Row="2" Grid.Column="2" Margin="8,0,0,0" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
                                    Text="{Binding SubnetText}" TextWrapping="Wrap" TextTrimming="None" />
                         <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Default gateway" />
                         <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding GatewayText, UpdateSourceTrigger=PropertyChanged}"
@@ -112,7 +112,7 @@
                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource FieldLabel}" Text="Profile name" />
                         <TextBox Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" AutomationProperties.Name="Profile name" />
                     </DockPanel>
-                    <TextBlock FontSize="11" Foreground="{StaticResource CyanBrush}" Text="{Binding ProfileText}" TextWrapping="Wrap" TextTrimming="None"
+                    <TextBlock FontSize="11" Foreground="{DynamicResource CyanBrush}" Text="{Binding ProfileText}" TextWrapping="Wrap" TextTrimming="None"
                                Visibility="{Binding ProfileText, Converter={StaticResource VisibleWhen}}" />
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
@@ -134,14 +134,14 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Field}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding Field}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0" />
                                     <TextBlock Grid.Column="1" Text="{Binding Before}" TextWrapping="Wrap" TextTrimming="None" />
-                                    <TextBlock Grid.Column="2" Text="  →  " Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="  →  " Foreground="{DynamicResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="After" Grid.Column="3" Text="{Binding After}" TextWrapping="Wrap" TextTrimming="None" />
                                 </Grid>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding Changed}" Value="True">
-                                        <Setter TargetName="After" Property="Foreground" Value="{StaticResource CyanBrush}" />
+                                        <Setter TargetName="After" Property="Foreground" Value="{DynamicResource CyanBrush}" />
                                         <Setter TargetName="After" Property="FontWeight" Value="SemiBold" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
@@ -154,13 +154,13 @@
                     <Border Margin="0,8,0,0" Padding="8,4" CornerRadius="6" BorderThickness="1" Visibility="{Binding ConflictText, Converter={StaticResource VisibleWhen}}">
                         <Border.Style>
                             <Style TargetType="Border">
-                                <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ConflictBlocks}" Value="True">
-                                        <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding NeedsConflictAck}" Value="True">
-                                        <Setter Property="BorderBrush" Value="{StaticResource WarningBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -203,7 +203,7 @@
                                Visibility="{Binding AfterText, Converter={StaticResource VisibleWhen}}" />
                     <TextBlock Text="{Binding AfterText}" TextWrapping="Wrap" TextTrimming="None" Visibility="{Binding AfterText, Converter={StaticResource VisibleWhen}}" />
                     <TextBlock Margin="0,8,0,0" Style="{StaticResource Label}" Text="STEPS" FontSize="10" Visibility="{Binding StepsText, Converter={StaticResource VisibleWhen}}" />
-                    <TextBox Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource TextBrush}"
+                    <TextBox Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextBrush}"
                              FontFamily="Cascadia Mono, Consolas" FontSize="11" TextWrapping="Wrap" Text="{Binding StepsText, Mode=OneWay}"
                              Visibility="{Binding StepsText, Converter={StaticResource VisibleWhen}}" />
                     <Button HorizontalAlignment="Right" Margin="0,12,0,0" Content="Close" Command="{Binding CloseCommand}" Padding="14,4" IsDefault="True" />

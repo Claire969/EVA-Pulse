@@ -6,7 +6,7 @@
         Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
         Width="880" Height="560" MinWidth="620" MinHeight="360"
         ShowInTaskbar="True" WindowStartupLocation="CenterScreen"
-        Background="#101820" Foreground="{StaticResource TextBrush}" UseLayoutRounding="True"
+        Background="{DynamicResource Deck.Background}" Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True"
         AutomationProperties.Name="Probe Manager — Pulse Core">
     <!--
         Phase 6.4.1 — Probe Manager (DataContext: ProbeMonitorViewModel). One reusable non-modal window. Every actual
@@ -15,12 +15,9 @@
         are attributions of shared sends: neither is a packet count.
     -->
     <Window.Resources>
-        <SolidColorBrush x:Key="ProbeTile" Color="#1B2733" />
-        <SolidColorBrush x:Key="ProbeBorder" Color="#344454" />
-        <SolidColorBrush x:Key="ProbeCyan" Color="#55CBD8" />
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="Margin" Value="0,4,10,0" />
         </Style>
         <Style x:Key="Value" TargetType="TextBlock">
@@ -35,11 +32,11 @@
         <DockPanel DockPanel.Dock="Top">
             <Button DockPanel.Dock="Right" Content="{Binding PauseAllLabel}" Command="{Binding TogglePauseAllCommand}" Padding="10,3"
                     ToolTip="Global pause: no recurring probe is sent. Resume clears only the global pause (suspended streams and paused consumers stay so)." />
-            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{StaticResource ProbeCyan}" VerticalAlignment="Center" />
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{DynamicResource ProbeCyan}" VerticalAlignment="Center" />
             <StackPanel Margin="8,0">
                 <TextBlock FontSize="14" FontWeight="SemiBold" Text="PROBE MANAGER" />
-                <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding EngineText}" />
-                <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding SummaryText}" />
+                <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding EngineText}" />
+                <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding SummaryText}" />
             </StackPanel>
         </DockPanel>
 
@@ -63,13 +60,13 @@
             </Grid.ColumnDefinitions>
 
             <!-- Streams (virtualized; same row objects across updates: stable order and selection) -->
-            <ListBox ItemsSource="{Binding FilteredRows}" SelectedItem="{Binding Selected}" Background="Transparent" BorderBrush="{StaticResource ProbeBorder}"
+            <ListBox ItemsSource="{Binding FilteredRows}" SelectedItem="{Binding Selected}" Background="Transparent" BorderBrush="{DynamicResource ProbeBorder}"
                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     AutomationProperties.Name="Probe streams" Foreground="{StaticResource TextBrush}">
+                     AutomationProperties.Name="Probe streams" Foreground="{DynamicResource TextBrush}">
                 <!-- fix3: readable rows on the dark panel (default ListBoxItem colours were dark-on-dark) -->
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
-                        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                         <Setter Property="Background" Value="Transparent" />
                         <Setter Property="Padding" Value="4,2" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -82,14 +79,14 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Row" Property="Background" Value="#1B2733" />
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Deck.Surface}" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Row" Property="Background" Value="#273645" />
-                                            <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource ProbeCyan}" />
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Deck.Hover}" />
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource ProbeCyan}" />
                                         </Trigger>
                                         <Trigger Property="IsKeyboardFocused" Value="True">
-                                            <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource ProbeCyan}" />
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource ProbeCyan}" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -102,13 +99,13 @@
                         <DockPanel Margin="2,3" AutomationProperties.Name="{Binding AccessibleName}">
                             <Grid DockPanel.Dock="Left" Width="22" Height="22" VerticalAlignment="Center">
                                 <controls:EmissionHalo Emissions="{Binding Emissions}" IsRecentlyActive="{Binding IsRecentlyActive}" />
-                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{StaticResource ProbeCyan}" StrokeThickness="1.3"
+                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{DynamicResource ProbeCyan}" StrokeThickness="1.3"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Grid>
                             <TextBlock DockPanel.Dock="Right" Margin="6,0,2,0" FontSize="11" VerticalAlignment="Center" Text="{Binding LastResult}" />
                             <StackPanel Margin="6,0,0,0">
                                 <TextBlock FontSize="12" Text="{Binding Target}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis">
+                                <TextBlock FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding Protocol, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Interface, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding StateText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding ConsumerText, Mode=OneWay}" />
                                 </TextBlock>
                             </StackPanel>
@@ -119,9 +116,9 @@
 
             <!-- Details of the selected stream -->
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
-                <Border Background="{StaticResource ProbeTile}" CornerRadius="6" Padding="12" DataContext="{Binding Selected}">
+                <Border Background="{DynamicResource ProbeTile}" CornerRadius="6" Padding="12" DataContext="{Binding Selected}">
                     <StackPanel>
-                        <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Text="Select a stream to see its details and consumers."
+                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Text="Select a stream to see its details and consumers."
                                    Visibility="{Binding Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
                         <StackPanel Visibility="{Binding Converter={StaticResource VisibleWhen}}">
                             <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding Target}" TextWrapping="Wrap" />
@@ -161,19 +158,19 @@
                             <Button Margin="0,10,0,0" HorizontalAlignment="Left" Padding="10,3" Content="{Binding SuspendLabel}" Command="{Binding ToggleSuspendCommand}"
                                     ToolTip="Suspends this shared stream for every consumer listed below (they stay subscribed). Resume never clears a global pause or a consumer's own pause." />
 
-                            <TextBlock Margin="0,14,0,4" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Text="CONSUMERS (samples are attributions of shared sends, not packets)" />
+                            <TextBlock Margin="0,14,0,4" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Text="CONSUMERS (samples are attributions of shared sends, not packets)" />
                             <ItemsControl ItemsSource="{Binding Consumers}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Margin="0,3" Padding="8,6" BorderBrush="{StaticResource ProbeBorder}" BorderThickness="1" CornerRadius="5">
+                                        <Border Margin="0,3" Padding="8,6" BorderBrush="{DynamicResource ProbeBorder}" BorderThickness="1" CornerRadius="5">
                                             <DockPanel>
                                                 <Button DockPanel.Dock="Right" VerticalAlignment="Top" Padding="8,2" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}"
                                                         ToolTip="Pauses only this consumer (it stays subscribed; the shared stream continues for the others)." />
                                                 <StackPanel>
                                                     <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Name}" />
-                                                    <TextBlock FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding ConsumerId}" />
+                                                    <TextBlock FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding ConsumerId}" />
                                                     <TextBlock FontSize="11" Text="{Binding Purpose}" TextWrapping="Wrap" />
-                                                    <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap">
+                                                    <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap">
                                                         <Run Text="{Binding RequestedInterval, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Policy, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RouteRequirement, Mode=OneWay}" />
                                                     </TextBlock>
                                                     <TextBlock FontSize="11" TextWrapping="Wrap">

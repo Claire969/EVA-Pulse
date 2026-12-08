@@ -235,9 +235,15 @@ public sealed class LauncherItem : ObservableObject
 
     public bool IsClosed => Placement == ModulePlacement.Closed;
 
+    /// <summary>r5.3: the module is visibly shown now (Dock icon in the accent colour; hidden / closed: neutral).</summary>
+    public bool IsShown => Module is { IsVisiblyPresented: true };
+
+    /// <summary>r5.3: prefix of IP Navigator titles ("IP Navigator — Wi-Fi"); the adapter name is the short label.</summary>
+    public const string IpTitlePrefix = "IP Navigator — ";
+
     /// <summary>Phase 6.2.2-a2: short tile label ("Access Point", or the interface name of an IP instance).</summary>
-    public string ShortLabel => IsAccessPoint ? "Access Point"
-        : Title.StartsWith("IP — ", StringComparison.Ordinal) ? Title["IP — ".Length..]
+    public string ShortLabel => IsAccessPoint ? "WiFi Comms"
+        : Title.StartsWith(IpTitlePrefix, StringComparison.Ordinal) ? Title[IpTitlePrefix.Length..]
         : "IP";
 
     public ModulePlacement Placement { get => _placement; private set => SetProperty(ref _placement, value); }
@@ -283,6 +289,7 @@ public sealed class LauncherItem : ObservableObject
             _ => "Closed",
         };
         OnPropertyChanged(nameof(IsClosed));
+        OnPropertyChanged(nameof(IsShown));
         OnPropertyChanged(nameof(ToolTip));
         OnPropertyChanged(nameof(AutomationName));
         CloseCommand.RaiseCanExecuteChanged();
@@ -365,14 +372,14 @@ public sealed class LauncherViewModel : ObservableObject
             var open = IpItems.Where(i => i.Module is not null).ToList();
             if (open.Count == 0)
             {
-                return "IP Configuration, none open";
+                return "IP Navigator, none open";
             }
 
             var parts = new[] { (ModulePlacement.Visible, "window"), (ModulePlacement.Docked, "docked"), (ModulePlacement.Minimized, "minimized"), (ModulePlacement.Hidden, "hidden") }
                 .Select(p => (Count: open.Count(i => i.Placement == p.Item1), Name: p.Item2))
                 .Where(p => p.Count > 0)
                 .Select(p => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{p.Count} {p.Name}"));
-            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"IP Configuration, {open.Count} open, {IpVisibleCount} shown: {string.Join(", ", parts)}");
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"IP Navigator, {open.Count} open, {IpVisibleCount} shown: {string.Join(", ", parts)}");
         }
     }
 
@@ -478,7 +485,7 @@ public sealed class LauncherViewModel : ObservableObject
                 && !_main.IpInstances.Any(i => string.Equals(i.AdapterId, adapterId, StringComparison.OrdinalIgnoreCase)))
             {
                 var kind = AdapterIcons.Classify(info);
-                wanted.Add(("closed:" + adapterId.ToUpperInvariant(), WorkspaceLayout.IpConfigurationModuleId, null, "IP — " + info.Name, ModulePlacement.Closed, adapterId,
+                wanted.Add(("closed:" + adapterId.ToUpperInvariant(), WorkspaceLayout.IpConfigurationModuleId, null, IpTitlePrefix + info.Name, ModulePlacement.Closed, adapterId,
                     AdapterIcons.IconKey(kind), AdapterIcons.TypeLabel(kind)));
             }
         }

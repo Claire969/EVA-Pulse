@@ -55,8 +55,8 @@ public abstract class SignalVisual : FrameworkElement
 
     protected bool HasValue => Value.HasValue;
 
-    /// <summary>Fixed signal segments (same thresholds as the view model).</summary>
-    protected static readonly (double From, double To, SolidColorBrush Brush)[] Segments =
+    /// <summary>Fixed signal segments (same thresholds as the view model), in the active theme's status colours.</summary>
+    protected static (double From, double To, SolidColorBrush Brush)[] Segments =>
     [
         (0, AccessPointModuleViewModel.FairQuality, Palette.Error),
         (AccessPointModuleViewModel.FairQuality, AccessPointModuleViewModel.GoodQuality, Palette.Warning),

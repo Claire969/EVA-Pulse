@@ -6,7 +6,7 @@
              xmlns:views="clr-namespace:EvaPulse.App.Views"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              MinWidth="200" VerticalAlignment="Top"
-             AutomationProperties.Name="Access Point module">
+             AutomationProperties.Name="WiFi Comms module">
 
     <UserControl.Resources>
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -19,16 +19,16 @@
         </Style>
         <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
     </UserControl.Resources>
 
-    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
         <StackPanel>
             <!-- Read cycle: fills toward the next Wi-Fi read; colour shows waiting / reading / error / stale -->
             <Grid x:Name="ReadStrip" Height="3" Margin="8,0" ToolTip="{Binding ReadStateText}" ClipToBounds="True">
-                <Border Background="{StaticResource SecondaryBrush}" />
-                <Border x:Name="ReadFill" HorizontalAlignment="Left" Width="0" Background="{StaticResource CyanBrush}" />
+                <Border Background="{DynamicResource SecondaryBrush}" />
+                <Border x:Name="ReadFill" HorizontalAlignment="Left" Width="0" Background="{DynamicResource CyanBrush}" />
             </Grid>
 
             <StackPanel Margin="10,4,10,8">
@@ -36,7 +36,7 @@
                      More: history, display, Wi-Fi refresh, sound, names, then the common Dock / Detach and Move to zone. -->
                 <views:ModuleShellHeader>
                     <views:ModuleShellHeader.Icon>
-                        <Path Style="{StaticResource IconPath}" Stroke="{StaticResource CyanBrush}"
+                        <Path Style="{StaticResource IconPath}" Stroke="{DynamicResource CyanBrush}"
                               Data="{StaticResource Icon.Wifi}" ToolTip="Wi-Fi access point" AutomationProperties.Name="Wi-Fi access point" />
                     </views:ModuleShellHeader.Icon>
                     <views:ModuleShellHeader.Heading>
@@ -70,19 +70,19 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshSourcesCommand}" />
                     <ComboBox MinWidth="150" ItemsSource="{Binding SourceChoices}" SelectedValuePath="AdapterId" DisplayMemberPath="Label"
                               SelectedValue="{Binding SourceAdapterId}" ToolTip="{Binding SourceText}"
-                              AutomationProperties.Name="Wi-Fi adapter read by the Access Point" />
+                              AutomationProperties.Name="Wi-Fi adapter read by WiFi Comms" />
                 </DockPanel>
                 <TextBlock Style="{StaticResource Small}" Margin="0,2,0,0" Text="{Binding SourceText}" TextTrimming="CharacterEllipsis"
                            ToolTip="Adapter actually read" />
 
                 <!-- AP change notice (5 s) -->
-                <Border Margin="0,6,0,0" Padding="8,4" CornerRadius="6" Background="#1D3A45" BorderBrush="{StaticResource CyanBrush}" BorderThickness="1"
+                <Border Margin="0,6,0,0" Padding="8,4" CornerRadius="6" Background="{DynamicResource Deck.Notice}" BorderBrush="{DynamicResource CyanBrush}" BorderThickness="1"
                         Visibility="{Binding Notification, Converter={StaticResource VisibleWhen}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="✕" Command="{Binding DismissNotificationCommand}"
                                 AutomationProperties.Name="Dismiss notification" />
                         <StackPanel>
-                            <TextBlock Text="{Binding Notification}" Foreground="{StaticResource CyanBrush}" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Notification}" Foreground="{DynamicResource CyanBrush}" FontWeight="SemiBold"
                                        TextWrapping="Wrap" TextTrimming="None" />
                             <TextBlock Style="{StaticResource Small}" Text="{Binding NotificationTime}" />
                         </StackPanel>
@@ -149,7 +149,7 @@
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding QualityText}" Foreground="{Binding Level, Converter={StaticResource SignalBrush}}" />
                             <TextBlock Margin="8,0,0,0" FontSize="13" VerticalAlignment="Bottom" Text="{Binding RssiText}" ToolTip="{Binding RssiNote}" />
-                            <TextBlock Margin="4,0,0,1" FontSize="10" VerticalAlignment="Bottom" Foreground="{StaticResource WarningBrush}" Text="{Binding RssiBadge}"
+                            <TextBlock Margin="4,0,0,1" FontSize="10" VerticalAlignment="Bottom" Foreground="{DynamicResource WarningBrush}" Text="{Binding RssiBadge}"
                                        Visibility="{Binding RssiBadge, Converter={StaticResource VisibleWhen}}" />
                         </StackPanel>
                         <controls:SignalBar Value="{Binding Quality}" Height="12" VerticalAlignment="Center" AutomationProperties.Name="Signal quality bar" />
@@ -157,14 +157,14 @@
                     <StackPanel Margin="0,4,0,0" Visibility="{Binding IsGauge, Converter={StaticResource VisibleWhen}}">
                         <controls:SignalGauge x:Name="Gauge" Value="{Binding Quality}" Caption="{Binding RssiText}" Width="200" Height="180"
                                               HorizontalAlignment="Center" AutomationProperties.Name="Signal quality gauge" />
-                        <TextBlock HorizontalAlignment="Center" FontSize="10" Foreground="{StaticResource WarningBrush}" Text="RSSI estimated from signal quality"
+                        <TextBlock HorizontalAlignment="Center" FontSize="10" Foreground="{DynamicResource WarningBrush}" Text="RSSI estimated from signal quality"
                                    Visibility="{Binding RssiBadge, Converter={StaticResource VisibleWhen}}" />
                     </StackPanel>
 
                     <!-- Band / channel and AP changes on one line -->
                     <DockPanel Margin="0,6,0,0">
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Small}" ToolTip="Changes of connected BSSID seen in this session (first association not counted)">
-                            <Run Text="AP changes " /><Run Text="{Binding ApChangesText, Mode=OneWay}" Foreground="{StaticResource TextBrush}" />
+                            <Run Text="AP changes " /><Run Text="{Binding ApChangesText, Mode=OneWay}" Foreground="{DynamicResource TextBrush}" />
                         </TextBlock>
                         <Border DockPanel.Dock="Left" Margin="0,0,6,0" Padding="5,0" CornerRadius="3" VerticalAlignment="Center"
                                 Background="{Binding Band, Converter={StaticResource BandBrush}}"
@@ -177,7 +177,7 @@
                     </DockPanel>
 
                     <!-- Details on demand -->
-                    <Expander x:Name="Details" Margin="0,6,0,0" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Header="Details">
+                    <Expander x:Name="Details" Margin="0,6,0,0" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Header="Details">
                         <Grid Margin="4,4,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="84" />
@@ -193,20 +193,20 @@
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" FontSize="10" Content="Copy" Click="OnCopyBssid"
                                         AutomationProperties.Name="Copy BSSID" />
                                 <TextBox Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" VerticalAlignment="Center"
-                                         Foreground="{StaticResource TextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Text="{Binding Bssid, Mode=OneWay}"
+                                         Foreground="{DynamicResource TextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Text="{Binding Bssid, Mode=OneWay}"
                                          AutomationProperties.Name="BSSID" />
                             </DockPanel>
                             <TextBlock Grid.Row="2" Style="{StaticResource Small}" Text="Automatic name" />
                             <TextBlock Grid.Row="2" Grid.Column="1" FontSize="11" Text="{Binding AutomaticName}" />
                             <TextBlock Grid.Row="3" Style="{StaticResource Small}" Text="RSSI" />
                             <TextBlock Grid.Row="3" Grid.Column="1" FontSize="11" TextWrapping="Wrap" TextTrimming="None">
-                                <Run Text="{Binding RssiText, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding RssiNote, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <Run Text="{Binding RssiText, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding RssiNote, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </TextBlock>
                             <TextBlock Grid.Row="6" Style="{StaticResource Small}" Text="Signal changed" VerticalAlignment="Top" />
                             <TextBlock Grid.Row="6" Grid.Column="1" FontSize="11" TextWrapping="Wrap" TextTrimming="None"
                                        ToolTip="{x:Static workspace:AccessPointModuleViewModel.SignalSourceNote}">
                                 <Run Text="% at " /><Run Text="{Binding QualityChangedText, Mode=OneWay}" /><Run Text=" · dBm at " /><Run Text="{Binding RssiChangedText, Mode=OneWay}" />
-                                <LineBreak /><Run Text="{x:Static workspace:AccessPointModuleViewModel.SignalSourceNote}" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <LineBreak /><Run Text="{x:Static workspace:AccessPointModuleViewModel.SignalSourceNote}" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </TextBlock>
                             <TextBlock Grid.Row="4" Style="{StaticResource Small}" Text="Last AP change" />
                             <TextBlock Grid.Row="4" Grid.Column="1" FontSize="11" Text="{Binding LastChangeText}" />

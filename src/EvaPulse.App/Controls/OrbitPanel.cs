@@ -33,8 +33,16 @@ public sealed class OrbitPanel : Panel
 
     public OrbitPanel()
     {
-        Loaded += (_, _) => SyncRotation();
-        Unloaded += (_, _) => SyncRotation();
+        Loaded += (_, _) =>
+        {
+            Palette.Changed += OnThemeChanged; // r5.3: the theme's motion intensity
+            SyncRotation();
+        };
+        Unloaded += (_, _) =>
+        {
+            Palette.Changed -= OnThemeChanged;
+            SyncRotation();
+        };
         IsVisibleChanged += (_, _) => SyncRotation();
     }
 
@@ -108,9 +116,25 @@ public sealed class OrbitPanel : Panel
         return finalSize;
     }
 
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        if (_running)
+        {
+            Rotates = false; // restart at the new theme's pace
+            Rotates = true;
+        }
+        else
+        {
+            SyncRotation();
+        }
+    }
+
+    /// <summary>The active theme's motion intensity (0 = still … 1).</summary>
+    private double Motion => TryFindResource("Motion.Intensity") is double m ? Math.Clamp(m, 0, 1) : 1;
+
     private void SyncRotation()
     {
-        var run = Rotates && IsLoaded && IsVisible && EmissionHalo.AnimationsEnabled;
+        var run = Rotates && IsLoaded && IsVisible && EmissionHalo.AnimationsEnabled && Motion > 0;
         if (run == _running)
         {
             return;
@@ -120,7 +144,7 @@ public sealed class OrbitPanel : Panel
         var from = Angle % 360;
         if (run)
         {
-            var turn = new DoubleAnimation(from, from + 360, TimeSpan.FromSeconds(Math.Max(10, SecondsPerTurn)))
+            var turn = new DoubleAnimation(from, from + 360, TimeSpan.FromSeconds(Math.Max(10, SecondsPerTurn) / Math.Max(0.25, Motion)))
             {
                 RepeatBehavior = RepeatBehavior.Forever,
             };

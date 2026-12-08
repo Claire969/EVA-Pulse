@@ -195,3 +195,17 @@ public static class ModuleStateVersion
         return node;
     }
 }
+
+/// <summary>r5.3 — the Simple / Advanced state of all open modules that offer both views.</summary>
+public enum GlobalModeState
+{
+    /// <summary>No open module offers both views.</summary>
+    None,
+
+    Simple,
+
+    Advanced,
+
+    /// <summary>Some Simple, some Advanced.</summary>
+    Mixed,
+}

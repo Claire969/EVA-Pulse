@@ -26,8 +26,8 @@ public sealed record ParsedConfiguration(MonitoringSettings Settings, WorkspaceL
         {
             $"Configuration saved on {created}.",
             string.Create(CultureInfo.InvariantCulture, $"Monitoring: internet target {Settings.InternetTarget}, ping every {Settings.IcmpInterval.TotalMilliseconds:0} ms, DNS every {Settings.DnsInterval.TotalMilliseconds:0} ms."),
-            string.Create(CultureInfo.InvariantCulture, $"Access Point: {(Workspace.AccessPointStyle == SignalStyle.Gauge ? "gauge" : "bar")}, Wi-Fi read every {Workspace.AccessPointRefreshSeconds} s, sound {(Workspace.AccessPointSound ? "on" : "off")}."),
-            string.Create(CultureInfo.InvariantCulture, $"IP Configuration: {Workspace.IpInstances.Count + Workspace.ClosedIpInstances.Count} remembered interface placement(s)."),
+            string.Create(CultureInfo.InvariantCulture, $"WiFi Comms: {(Workspace.AccessPointStyle == SignalStyle.Gauge ? "gauge" : "bar")}, Wi-Fi read every {Workspace.AccessPointRefreshSeconds} s, sound {(Workspace.AccessPointSound ? "on" : "off")}."),
+            string.Create(CultureInfo.InvariantCulture, $"IP Navigator: {Workspace.IpInstances.Count + Workspace.ClosedIpInstances.Count} remembered interface placement(s)."),
             $"Start-up: {(Desktop.StartWithWorkspace ? "with" : "without")} Pulse Workspace; restore previous session {(Desktop.RestoreSession ? "on" : "off")}; restore saved layout {(Desktop.RestoreLayout ? "on" : "off")}.",
             "Access point names, IP profiles and DHCP history are not part of this file and are kept as they are.",
             "Nothing is applied to Windows network settings and no network test is started.",
