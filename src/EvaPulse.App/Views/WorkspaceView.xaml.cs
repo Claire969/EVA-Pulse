@@ -190,9 +190,13 @@ public partial class WorkspaceView : UserControl
             return;
         }
 
-        var (width, height) = vm.RequiredAreaSize;
+        // r5.1 (BUG-06): only the width keeps a content minimum (horizontal clipping is never acceptable). The height
+        // follows the viewport: content that does not fit scrolls inside its zone, and a zone that needs more first
+        // borrows from an adjacent empty zone (WorkspaceViewModel local adaptation) — the whole area never grows because
+        // a widget's details were opened.
+        var (width, _) = vm.RequiredAreaSize;
         Area.MinWidth = Math.Max(0, width);
-        Area.MinHeight = Math.Max(0, height);
+        Area.MinHeight = 0;
         vm.SetAreaSize(Area.ActualWidth, Area.ActualHeight);
     }
 

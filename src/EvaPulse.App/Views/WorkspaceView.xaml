@@ -28,8 +28,9 @@
         </Style>
 
         <Style x:Key="ZoneScroll" TargetType="ScrollViewer">
-            <!-- Phase 6.3.1: no visible bar inside zones; wheel, keyboard and focus (BringIntoView) still scroll -->
-            <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
+            <!-- r5.1 (UX-03): a zone whose content does not fit (no adjacent empty zone to borrow from) shows its own
+                 scroll bar only then; the whole Workspace never scrolls because of one widget -->
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
             <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
             <Setter Property="Focusable" Value="False" />
         </Style>

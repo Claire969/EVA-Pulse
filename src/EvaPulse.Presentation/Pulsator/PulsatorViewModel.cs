@@ -107,6 +107,9 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
     protected override WidgetMetrics DeclaredMetrics => new(360, 300, 520, 520);
 
+    /// <summary>r5.1 (UX-02): the chart uses extra height; the width is free.</summary>
+    public override ModuleSizing Sizing { get; } = new(StretchHeight: true);
+
     public ObservableCollection<PulsatorSlotViewModel> Slots { get; } = [];
 
     public ObservableCollection<NetworkAdapterInfo> AdapterChoices { get; } = [];

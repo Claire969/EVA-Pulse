@@ -34,6 +34,20 @@ public enum ModulePlacement
 public sealed record WidgetMetrics(double MinWidth, double MinHeight, double PreferredWidth, double PreferredHeight);
 
 /// <summary>
+/// r5.1 (BUG-05 / UX-02) — how a module's own window may be resized, per axis. Fit-content height: the window height
+/// always follows the content (a manual resize snaps back; expanding / collapsing details re-fits it), within the work
+/// area (the content scrolls when taller). Stretch height: the content uses extra height (a chart). Width: the user's,
+/// up to <see cref="MaxContentWidth"/> when the content has a useful maximum.
+/// </summary>
+/// <param name="StretchHeight">The content fills extra height usefully.</param>
+/// <param name="MaxContentWidth">Widest useful content (DIPs), or null for no maximum.</param>
+public sealed record ModuleSizing(bool StretchHeight = false, double? MaxContentWidth = null)
+{
+    /// <summary>Fit-content height, free width.</summary>
+    public static ModuleSizing Default { get; } = new();
+}
+
+/// <summary>
 /// Phase 6.2.2 — common lifecycle of an instrument (Access Point, IP Configuration, later modules): one view model
 /// and one live instance per logical module whatever its placement. Docked ⇄ floating ⇄ minimised never recreate it;
 /// only Close releases it. The standard header binds to these commands in this order:
@@ -400,6 +414,9 @@ public abstract class HostedModule : ObservableObject, IWorkspaceModule
 
     /// <summary>Phase 6.4.1: whether Dock / Move to are offered (menus bind to it).</summary>
     public bool CanDock => SupportsDocking;
+
+    /// <summary>r5.1 (UX-02): window sizing policy of this module type (default: height follows the content).</summary>
+    public virtual ModuleSizing Sizing => ModuleSizing.Default;
 
     private WidgetMetrics? _metrics;
 

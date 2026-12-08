@@ -37,9 +37,10 @@ public partial class FloatingModuleWindow : Window
         DataContext = viewModel;
         _saveTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => SaveBounds(), Dispatcher);
         _saveTimer.Stop();
+        ApplySizing();
         Place(viewModel.Bounds);
         LocationChanged += (_, _) => { FitToWorkArea(); ScheduleSave(); };
-        SizeChanged += (_, _) => { FitToWorkArea(); ScheduleSave(); };
+        SizeChanged += (_, _) => { KeepContentHeight(); FitToWorkArea(); ScheduleSave(); };
         StateChanged += OnStateChanged;
         DpiChanged += (_, _) => Dispatcher.InvokeAsync(FitToWorkArea, DispatcherPriority.Loaded);
         _viewModel.PropertyChanged += OnViewModelChanged;
@@ -160,6 +161,50 @@ public partial class FloatingModuleWindow : Window
         }
     }
 
+    /// <summary>r5.1 (UX-02): the module's per-axis policy — useful maximum width; content-fit or stretch height.</summary>
+    private void ApplySizing()
+    {
+        var sizing = _viewModel.Sizing;
+        if (sizing.MaxContentWidth is { } cap)
+        {
+            MaxWidth = Math.Max(MinWidth, cap + ContentFrameWidth);
+        }
+
+        if (sizing.StretchHeight)
+        {
+            MinHeight = Math.Max(MinHeight, _viewModel.Metrics.MinHeight);
+        }
+    }
+
+    /// <summary>Window frame and the content scroll bar around a module's view (DIPs).</summary>
+    private const double ContentFrameWidth = 24;
+
+    /// <summary>
+    /// r5.1 (BUG-05): a content-fit module's height snaps back to its content after a manual resize (WPF switches
+    /// SizeToContent off when the user drags an edge): no empty backdrop below it, no clipping. Deferred, so it never
+    /// re-enters the layout pass; a change that keeps SizeToContent on does nothing (no loop).
+    /// </summary>
+    private void KeepContentHeight()
+    {
+        if (_viewModel.Sizing.StretchHeight || SizeToContent == SizeToContent.Height || WindowState != WindowState.Normal || _refitPending)
+        {
+            return;
+        }
+
+        _refitPending = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            _refitPending = false;
+            if (!_closed && WindowState == WindowState.Normal)
+            {
+                SizeToContent = SizeToContent.Height;
+                FitToWorkArea();
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    private bool _refitPending;
+
     /// <summary>Restores the saved position and width only if they are still on a visible screen (monitor removed, DPI change).</summary>
     private void Place(WindowBounds? bounds)
     {
@@ -168,7 +213,12 @@ public partial class FloatingModuleWindow : Window
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = b.Left;
             Top = b.Top;
-            Width = Math.Max(MinWidth, b.Width);
+            Width = Math.Clamp(b.Width, MinWidth, Math.Max(MinWidth, MaxWidth));
+            if (_viewModel.Sizing.StretchHeight && b.Height >= MinHeight)
+            {
+                SizeToContent = SizeToContent.Manual; // r5.1: a stretch-height module keeps the height the user gave it
+                Height = b.Height;
+            }
         }
         else
         {

@@ -252,6 +252,9 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
     /// <summary>Phase 6.3.1: header, selector + monitoring control and editor rows stay usable from 300 DIPs (a5 MinWidth); natural 420.</summary>
     protected override WidgetMetrics DeclaredMetrics => new(300, 180, 420, 260);
 
+    /// <summary>r5.1 (UX-02): height follows the content (compact or details); no use for more than 420 DIPs of width.</summary>
+    public override ModuleSizing Sizing { get; } = new(MaxContentWidth: 420);
+
     /// <summary>Docks this instance (if floating) and asks the workspace to move it to <paramref name="zone"/>.</summary>
     protected override void MoveToCore(DockZone zone)
     {

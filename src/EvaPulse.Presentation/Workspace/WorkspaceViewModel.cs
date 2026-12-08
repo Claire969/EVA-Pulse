@@ -675,6 +675,7 @@ public sealed class WorkspaceViewModel : ObservableObject
                 _undo.Clear();
                 Tool = LayoutTool.Resize;
                 LayoutMessage = value ? EditHint : null;
+                SyncGeometry(); // r5.1: the base layout is shown (and edited) while editing
                 RaiseEditCommands();
                 RaiseZones();
             }
@@ -752,7 +753,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     public WorkspaceLayout Layout => _layout;
 
     /// <summary>Topology shown (Phase 6.3.1: a drag only moves a ghost; the topology changes at the release).</summary>
-    public DockTopology Topology => _layout.Topology;
+    public DockTopology Topology => _effective ?? _layout.Topology;
 
     /// <summary>True while a module is being dragged: empty zones are shown as drop targets.</summary>
     public bool IsPlacing
@@ -1025,6 +1026,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         var limits = Limits(baseline);
         var range = baseline.LegalRange(separatorId, limits) ?? (separator.Position, separator.Position);
         _resizing = new ResizeState(separatorId, separator.Axis, separator.Position, range.Min, range.Max, limits, baseline);
+        SyncGeometry(); // r5.1: a drag edits the base: the temporary adaptation is put aside meanwhile
         _mergeTargetId = null;
         _alignPartnerId = null;
         MergePreview = null;
@@ -1119,6 +1121,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         Ghost = null;
         if (!commit || state.Baseline != _layout.Topology)
         {
+            SyncGeometry(); // r5.1: back to the adapted geometry over the unchanged base
             return; // cancelled, or the layout changed meanwhile: nothing is applied
         }
 
@@ -1129,12 +1132,17 @@ public sealed class WorkspaceViewModel : ObservableObject
                 Commit(merged);
                 LayoutMessage = "Separators merged; the widgets of the removed zone moved to the merged zone. Undo restores the zones.";
             }
+            else
+            {
+                SyncGeometry();
+            }
 
             return;
         }
 
         if (ghost is not { Merge: false } g)
         {
+            SyncGeometry();
             return;
         }
 
@@ -1161,6 +1169,10 @@ public sealed class WorkspaceViewModel : ObservableObject
         if (moved != state.Baseline)
         {
             Commit(moved);
+        }
+        else
+        {
+            SyncGeometry(); // r5.1: nothing changed: the adapted geometry comes back
         }
     }
 
@@ -1423,6 +1435,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         OnPropertyChanged(nameof(AreaWidth));
         OnPropertyChanged(nameof(AreaHeight));
         OnPropertyChanged(nameof(IsOverflowing));
+        SyncGeometry(); // r5.1: the adaptation depends on the viewport size
     }
 
     /// <summary>Widgets docked in a zone, in stack order (from the layout, not from the view).</summary>
@@ -1447,8 +1460,142 @@ public sealed class WorkspaceViewModel : ObservableObject
             return (EmptyZoneDips, EmptyZoneDips);
         }
 
+        // r5.1 (BUG-03 / BUG-06): the useful minimum is what one widget needs in its current state (measured content at
+        // its minimum width, with its own chrome) plus the zone chrome: stacked widgets scroll inside their zone, so
+        // their sum is a wish (see ZoneWantedHeightDips), never a hard minimum that blocks separators or grows the area.
         return (widgets.Max(w => w.MinWidth) + ZoneChromeWidth,
-            widgets.Sum(w => w.MinHeight) + (StackSpacing * widgets.Count) + ZoneChromeHeight);
+            widgets.Max(w => w.MinHeight) + StackSpacing + ZoneChromeHeight);
+    }
+
+    /// <summary>
+    /// r5.1: height a zone would like in order to show every docked widget completely, stacked (DIPs); the local
+    /// adaptation borrows up to this from an adjacent empty zone. Empty zone: its structural minimum.
+    /// </summary>
+    public double ZoneWantedHeightDips(DockZone zone)
+    {
+        var widgets = DockedIn(zone).Select(m => m.Metrics).ToList();
+        return widgets.Count == 0
+            ? EmptyZoneDips
+            : widgets.Sum(w => w.MinHeight) + (StackSpacing * widgets.Count) + ZoneChromeHeight;
+    }
+
+    // ----- r5.1: local adaptive geometry (BUG-06) ---------------------------------------------------------------
+    //
+    // The saved layout (_layout.Topology) is the user's base. The topology shown may differ temporarily: when a zone's
+    // widgets need more height than the zone has (AP Details opened), the zone borrows height from a directly adjacent
+    // EMPTY zone by moving the one separator between them — only when that separator borders exactly these two zones,
+    // is not welded, and every other zone rectangle and separator segment stays exactly the same. The borrowed space is
+    // given back as soon as it is no longer needed (base unchanged, nothing saved). No donor: geometry unchanged, the
+    // zone scrolls locally. Suspended while the layout is being edited or a separator dragged (edits apply to the base).
+
+    private DockTopology? _effective;
+
+    /// <summary>r5.1: the temporary adapted topology shown instead of the base, or null when none.</summary>
+    public DockTopology? AdaptedTopology => _effective;
+
+    private DockTopology? ComputeAdaptation()
+    {
+        var baseTopology = _layout.Topology;
+        if (AreaWidth <= 0 || AreaHeight <= 0 || IsEditingLayout || _resizing is not null)
+        {
+            return null;
+        }
+
+        var current = baseTopology;
+        var used = new HashSet<DockZone>();
+        foreach (var area in baseTopology.Zones)
+        {
+            if (used.Contains(area.Zone) || !DockedIn(area.Zone).Any())
+            {
+                continue;
+            }
+
+            var rect = current.RectOf(area.Zone)!.Value;
+            var missing = (ZoneWantedHeightDips(area.Zone) - (rect.Height * AreaHeight)) / AreaHeight;
+            if (missing <= 0.5 / AreaHeight)
+            {
+                continue;
+            }
+
+            if (Borrow(current, area.Zone, missing) is { } borrowed)
+            {
+                current = borrowed.Topology;
+                used.Add(area.Zone);
+                used.Add(borrowed.Donor);
+            }
+        }
+
+        return current == baseTopology ? null : current;
+    }
+
+    /// <summary>Moves one separator so that <paramref name="zone"/> grows into a directly adjacent empty zone.</summary>
+    private (DockTopology Topology, DockZone Donor)? Borrow(DockTopology topology, DockZone zone, double missing)
+    {
+        var rect = topology.RectOf(zone)!.Value;
+        var welded = topology.Junctions().Where(j => j.IsAligned).SelectMany(j => new[] { j.ThroughId, j.LowId, j.HighId }).ToHashSet();
+        foreach (var separator in topology.Separators.Where(s => s.Axis == SeparatorAxis.Horizontal && !welded.Contains(s.Id)))
+        {
+            var (low, high) = topology.ZonesBeside(separator.Id);
+            if (low.Count != 1 || high.Count != 1)
+            {
+                continue; // the separator borders other zones too: moving it would change them
+            }
+
+            var below = low[0].Zone == zone;
+            if (!below && high[0].Zone != zone)
+            {
+                continue;
+            }
+
+            var donor = below ? high[0] : low[0];
+            if (DockedIn(donor.Zone).Any() || Math.Abs(donor.Rect.X - rect.X) > 1e-6 || Math.Abs(donor.Rect.Width - rect.Width) > 1e-6)
+            {
+                continue; // occupied, or not the same column: not a local boundary
+            }
+
+            var spare = donor.Rect.Height - (EmptyZoneDips / AreaHeight);
+            var delta = Math.Min(missing, spare);
+            if (delta <= 1e-4)
+            {
+                continue;
+            }
+
+            var target = separator.Position + (below ? delta : -delta);
+            var moved = topology.Move(separator.Id, target);
+            if (moved == topology || !OnlyChanged(topology, moved, zone, donor.Zone, separator.Id))
+            {
+                continue;
+            }
+
+            return (moved, donor.Zone);
+        }
+
+        return null;
+    }
+
+    /// <summary>Every zone rectangle and separator segment other than the two zones and the moved separator is identical.</summary>
+    private static bool OnlyChanged(DockTopology before, DockTopology after, DockZone a, DockZone b, int separatorId)
+    {
+        if (before.Zones.Count != after.Zones.Count)
+        {
+            return false;
+        }
+
+        foreach (var zone in before.Zones.Where(z => z.Zone != a && z.Zone != b))
+        {
+            if (after.RectOf(zone.Zone) is not { } r || !Same(r, zone.Rect))
+            {
+                return false;
+            }
+        }
+
+        var afterSegments = after.Segments().ToDictionary(x => x.Separator.Id);
+        return before.Segments().Where(x => x.Separator.Id != separatorId).All(x =>
+            afterSegments.TryGetValue(x.Separator.Id, out var y)
+            && Math.Abs(x.Start - y.Start) < 1e-6 && Math.Abs(x.End - y.End) < 1e-6 && Math.Abs(x.Separator.Position - y.Separator.Position) < 1e-6);
+
+        static bool Same(ZoneRect x, ZoneRect y) =>
+            Math.Abs(x.X - y.X) < 1e-6 && Math.Abs(x.Y - y.Y) < 1e-6 && Math.Abs(x.Width - y.Width) < 1e-6 && Math.Abs(x.Height - y.Height) < 1e-6;
     }
 
     /// <summary>Preferred size of a zone across a separator (share), or null for an empty zone or unknown area.</summary>
@@ -1511,6 +1658,7 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     private void OnMetricsChanged(object? sender, EventArgs e)
     {
+        SyncGeometry(); // r5.1: content grew or shrank: borrow or give back space locally
         OnPropertyChanged(nameof(RequiredAreaSize));
         OnPropertyChanged(nameof(IsOverflowing));
     }
@@ -1604,6 +1752,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// </summary>
     private void SyncGeometry()
     {
+        _effective = ComputeAdaptation(); // r5.1: temporary local adaptation over the saved base (never saved)
         var topology = Topology;
         for (var i = Zones.Count - 1; i >= 0; i--)
         {
