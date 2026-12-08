@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    EVA Pulse core: models, monitoring logic, statistics, diagnostics.
+    Must stay free of WPF and Windows-specific APIs so it can be unit tested anywhere.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>EvaPulse.Core</RootNamespace>
+    <AssemblyName>EvaPulse.Core</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Missing XML comments on internal plumbing should not break the build. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EvaPulse.Core.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,57 @@
+<UserControl x:Class="EvaPulse.App.Views.ModuleHeaderActions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+             Focusable="False" KeyboardNavigation.TabNavigation="Continue">
+    <!--
+        Phase 6.2.2-a5: the four universal title-bar actions of the AP and IP widgets (DataContext = HostedModule), in
+        the order More (⋯), Minimize, Pin, Close. Dock / Detach and every secondary command live in the More menu. Vector icons, English tooltips after ~1.5 s, accessible names,
+        clickable inside a floating window's caption. Floating-only actions are disabled while docked (tooltip says why).
+    -->
+    <UserControl.Resources>
+        <Style x:Key="HeaderIcon" TargetType="Button" BasedOn="{StaticResource VectorIconButton}">
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel Orientation="Horizontal">
+        <!-- Phase 6.2.2-a5: More (⋯) opens the module's menu (secondary commands, Dock / Detach, settings) -->
+        <Button x:Name="SettingsButton" Style="{StaticResource HeaderIcon}" Command="{Binding SettingsCommand}"
+                ToolTip="More actions (details, Dock / Detach, settings…)" AutomationProperties.Name="More actions">
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.More}" StrokeThickness="2.4" />
+        </Button>
+        <Button Style="{StaticResource HeaderIcon}" Command="{Binding MinimizeCommand}" ToolTip="{Binding MinimizeToolTip}"
+                AutomationProperties.Name="Minimize window">
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Minimize}" />
+        </Button>
+        <Button Command="{Binding PinCommand}" ToolTip="{Binding PinToolTip}">
+            <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource HeaderIcon}">
+                    <Setter Property="AutomationProperties.Name" Value="Pin window on top" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                            <Setter Property="AutomationProperties.Name" Value="Unpin window (pinned on top)" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Button.Style>
+            <Path>
+                <Path.Style>
+                    <Style TargetType="Path" BasedOn="{StaticResource IconPath}">
+                        <Setter Property="Data" Value="{StaticResource Icon.Pin}" />
+                        <Style.Triggers>
+                            <!-- Pinned: filled pin (shape, not colour only) -->
+                            <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Path.Style>
+            </Path>
+        </Button>
+        <Button Style="{StaticResource HeaderIcon}" Command="{Binding CloseCommand}"
+                ToolTip="Close this module (its own tasks stop; settings and placement are kept for the next opening)"
+                AutomationProperties.Name="Close module">
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Close}" />
+        </Button>
+    </StackPanel>
+</UserControl>

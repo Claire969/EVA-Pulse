@@ -1,0 +1,194 @@
+<Window x:Class="EvaPulse.App.ProbeManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:EvaPulse.App.Controls"
+        Title="EVA Pulse — Probe Manager"
+        Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
+        Width="880" Height="560" MinWidth="620" MinHeight="360"
+        ShowInTaskbar="True" WindowStartupLocation="CenterScreen"
+        Background="#101820" Foreground="{StaticResource TextBrush}" UseLayoutRounding="True"
+        AutomationProperties.Name="Probe Manager — Pulse Core">
+    <!--
+        Phase 6.4.1 — Probe Manager (DataContext: ProbeMonitorViewModel). One reusable non-modal window. Every actual
+        stream (active, waiting, suspended, paused, refused, faulted) with its consumers; filters; pause / suspend /
+        consumer pause through the existing Pulse Core API. Dispatches are attempted probe operations, consumer samples
+        are attributions of shared sends: neither is a packet count.
+    -->
+    <Window.Resources>
+        <SolidColorBrush x:Key="ProbeTile" Color="#1B2733" />
+        <SolidColorBrush x:Key="ProbeBorder" Color="#344454" />
+        <SolidColorBrush x:Key="ProbeCyan" Color="#55CBD8" />
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Margin" Value="0,4,10,0" />
+        </Style>
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="12">
+        <!-- Top: engine summary and global action -->
+        <DockPanel DockPanel.Dock="Top">
+            <Button DockPanel.Dock="Right" Content="{Binding PauseAllLabel}" Command="{Binding TogglePauseAllCommand}" Padding="10,3"
+                    ToolTip="Global pause: no recurring probe is sent. Resume clears only the global pause (suspended streams and paused consumers stay so)." />
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{StaticResource ProbeCyan}" VerticalAlignment="Center" />
+            <StackPanel Margin="8,0">
+                <TextBlock FontSize="14" FontWeight="SemiBold" Text="PROBE MANAGER" />
+                <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding EngineText}" />
+                <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding SummaryText}" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Filters -->
+        <WrapPanel DockPanel.Dock="Top" Margin="0,10,0,8">
+            <TextBlock Style="{StaticResource Label}" Text="Search" VerticalAlignment="Center" />
+            <TextBox Width="180" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search target, interface or consumer" />
+            <TextBlock Style="{StaticResource Label}" Margin="12,4,6,0" Text="Protocol" VerticalAlignment="Center" />
+            <ComboBox Width="80" ItemsSource="{Binding ProtocolChoices}" SelectedItem="{Binding ProtocolFilter}" AutomationProperties.Name="Protocol filter" />
+            <TextBlock Style="{StaticResource Label}" Margin="12,4,6,0" Text="Interface" VerticalAlignment="Center" />
+            <ComboBox Width="140" ItemsSource="{Binding InterfaceChoices}" SelectedItem="{Binding InterfaceFilter}" AutomationProperties.Name="Interface filter" />
+            <TextBlock Style="{StaticResource Label}" Margin="12,4,6,0" Text="State" VerticalAlignment="Center" />
+            <ComboBox Width="120" ItemsSource="{Binding StateChoices}" SelectedItem="{Binding StateFilter}" AutomationProperties.Name="State filter" />
+        </WrapPanel>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" MinWidth="280" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="4*" MinWidth="280" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Streams (virtualized; same row objects across updates: stable order and selection) -->
+            <ListBox ItemsSource="{Binding FilteredRows}" SelectedItem="{Binding Selected}" Background="Transparent" BorderBrush="{StaticResource ProbeBorder}"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="Probe streams" Foreground="{StaticResource TextBrush}">
+                <!-- fix3: readable rows on the dark panel (default ListBoxItem colours were dark-on-dark) -->
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Padding" Value="4,2" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Row" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"
+                                            CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="#1B2733" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="#273645" />
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource ProbeCyan}" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource ProbeCyan}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="2,3" AutomationProperties.Name="{Binding AccessibleName}">
+                            <Grid DockPanel.Dock="Left" Width="22" Height="22" VerticalAlignment="Center">
+                                <controls:EmissionHalo Emissions="{Binding Emissions}" IsRecentlyActive="{Binding IsRecentlyActive}" />
+                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Satellite}" Stroke="{StaticResource ProbeCyan}" StrokeThickness="1.3"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock DockPanel.Dock="Right" Margin="6,0,2,0" FontSize="11" VerticalAlignment="Center" Text="{Binding LastResult}" />
+                            <StackPanel Margin="6,0,0,0">
+                                <TextBlock FontSize="12" Text="{Binding Target}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Protocol, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Interface, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding StateText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding ConsumerText, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Details of the selected stream -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <Border Background="{StaticResource ProbeTile}" CornerRadius="6" Padding="12" DataContext="{Binding Selected}">
+                    <StackPanel>
+                        <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Text="Select a stream to see its details and consumers."
+                                   Visibility="{Binding Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                        <StackPanel Visibility="{Binding Converter={StaticResource VisibleWhen}}">
+                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding Target}" TextWrapping="Wrap" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                </Grid.RowDefinitions>
+                                <TextBlock Style="{StaticResource Label}" Text="Protocol" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Protocol}" />
+                                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Interface / source" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}">
+                                    <Run Text="{Binding Interface, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Source, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Cadence" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}">
+                                    <Run Text="{Binding Interval, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Timeout, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="State" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding StateText}" />
+                                <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Route" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Route}"
+                                           ToolTip="Route check = Windows' routing decision just before each request, not a packet capture. Socket bound = DNS socket pinned to the interface." />
+                                <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Last result" />
+                                <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Value}">
+                                    <Run Text="{Binding LastResult, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding LastResultAge, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Counters" />
+                                <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding Counters}"
+                                           ToolTip="Dispatches: probe operations actually invoked (one per shared send). Not a packet count: Windows may reject a request, and a DNS query can fall back to TCP." />
+                                <TextBlock Grid.Row="7" Style="{StaticResource Label}" Text="Consumers" />
+                                <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding ConsumerText}" />
+                            </Grid>
+                            <Button Margin="0,10,0,0" HorizontalAlignment="Left" Padding="10,3" Content="{Binding SuspendLabel}" Command="{Binding ToggleSuspendCommand}"
+                                    ToolTip="Suspends this shared stream for every consumer listed below (they stay subscribed). Resume never clears a global pause or a consumer's own pause." />
+
+                            <TextBlock Margin="0,14,0,4" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Text="CONSUMERS (samples are attributions of shared sends, not packets)" />
+                            <ItemsControl ItemsSource="{Binding Consumers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,3" Padding="8,6" BorderBrush="{StaticResource ProbeBorder}" BorderThickness="1" CornerRadius="5">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Padding="8,2" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}"
+                                                        ToolTip="Pauses only this consumer (it stays subscribed; the shared stream continues for the others)." />
+                                                <StackPanel>
+                                                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Name}" />
+                                                    <TextBlock FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding ConsumerId}" />
+                                                    <TextBlock FontSize="11" Text="{Binding Purpose}" TextWrapping="Wrap" />
+                                                    <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap">
+                                                        <Run Text="{Binding RequestedInterval, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Policy, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RouteRequirement, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                    <TextBlock FontSize="11" TextWrapping="Wrap">
+                                                        <Run Text="{Binding StateText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Samples, Mode=OneWay}" /><Run Text=" · last: " /><Run Text="{Binding LastResult, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

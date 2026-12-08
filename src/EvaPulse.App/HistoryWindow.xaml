@@ -1,0 +1,108 @@
+<Window x:Class="EvaPulse.App.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EVA Pulse — Access point history"
+        Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
+        Width="1180" Height="440" MinWidth="640" MinHeight="260"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BackgroundBrush}"
+        Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True">
+
+    <Window.Resources>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,1,1" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{StaticResource BorderBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Text cells: ellipsis when a column is narrowed, full value in the tooltip. -->
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="10">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,0,8"
+                   Text="Access points (BSSIDs) this computer was connected to during this session — since start-up or the last adapter change; not saved. The current one is highlighted. Signal values come from the periodic Wi-Fi reads (Windows may return cached values): 'Mean' is the arithmetic mean of the dBm values; 'est.' means estimated from signal quality. Visits = times this BSSID became the connected AP. Columns can be resized, reordered and sorted; hover a cell to read it in full. Band colours only identify the band (2.4 / 5 / 6 GHz)." />
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Click="OnClose" />
+            <Button DockPanel.Dock="Right" Content="_Rename" Click="OnRename" IsDefault="True" />
+            <TextBlock Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,8,0" Text="Alias for the selected access point:" />
+            <TextBox x:Name="AliasBox" MaxLength="40" AutomationProperties.Name="Alias for the selected access point"
+                     ToolTip="Leave empty to restore the automatic name" />
+        </DockPanel>
+
+        <!-- Fixed, resizable column widths with a horizontal scroll bar: nothing is squeezed into "…" by star sizing.
+             Every text cell shows its full content as a tooltip. -->
+        <DataGrid x:Name="HistoryGrid" ItemsSource="{Binding HistoryRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                  SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  Background="{StaticResource PanelBrush}" RowBackground="{StaticResource PanelBrush}" AlternatingRowBackground="#1F2C38"
+                  BorderBrush="{StaticResource BorderBrush}" HorizontalGridLinesBrush="{StaticResource SecondaryBrush}"
+                  CanUserResizeRows="False" CanUserResizeColumns="True" CanUserReorderColumns="True" FrozenColumnCount="1"
+                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                  SelectionChanged="OnSelectionChanged" AutomationProperties.Name="Access point history">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="190" MinWidth="90" ElementStyle="{StaticResource CellText}" />
+                <DataGridTemplateColumn Header="Band / channel" Width="150" MinWidth="90" SortMemberPath="BandChannel">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" ToolTip="{Binding BandChannel}">
+                                <Border Margin="0,0,6,0" Padding="5,0" CornerRadius="3" VerticalAlignment="Center"
+                                        Background="{Binding Band, Converter={StaticResource BandBrush}}"
+                                        Visibility="{Binding Band, Converter={StaticResource BandVisible}}">
+                                    <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding Band, Converter={StaticResource BandText}}"
+                                               Foreground="{Binding Band, Converter={StaticResource BandBrush}, ConverterParameter=Foreground}" />
+                                </Border>
+                                <TextBlock VerticalAlignment="Center" Text="{Binding BandChannel}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="SSID" Binding="{Binding Ssid}" Width="140" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Manufacturer" Binding="{Binding Vendor}" Width="110" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="BSSID" Binding="{Binding BssidDisplay}" Width="140" MinWidth="80" FontFamily="Cascadia Mono, Consolas" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="First seen" Binding="{Binding FirstSeen}" Width="80" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Last seen" Binding="{Binding LastSeen}" Width="80" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Visits" Binding="{Binding Associations}" Width="55" MinWidth="45" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Strongest RSSI" Binding="{Binding Strongest}" Width="105" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Mean RSSI (arith.)" Binding="{Binding Mean}" Width="120" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Reads" Binding="{Binding Reads}" Width="260" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

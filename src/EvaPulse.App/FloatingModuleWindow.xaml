@@ -1,0 +1,48 @@
+<Window x:Class="EvaPulse.App.FloatingModuleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:EvaPulse.App.Views"
+        xmlns:ws="clr-namespace:EvaPulse.Presentation.Workspace;assembly=EvaPulse.Presentation"
+        xmlns:ip="clr-namespace:EvaPulse.Presentation.IpConfig;assembly=EvaPulse.Presentation"
+        xmlns:probes="clr-namespace:EvaPulse.Presentation.Probes;assembly=EvaPulse.Presentation"
+        xmlns:pulsator="clr-namespace:EvaPulse.Presentation.Pulsator;assembly=EvaPulse.Presentation"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="{Binding Title, StringFormat='EVA Pulse — {0}'}"
+        Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
+        Width="340" MinWidth="320" MaxWidth="900" MinHeight="120"
+        SizeToContent="Height"
+        Topmost="{Binding IsPinned}" ShowInTaskbar="True" ResizeMode="CanResize"
+        Background="{StaticResource PanelBrush}"
+        Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True">
+    <!--
+        Phase 6.2 UI refinement: the window IS the module. No Windows title bar: WindowChrome turns the module header
+        (top CaptionHeight DIPs) into the drag region; its buttons and the adapter list are marked
+        IsHitTestVisibleInChrome in the module views. Used by every instrument (Phase 6.2.2). Edges stay resizable; Alt+F4 / Alt+Space keep working.
+    -->
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="32" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+    <Window.Resources>
+        <!-- Phase 6.2.2: one host window for every instrument; the module's own view is chosen by its type. -->
+        <DataTemplate DataType="{x:Type ws:AccessPointModuleViewModel}">
+            <views:AccessPointModuleView />
+        </DataTemplate>
+        <!-- Phase 6.5: Pulsator instances -->
+        <DataTemplate DataType="{x:Type pulsator:PulsatorViewModel}">
+            <views:PulsatorView />
+        </DataTemplate>
+        <!-- Phase 6.4.1: Probe Launcher (window-only widget) -->
+        <DataTemplate DataType="{x:Type probes:ProbeLauncherViewModel}">
+            <views:ProbeLauncherView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type ip:IpInstanceViewModel}">
+            <!-- Floating: unchanged by a5 (same 420 px content cap as before; the window keeps its own persisted bounds) -->
+            <views:IpInstanceView MaxWidth="420" />
+        </DataTemplate>
+    </Window.Resources>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ContentControl Content="{Binding}" Focusable="False" />
+    </ScrollViewer>
+</Window>

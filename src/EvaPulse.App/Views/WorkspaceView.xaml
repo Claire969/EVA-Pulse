@@ -1,0 +1,361 @@
+<UserControl x:Class="EvaPulse.App.Views.WorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:EvaPulse.App.Views"
+             xmlns:ws="clr-namespace:EvaPulse.Presentation.Workspace;assembly=EvaPulse.Presentation"
+             xmlns:ip="clr-namespace:EvaPulse.Presentation.IpConfig;assembly=EvaPulse.Presentation"
+             xmlns:controls="clr-namespace:EvaPulse.App.Controls"
+             AutomationProperties.Name="Workspace" Focusable="False">
+
+    <UserControl.Resources>
+        <!-- Modules stack from the top at their natural height; the zone scrolls if needed. -->
+        <ItemsPanelTemplate x:Key="ZonePanel">
+            <StackPanel />
+        </ItemsPanelTemplate>
+        <!-- One view per module type (Module 01 Access Point, Module 02 IP Configuration). -->
+        <DataTemplate DataType="{x:Type ws:AccessPointModuleViewModel}">
+            <views:AccessPointModuleView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type ip:IpInstanceViewModel}">
+            <!-- Phase 6.2.2-a5: docked IP widgets take the usable width of their zone (height stays content-driven) -->
+            <views:IpInstanceView HorizontalAlignment="Stretch" />
+        </DataTemplate>
+        <Style x:Key="ModuleSlot" TargetType="ContentPresenter">
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <Style x:Key="Zone" TargetType="Border">
+            <Setter Property="Background" Value="#14202A" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="Margin" Value="6" />
+            <Setter Property="AllowDrop" Value="True" />
+        </Style>
+
+        <Style x:Key="ZoneScroll" TargetType="ScrollViewer">
+            <!-- Phase 6.3.1: no visible bar inside zones; wheel, keyboard and focus (BringIntoView) still scroll -->
+            <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+
+        <!-- Phase 6.3: a separator handle (resize by drag or arrow keys, Delete / eraser removes it) -->
+        <Style x:Key="SeparatorThumb" TargetType="Thumb">
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="IsTabStop" Value="True" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="Transparent">
+                            <Border x:Name="Line" Background="{StaticResource BorderBrush}" CornerRadius="1" Margin="3" Opacity="0.5" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding DataContext.IsEditingLayout, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                <Setter TargetName="Line" Property="Opacity" Value="1" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Line" Property="Background" Value="{StaticResource CyanBrush}" />
+                                <Setter TargetName="Line" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Line" Property="Background" Value="{StaticResource CyanBrush}" />
+                                <Setter TargetName="Line" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="Line" Property="Background" Value="{StaticResource CyanBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Cursor" Value="SizeNS" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsHorizontal}" Value="False">
+                    <Setter Property="Cursor" Value="SizeWE" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.IsErasing, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="Cursor" Value="Hand" />
+                </DataTrigger>
+                <!-- Pencil: strokes may start on a separator, so handles do not catch the mouse -->
+                <DataTrigger Binding="{Binding DataContext.IsDrawing, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="IsHitTestVisible" Value="False" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Phase 6.3: edit toolbar button (icon + label) -->
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="800" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        </Style>
+        <Style x:Key="ToolToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="800" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ToolIcon" TargetType="Path" BasedOn="{StaticResource IconPath}">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ButtonBase}}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+        </Style>
+        <!-- Phase 6.3.1: dark, thin scroll bars (only the whole-workspace overflow can show them) -->
+        <Style x:Key="DarkThumb" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="{StaticResource BorderBrush}" CornerRadius="3" Margin="2" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Width" Value="10" />
+            <Setter Property="MinWidth" Value="10" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Border Background="#101A22" CornerRadius="4">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}">
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource DarkThumb}" />
+                                </Track.Thumb>
+                            </Track>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="MinWidth" Value="0" />
+                    <Setter Property="Height" Value="10" />
+                    <Setter Property="MinHeight" Value="10" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Border Background="#101A22" CornerRadius="4">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="False" Orientation="{TemplateBinding Orientation}">
+                                        <Track.Thumb>
+                                            <Thumb Style="{StaticResource DarkThumb}" />
+                                        </Track.Thumb>
+                                    </Track>
+                                </Border>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- Normal mode: only the layout entry point. Edit mode: Draw, Remove, Undo, Reset, Done (no permanent toolbar). -->
+        <DockPanel DockPanel.Dock="Top" Margin="8,2,8,2">
+            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolToggle}" IsChecked="{Binding IsEditingLayout, Mode=TwoWay}"
+                          AutomationProperties.Name="Edit layout" ToolTip="Edit the workspace zones: draw, resize or remove separators.">
+                <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource ToolIcon}" Data="{StaticResource Icon.Workspace}" />
+                    <AccessText Text="_Edit layout" />
+                </StackPanel>
+            </ToggleButton>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsEditingLayout, Converter={StaticResource VisibleWhen}}">
+                <ToggleButton Style="{StaticResource ToolToggle}" IsChecked="{Binding IsDrawing, Mode=TwoWay}"
+                              AutomationProperties.Name="Draw separator" ToolTip="Draw separator (pencil): drag from the workspace edge or a separator to another. Esc cancels.">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ToolIcon}" Data="{StaticResource Icon.Pencil}" />
+                        <AccessText Text="_Draw" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ToolToggle}" IsChecked="{Binding IsErasing, Mode=TwoWay}"
+                              AutomationProperties.Name="Remove separator" ToolTip="Remove separator (eraser): click a separator. A focused separator is also removed with Delete.">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ToolIcon}" Data="{StaticResource Icon.Eraser}" />
+                        <AccessText Text="_Remove" />
+                    </StackPanel>
+                </ToggleButton>
+                <Button Style="{StaticResource ToolButton}" Command="{Binding UndoLayoutCommand}" AutomationProperties.Name="Undo last layout edit"
+                        ToolTip="Undo the last layout edit of this session (Ctrl+Z). Zones only: open modules and network settings are not changed.">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ToolIcon}" Data="{StaticResource Icon.Undo}" />
+                        <AccessText Text="_Undo" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Command="{Binding ResetLayoutCommand}" AutomationProperties.Name="Reset layout"
+                        ToolTip="Default zones (asks first). Every open module is kept and moved to a default zone.">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ToolIcon}" Data="{StaticResource Icon.Reset}" />
+                        <AccessText Text="Re_set" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Command="{Binding DoneEditingCommand}" AutomationProperties.Name="Done editing layout"
+                        ToolTip="Leave Edit layout (Esc when no stroke is in progress).">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ToolIcon}" Data="{StaticResource Icon.Check}" />
+                        <AccessText Text="D_one" />
+                    </StackPanel>
+                </Button>
+                <TextBlock Margin="8,0,4,0" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding CapacityText}" />
+            </StackPanel>
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" x:Name="Guidance"
+                       AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Label}">
+                        <Setter Property="Text" Value="Workspace — move modules by their grip (drop outside the window to detach); Edit layout to draw or resize zones." />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsEditingLayout}" Value="True">
+                                <Setter Property="Text" Value="{Binding LayoutMessage}" />
+                                <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DockPanel>
+
+        <!-- Phase 6.3.1: explicit feedback when the zones need more room than the window (the whole area scrolls) -->
+        <TextBlock DockPanel.Dock="Top" Margin="10,0,10,2" FontSize="11" Foreground="{StaticResource WarningBrush}"
+                   Text="The workspace needs more room than this window: scroll to reach every zone (or enlarge the window)."
+                   Visibility="{Binding IsOverflowing, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+
+        <!-- Zones: shares of the work area; below what the content needs the whole area scrolls instead of squeezing zones -->
+        <ScrollViewer x:Name="AreaScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid x:Name="Area">
+                <ItemsControl x:Name="ZoneItems" ItemsSource="{Binding Zones}" Focusable="False"
+                              Visibility="{Binding ZonesVisible, Converter={StaticResource VisibleWhen}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <controls:ShareCanvas />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="controls:ShareCanvas.X" Value="{Binding X}" />
+                            <Setter Property="controls:ShareCanvas.Y" Value="{Binding Y}" />
+                            <Setter Property="controls:ShareCanvas.W" Value="{Binding Width}" />
+                            <Setter Property="controls:ShareCanvas.H" Value="{Binding Height}" />
+                            <Setter Property="controls:ShareCanvas.Inset" Value="0" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type ws:WorkspaceZone}">
+                            <Border x:Name="ZoneBorder" Style="{StaticResource Zone}" Margin="4" AutomationProperties.Name="{Binding Label}"
+                                    DragEnter="OnZoneDragEnter" DragOver="OnZoneDragOver" DragLeave="OnZoneDragLeave" Drop="OnZoneDrop">
+                                <DockPanel>
+                                    <!-- Edit layout: zone name, live size, split buttons (keyboard alternative to drawing) -->
+                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4"
+                                               Visibility="{Binding DataContext.IsEditingLayout, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Click="OnSplitVertical"
+                                                ToolTip="Split this zone into left and right halves" AutomationProperties.Name="Split zone vertically">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.SplitVertical}" />
+                                        </Button>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Click="OnSplitHorizontal"
+                                                ToolTip="Split this zone into top and bottom halves" AutomationProperties.Name="Split zone horizontally">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.SplitHorizontal}" />
+                                        </Button>
+                                        <TextBlock DockPanel.Dock="Right" x:Name="SizeText" Margin="6,0" VerticalAlignment="Center" FontSize="10" Foreground="{StaticResource CyanBrush}"
+                                                   Loaded="OnZoneSizeLoaded" />
+                                        <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource CyanBrush}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                    <Grid>
+                                        <TextBlock Style="{StaticResource Label}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Drop a module here"
+                                                   Visibility="{Binding Modules.Count, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                                        <ScrollViewer Style="{StaticResource ZoneScroll}">
+                                            <ItemsControl ItemsSource="{Binding Modules}" ItemsPanel="{StaticResource ZonePanel}" ItemContainerStyle="{StaticResource ModuleSlot}" Focusable="False" />
+                                        </ScrollViewer>
+                                    </Grid>
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsTarget}" Value="True">
+                                    <Setter TargetName="ZoneBorder" Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                                    <Setter TargetName="ZoneBorder" Property="BorderThickness" Value="2" />
+                                </DataTrigger>
+                                <!-- Phase 6.3.1: zone removed by the merge offered (its widgets go to the cyan zone) -->
+                                <DataTrigger Binding="{Binding IsMergeVictim}" Value="True">
+                                    <Setter TargetName="ZoneBorder" Property="BorderBrush" Value="{StaticResource WarningBrush}" />
+                                    <Setter TargetName="ZoneBorder" Property="BorderThickness" Value="2" />
+                                    <Setter TargetName="ZoneBorder" Property="Opacity" Value="0.55" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Separators (on top of the zone gaps) -->
+                <ItemsControl x:Name="SeparatorItems" ItemsSource="{Binding Separators}" Focusable="False"
+                              Visibility="{Binding ZonesVisible, Converter={StaticResource VisibleWhen}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <controls:ShareCanvas />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="controls:ShareCanvas.X" Value="{Binding X}" />
+                            <Setter Property="controls:ShareCanvas.Y" Value="{Binding Y}" />
+                            <Setter Property="controls:ShareCanvas.W" Value="{Binding Width}" />
+                            <Setter Property="controls:ShareCanvas.H" Value="{Binding Height}" />
+                            <Setter Property="controls:ShareCanvas.Thickness" Value="8" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type ws:SeparatorHandle}">
+                            <Thumb Style="{StaticResource SeparatorThumb}" AutomationProperties.Name="{Binding AutomationName}"
+                                   AutomationProperties.HelpText="Arrow keys move it; Delete removes it (Edit layout)."
+                                   ToolTip="Drag to resize (arrow keys); double-click or Enter fits it to the content; drag onto a parallel separator to merge. Drag in line with a segment across a junction to align; Shift + release welds them into one separator. In Edit layout: eraser or Delete removes it."
+                                   DragStarted="OnSeparatorDragStarted" DragDelta="OnSeparatorDragDelta" DragCompleted="OnSeparatorDragCompleted"
+                                   PreviewMouseLeftButtonDown="OnSeparatorMouseDown" PreviewMouseLeftButtonUp="OnSeparatorMouseUp"
+                                   MouseDoubleClick="OnSeparatorDoubleClick" KeyDown="OnSeparatorKeyDown">
+                                <Thumb.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="_Auto fit to content" InputGestureText="Double-click / Enter" Click="OnSeparatorAutoFit" />
+                                        <MenuItem Header="_Remove separator (Edit layout)" InputGestureText="Delete" Click="OnSeparatorRemove" />
+                                    </ContextMenu>
+                                </Thumb.ContextMenu>
+                            </Thumb>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Phase 6.3.1: separator drag ghost (resize position, blocked, or merge target) -->
+                <Canvas x:Name="GhostLayer" IsHitTestVisible="False">
+                    <!-- Phase 6.3.2-a1: collinear alignment cue — the partner segment (prospective continuous line) and the junction ring -->
+                    <Rectangle x:Name="GhostPartner" Visibility="Collapsed" Fill="{StaticResource CyanBrush}" Opacity="0.45" />
+                    <Rectangle x:Name="GhostLine" Visibility="Collapsed" RadiusX="1.5" RadiusY="1.5" />
+                    <Ellipse x:Name="GhostJunction" Visibility="Collapsed" Width="14" Height="14" StrokeThickness="2"
+                             Stroke="{StaticResource CyanBrush}" Fill="{StaticResource BackgroundBrush}" />
+                </Canvas>
+
+                <!-- Phase 6.3.2-a1: aligned junctions (Edit layout): click, Enter, Space or the context menu welds / splits -->
+                <Canvas x:Name="JunctionLayer" Visibility="{Binding IsEditingLayout, Converter={StaticResource VisibleWhen}}" />
+
+                <!-- Pencil: drawing surface (only while the Draw tool is on) and the stroke preview -->
+                <Canvas x:Name="DrawSurface" Background="Transparent" Cursor="Pen" ClipToBounds="True"
+                        Visibility="{Binding IsDrawing, Converter={StaticResource VisibleWhen}}"
+                        MouseLeftButtonDown="OnDrawDown" MouseMove="OnDrawMove" MouseLeftButtonUp="OnDrawUp" LostMouseCapture="OnDrawLostCapture">
+                    <Rectangle x:Name="StrokePreview" Visibility="Collapsed" RadiusX="2" RadiusY="2" IsHitTestVisible="False" />
+                </Canvas>
+
+                <!-- Nothing shown -->
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Label}" FontSize="14"
+                           Text="No module shown — add one from Pulse Dock (click or drag a tile)."
+                           Visibility="{Binding IsEmpty, Converter={StaticResource VisibleWhen}}" />
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

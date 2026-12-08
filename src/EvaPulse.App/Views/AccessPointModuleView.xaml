@@ -1,0 +1,201 @@
+<UserControl x:Class="EvaPulse.App.Views.AccessPointModuleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:EvaPulse.App.Controls"
+             xmlns:workspace="clr-namespace:EvaPulse.Presentation.Workspace;assembly=EvaPulse.Presentation"
+             xmlns:views="clr-namespace:EvaPulse.App.Views"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+             MinWidth="200" VerticalAlignment="Top"
+             AutomationProperties.Name="Access Point module">
+
+    <UserControl.Resources>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="5,0" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MinWidth" Value="24" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        </Style>
+        <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+        <StackPanel>
+            <!-- Read cycle: fills toward the next Wi-Fi read; colour shows waiting / reading / error / stale -->
+            <Grid x:Name="ReadStrip" Height="3" Margin="8,0" ToolTip="{Binding ReadStateText}" ClipToBounds="True">
+                <Border Background="{StaticResource SecondaryBrush}" />
+                <Border x:Name="ReadFill" HorizontalAlignment="Left" Width="0" Background="{StaticResource CyanBrush}" />
+            </Grid>
+
+            <StackPanel Margin="10,4,10,8">
+                <!-- Header: drag handle, SSID (first thing read), actions -->
+                <DockPanel>
+                    <Border x:Name="DragHandle" Background="Transparent" shell:WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,6,0" Cursor="SizeAll" VerticalAlignment="Center"
+                            ToolTip="Drag to another zone, or outside the window to detach. Floating: drag to move, release over a workspace zone to dock."
+                            MouseLeftButtonDown="OnHandleDown" MouseMove="OnHandleMove">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Grip}" StrokeThickness="2.2"
+                              Stroke="{StaticResource TextSecondaryBrush}" />
+                    </Border>
+                    <!-- Phase 6.2.2-a5 title bar: More (⋯: history, Dock / Detach, display, Wi-Fi refresh, sound, names), Minimize, Pin, Close -->
+                    <views:ModuleHeaderActions x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <views:ModuleHeaderActions.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="AP _history…" Command="{Binding ShowHistoryCommand}" ToolTip="Access points connected during this session" />
+                                <MenuItem Header="Manufacturer _database…" Command="{Binding ShowVendorDatabaseCommand}" />
+                                <Separator />
+                                <MenuItem Command="{Binding ToggleDockCommand}" ToolTip="{Binding DockToolTip}">
+                                    <MenuItem.Style>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="De_tach into a window" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsWindowed}" Value="True">
+                                                    <Setter Property="Header" Value="Doc_k into Pulse Workspace" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </MenuItem.Style>
+                                </MenuItem>
+                                <Separator />
+                                <MenuItem Header="_Move to zone" ItemsSource="{Binding ZoneChoices}">
+                                    <MenuItem.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="{Binding Label}" />
+                                            <Setter Property="Command" Value="{Binding Command}" />
+                                            <Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}" />
+                                        </Style>
+                                    </MenuItem.ItemContainerStyle>
+                                </MenuItem>
+                                <Separator />
+                                <MenuItem Header="Signal _bar" Command="{Binding UseBarCommand}" />
+                                <MenuItem Header="Signal _gauge" Command="{Binding UseGaugeCommand}" />
+                                <Separator />
+                                <MenuItem Header="Read Wi-Fi every _1 s (fast)" Command="{Binding Refresh1Command}" />
+                                <MenuItem Header="Read Wi-Fi every _2 s (default)" Command="{Binding Refresh2Command}" />
+                                <MenuItem Header="Read Wi-Fi every _5 s" Command="{Binding Refresh5Command}" />
+                                <MenuItem Header="Read Wi-Fi every 1_0 s" Command="{Binding Refresh10Command}" />
+                                <Separator />
+                                <MenuItem Header="_Sound on AP change" IsChecked="{Binding SoundEnabled, Mode=OneWay}" Command="{Binding ToggleSoundCommand}" />
+                                <Separator />
+                                <MenuItem Header="Re_name access point…" Command="{Binding BeginRenameCommand}" />
+                                <MenuItem Header="Restore _automatic name" Command="{Binding ClearAliasCommand}" />
+                            </ContextMenu>
+                        </views:ModuleHeaderActions.ContextMenu>
+                    </views:ModuleHeaderActions>
+                    <!-- Phase 6.2.2-a5: typed icon + identity (SSID) -->
+                    <Path Style="{StaticResource IconPath}" Margin="0,0,6,0" VerticalAlignment="Center" Stroke="{StaticResource CyanBrush}"
+                          Data="{StaticResource Icon.Wifi}" ToolTip="Wi-Fi access point" AutomationProperties.Name="Wi-Fi access point" />
+                    <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Ssid}"
+                               TextTrimming="CharacterEllipsis" ToolTip="Network name (SSID)" />
+                </DockPanel>
+
+                <!-- AP change notice (5 s) -->
+                <Border Margin="0,6,0,0" Padding="8,4" CornerRadius="6" Background="#1D3A45" BorderBrush="{StaticResource CyanBrush}" BorderThickness="1"
+                        Visibility="{Binding Notification, Converter={StaticResource VisibleWhen}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="✕" Command="{Binding DismissNotificationCommand}"
+                                AutomationProperties.Name="Dismiss notification" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding Notification}" Foreground="{StaticResource CyanBrush}" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" TextTrimming="None" />
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding NotificationTime}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Identity: alias, prominent and editable -->
+                <DockPanel Margin="0,4,0,0" Visibility="{Binding IsEditing, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="✎" Command="{Binding BeginRenameCommand}"
+                            ToolTip="Rename this access point (the BSSID is kept)" AutomationProperties.Name="Rename access point" />
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="6,0" VerticalAlignment="Center" Text="{Binding Manufacturer}"
+                               ToolTip="{Binding ManufacturerNote}" Visibility="{Binding ShowManufacturer, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Text="{Binding DisplayName}" FontSize="18" FontWeight="SemiBold" ToolTip="{Binding DisplayName}" />
+                </DockPanel>
+                <DockPanel Margin="0,4,0,0" Visibility="{Binding IsEditing, Converter={StaticResource VisibleWhen}}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="Cancel" Command="{Binding CancelRenameCommand}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="Save" Command="{Binding SaveAliasCommand}" />
+                    <TextBox x:Name="AliasBox" Text="{Binding AliasDraft, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"
+                             AutomationProperties.Name="Access point alias" KeyDown="OnAliasKeyDown" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Small}" FontStyle="Italic" Margin="0,2,0,0" Text="{Binding StatusText}" TextWrapping="Wrap" TextTrimming="None"
+                           Visibility="{Binding StatusText, Converter={StaticResource VisibleWhen}}" />
+
+                <!-- Signal: same metric (Windows signal quality %) in both styles -->
+                <DockPanel Margin="0,6,0,0" Visibility="{Binding IsGauge, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding QualityText}" Foreground="{Binding Level, Converter={StaticResource SignalBrush}}" />
+                        <TextBlock Margin="8,0,0,0" FontSize="13" VerticalAlignment="Bottom" Text="{Binding RssiText}" ToolTip="{Binding RssiNote}" />
+                        <TextBlock Margin="4,0,0,1" FontSize="10" VerticalAlignment="Bottom" Foreground="{StaticResource WarningBrush}" Text="{Binding RssiBadge}"
+                                   Visibility="{Binding RssiBadge, Converter={StaticResource VisibleWhen}}" />
+                    </StackPanel>
+                    <controls:SignalBar Value="{Binding Quality}" Height="12" VerticalAlignment="Center" AutomationProperties.Name="Signal quality bar" />
+                </DockPanel>
+                <StackPanel Margin="0,4,0,0" Visibility="{Binding IsGauge, Converter={StaticResource VisibleWhen}}">
+                    <controls:SignalGauge x:Name="Gauge" Value="{Binding Quality}" Caption="{Binding RssiText}" Width="200" Height="180"
+                                          HorizontalAlignment="Center" AutomationProperties.Name="Signal quality gauge" />
+                    <TextBlock HorizontalAlignment="Center" FontSize="10" Foreground="{StaticResource WarningBrush}" Text="RSSI estimated from signal quality"
+                               Visibility="{Binding RssiBadge, Converter={StaticResource VisibleWhen}}" />
+                </StackPanel>
+
+                <!-- Band / channel and AP changes on one line -->
+                <DockPanel Margin="0,6,0,0">
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Small}" ToolTip="Changes of connected BSSID seen in this session (first association not counted)">
+                        <Run Text="AP changes " /><Run Text="{Binding ApChangesText, Mode=OneWay}" Foreground="{StaticResource TextBrush}" />
+                    </TextBlock>
+                    <Border DockPanel.Dock="Left" Margin="0,0,6,0" Padding="5,0" CornerRadius="3" VerticalAlignment="Center"
+                            Background="{Binding Band, Converter={StaticResource BandBrush}}"
+                            Visibility="{Binding Band, Converter={StaticResource BandVisible}}"
+                            ToolTip="Wi-Fi band (colour identifies the band, it is not a quality rating)">
+                        <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding Band, Converter={StaticResource BandText}}"
+                                   Foreground="{Binding Band, Converter={StaticResource BandBrush}, ConverterParameter=Foreground}" />
+                    </Border>
+                    <TextBlock FontSize="12" Text="{Binding BandChannel}" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <!-- Details on demand -->
+                <Expander x:Name="Details" Margin="0,6,0,0" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Header="Details">
+                    <Grid Margin="4,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" MinWidth="84" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Small}" Text="Manufacturer" />
+                        <TextBlock Grid.Column="1" FontSize="11" Text="{Binding Manufacturer}" ToolTip="{Binding ManufacturerNote}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource Small}" Text="BSSID" VerticalAlignment="Center" />
+                        <DockPanel Grid.Row="1" Grid.Column="1">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" FontSize="10" Content="Copy" Click="OnCopyBssid"
+                                    AutomationProperties.Name="Copy BSSID" />
+                            <TextBox Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" VerticalAlignment="Center"
+                                     Foreground="{StaticResource TextBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Text="{Binding Bssid, Mode=OneWay}"
+                                     AutomationProperties.Name="BSSID" />
+                        </DockPanel>
+                        <TextBlock Grid.Row="2" Style="{StaticResource Small}" Text="Automatic name" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" FontSize="11" Text="{Binding AutomaticName}" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource Small}" Text="RSSI" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" FontSize="11" TextWrapping="Wrap" TextTrimming="None">
+                            <Run Text="{Binding RssiText, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding RssiNote, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </TextBlock>
+                        <TextBlock Grid.Row="6" Style="{StaticResource Small}" Text="Signal changed" VerticalAlignment="Top" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" FontSize="11" TextWrapping="Wrap" TextTrimming="None"
+                                   ToolTip="{x:Static workspace:AccessPointModuleViewModel.SignalSourceNote}">
+                            <Run Text="% at " /><Run Text="{Binding QualityChangedText, Mode=OneWay}" /><Run Text=" · dBm at " /><Run Text="{Binding RssiChangedText, Mode=OneWay}" />
+                            <LineBreak /><Run Text="{x:Static workspace:AccessPointModuleViewModel.SignalSourceNote}" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </TextBlock>
+                        <TextBlock Grid.Row="4" Style="{StaticResource Small}" Text="Last AP change" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" FontSize="11" Text="{Binding LastChangeText}" />
+                        <TextBlock Grid.Row="5" Style="{StaticResource Small}" Text="Wi-Fi read" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" FontSize="11" TextWrapping="Wrap" TextTrimming="None">
+                            <Run Text="{Binding UpdatedText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RefreshText, Mode=OneWay}" />
+                        </TextBlock>
+                    </Grid>
+                </Expander>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

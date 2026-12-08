@@ -1,2 +1,123 @@
-# EVA-Pulse
-Every network has a heartbeat.
+# EVA Pulse
+
+**Network Monitoring Tools** — *Every network has a heartbeat.*
+Powered by Clearcomputing.
+
+EVA Pulse is a lightweight, vendor-independent Windows network monitor for event IT
+technicians: it continuously probes the gateway, an Internet target and a DNS server and
+shows one-glance diagnostics.
+
+> **Status: V0.1 in development — Phase 6.1 (modular workspace, Access Point module) delivered for review.**
+> Phase 6 automated validation accepted on Windows (447/447); manual GUI checks and deferred field tests remain.
+> Phase 6.1 was written without a compiler: the next Windows build is its first compilation.
+
+## Repository layout
+
+```
+EvaPulse.sln
+global.json                   .NET 10 SDK pin (latest feature band)
+Directory.Build.props         common build settings (nullable, warnings as errors, version)
+Directory.Packages.props      central package versions
+src/EvaPulse.Core/                      platform-independent models and logic
+src/EvaPulse.Platform.Windows/          real Windows services and probes
+src/EvaPulse.Presentation/              view models and display logic (no WPF; unit-tested)
+src/EvaPulse.App/                       WPF application (EvaPulse.exe): window, chart, tray icon
+src/EvaPulse.SmokeTest/                 command-line test on the real network
+src/EvaPulse.NetConfig/                 elevated IPv4 helper (UAC, one change at a time)
+tests/EvaPulse.Core.Tests/              logic tests (simulated probes, fake clock)
+tests/EvaPulse.Platform.Windows.Tests/  Windows tests (loopback ICMP, fake DNS server, parsers)
+tests/EvaPulse.Presentation.Tests/      view-model, mapping, chart decimation tests
+tools/Test-BuildEnvironment.ps1
+Build-EVA-Pulse.bat           one-click restore / build / test
+Launch-EVA-Pulse.bat          starts the existing Release build (development convenience)
+docs/ARCHITECTURE.md · docs/BUILD_ENVIRONMENT.md
+```
+
+## Build and test
+
+Requirements and machine validation: see [docs/BUILD_ENVIRONMENT.md](docs/BUILD_ENVIRONMENT.md).
+
+One click: double-click **`Build-EVA-Pulse.bat`** (restore, build, test; Release by default,
+`Build-EVA-Pulse.bat Debug` for Debug). One test report per project is written to `TestResults\`.
+
+Manually:
+
+```powershell
+dotnet test EvaPulse.sln -c Release
+```
+
+## Run the application
+
+After `Build-EVA-Pulse.bat`, double-click **`Launch-EVA-Pulse.bat`**: it starts the existing Release build
+(`src\EvaPulse.App\bin\Release\net10.0-windows\EvaPulse.exe`) without rebuilding or running the tests.
+Or:
+
+```powershell
+dotnet run --project src\EvaPulse.App -c Release
+```
+
+Standard user, no admin rights. Closing the window keeps EVA Pulse running in the notification area
+(heartbeat icon); right-click it > **Quit** to exit. Shortcuts: F5 Start, Shift+F5 Stop, Ctrl+, Settings.
+
+### Module 02 — IP Configuration
+
+Add one instance per network adapter from the MODULES toolbar (docked or detached into its own window). Each instance
+shows the live link / DHCP state, an editable five-field draft (IPv4, mask, gateway, DNS 1, DNS 2) and its own ping.
+Nothing is written to Windows without the review, the address check, a confirmation and the administrator prompt; the
+change itself is made by `EvaPulse.NetConfig.exe` (copied next to `EvaPulse.exe`). IPv6 is never changed. Test it on a
+spare interface first (see `docs/WINDOWS_VALIDATION.md` §14).
+
+### Access point names (manufacturer database)
+
+At first start EVA Pulse offers to download the official IEEE MAC-prefix listings (banner **Download** /
+**Not now**; HTTPS GET of the public files only, nothing about your network is sent). They are stored in
+`MacVendors` next to `EvaPulse.exe` (fallback `%LOCALAPPDATA%\Clearcomputing\EVA Pulse\MacVendors` when that
+folder is read-only) and are not downloaded again. Access points are then named after their manufacturer
+("Ruckus AP 01"); without the data: "Unknown AP 01". Manual maintenance remains possible:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\Update-MacVendors.ps1
+```
+
+(writes to `src\EvaPulse.App\MacVendors`, copied next to the executable at the next build; see the README there).
+
+## Smoke test on the real network
+
+```powershell
+dotnet run --project src\EvaPulse.SmokeTest -c Release -- --list
+dotnet run --project src\EvaPulse.SmokeTest -c Release -- --adapter "Wi-Fi" --seconds 60
+dotnet run --project src\EvaPulse.SmokeTest -c Release -- --public-ip
+dotnet run --project src\EvaPulse.SmokeTest -c Release -- --list --all          # include NDIS pseudo-interfaces
+dotnet run --project src\EvaPulse.SmokeTest -c Release -- --adapter "Wi-Fi" --write-settings
+```
+
+Settings: `EvaPulse.settings.json` next to the executable (portable) or, if that folder is read-only,
+`%APPDATA%\Clearcomputing\EVA Pulse\settings.json`. Human-readable JSON; see docs/ARCHITECTURE.md.
+
+Read-only, no admin rights. Prints adapters, IP configuration, Wi-Fi details, live latencies with
+the diagnosis, final statistics and the event log. Manual checklist: [docs/WINDOWS_VALIDATION.md](docs/WINDOWS_VALIDATION.md).
+
+## Dependencies and licences
+
+| Package | Used by | Licence |
+|---|---|---|
+| Microsoft.NET.Test.Sdk | tests | MIT |
+| xunit | tests | Apache-2.0 |
+| xunit.runner.visualstudio | tests | Apache-2.0 |
+
+`EvaPulse.Core` has no external dependency. Approved for later phases:
+CommunityToolkit.Mvvm (MIT), Microsoft.Extensions.DependencyInjection (MIT).
+No commercial dependency, no telemetry, no cloud backend.
+
+## License
+
+EVA Pulse is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version (`GPL-3.0-or-later`). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See `LICENSE`.
+
+Modules compiled into EVA Pulse or loaded into its process generally form a combined work with it, and are then
+expected to be distributed under GPL-compatible terms; whether a given module is covered depends on how it is
+actually integrated (this is not legal advice).
+Third-party components, data and artwork: see `THIRD-PARTY-NOTICES.md`.
+

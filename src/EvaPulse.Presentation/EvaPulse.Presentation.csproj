@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    UI logic without WPF: view models, formatting, chart decimation, tray state.
+    Pure .NET (net10.0) so every mapping is unit-testable on any machine.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>EvaPulse.Presentation</RootNamespace>
+    <AssemblyName>EvaPulse.Presentation</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EvaPulse.Presentation.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EvaPulse.Core\EvaPulse.Core.csproj" />
+  </ItemGroup>
+
+</Project>

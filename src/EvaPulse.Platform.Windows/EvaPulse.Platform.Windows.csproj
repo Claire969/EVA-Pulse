@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Windows implementations of the Core abstractions: adapters, network state, power events,
+    ICMP (IcmpSendEcho2Ex / Icmp6SendEcho2), DNS (bound UDP + TCP fallback), WLAN API, public IP.
+    Read-only: nothing here changes any Windows or network configuration. No admin rights needed.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>EvaPulse.Platform.Windows</RootNamespace>
+    <AssemblyName>EvaPulse.Platform.Windows</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EvaPulse.Platform.Windows.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EvaPulse.Core\EvaPulse.Core.csproj" />
+  </ItemGroup>
+
+</Project>

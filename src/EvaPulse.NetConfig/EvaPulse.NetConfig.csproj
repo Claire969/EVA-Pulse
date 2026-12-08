@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Phase 6.2 elevated helper. Started by EvaPulse.exe through the Windows administrator prompt (UAC) for ONE
+    IPv4 change, then exits. No window, no service, no permanent elevation, no network access of its own.
+    Accepts only a structured request file (hash-checked) and runs only the netsh operations of NetshPlan.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>EvaPulse.NetConfig</RootNamespace>
+    <AssemblyName>EvaPulse.NetConfig</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Description>EVA Pulse — IPv4 configuration helper (elevated, single operation)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EvaPulse.Core\EvaPulse.Core.csproj" />
+    <ProjectReference Include="..\EvaPulse.Platform.Windows\EvaPulse.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>
