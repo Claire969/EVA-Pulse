@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using EvaPulse.Presentation.IpConfig;
@@ -79,5 +80,36 @@ public partial class IpInstanceView : UserControl
         BringIntoView();
         var flash = new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(300)) { AutoReverse = false, RepeatBehavior = new RepeatBehavior(3) };
         Frame.BeginAnimation(OpacityProperty, flash);
+    }
+
+    // ----- r5.2.1: Simple inline editing (closing a field never applies anything) ---------------------------------
+
+    /// <summary>A Simple field opened: its first box takes the keyboard focus.</summary>
+    private void OnSimpleEditorShown(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is FrameworkElement editor && e.NewValue is true)
+        {
+            Dispatcher.InvokeAsync(() => editor.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)), DispatcherPriority.Input);
+        }
+    }
+
+    /// <summary>Focus left the open field (not to another box of the same field): it closes; the draft is kept.</summary>
+    private void OnSimpleEditorLeft(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is FrameworkElement editor && editor.IsVisible
+            && !(e.NewFocus is DependencyObject next && editor.IsAncestorOf(next)))
+        {
+            _viewModel?.EndSimpleEditCommand.Execute(null);
+        }
+    }
+
+    /// <summary>Enter or Escape closes the open field. Neither applies anything.</summary>
+    private void OnSimpleEditorKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Escape)
+        {
+            _viewModel?.EndSimpleEditCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 }

@@ -7,7 +7,14 @@
     <Deterministic>true</Deterministic>
     <InvariantGlobalization>false</InvariantGlobalization>
 
+    <!-- Product (assembly / file) version: semantic, changed at release. -->
     <Version>0.1.0</Version>
+    <!-- r5.2.1: the delivery identification shown in the app comes from release.json, the single source the delivery
+         pipeline already uses (no second hand-maintained string). Read at build time; the SDK may append "+<commit>". -->
+    <EvaReleaseJson>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)release.json'))</EvaReleaseJson>
+    <EvaReleaseVersion>$([System.Text.RegularExpressions.Regex]::Match($(EvaReleaseJson), '"version"\s*:\s*"[^"]+"').Value)</EvaReleaseVersion>
+    <EvaReleaseVersion>$(EvaReleaseVersion.Substring($([MSBuild]::Add($(EvaReleaseVersion.IndexOf(':')), 1))).Replace('"', '').Trim())</EvaReleaseVersion>
+    <InformationalVersion>$(EvaReleaseVersion)</InformationalVersion>
     <Company>Clearcomputing</Company>
     <Product>EVA Pulse</Product>
     <Copyright>Copyright (c) Clearcomputing</Copyright>

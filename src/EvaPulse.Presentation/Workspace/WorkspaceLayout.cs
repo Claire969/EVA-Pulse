@@ -114,6 +114,9 @@ public sealed record WorkspaceLayout
     /// <summary>Seconds between Wi-Fi reads for the Access Point module (one of <see cref="RefreshOptions"/>).</summary>
     public int AccessPointRefreshSeconds { get; init; } = 2;
 
+    /// <summary>r5.2.1: the Access Point's Wi-Fi source adapter; null = Auto (absent in older files).</summary>
+    public string? AccessPointAdapterId { get; init; }
+
     /// <summary>Phase 6.2.2: Access Point module in its own window (kept while closed, for the next opening).</summary>
     public bool AccessPointFloating { get; init; }
 
@@ -334,6 +337,7 @@ public sealed record WorkspaceLayout
                 ["sound"] = AccessPointSound,
                 ["visible"] = AccessPointVisible,
                 ["refreshSeconds"] = AccessPointRefreshSeconds,
+                ["wifiAdapterId"] = AccessPointAdapterId,
                 ["floating"] = AccessPointFloating,
                 ["pinned"] = AccessPointPinned,
                 ["bounds"] = IpInstanceJson.BoundsJson(AccessPointBounds),
@@ -471,6 +475,19 @@ public sealed record WorkspaceLayout
                     if (refresh.TryGetValue(out int seconds) && RefreshOptions.Contains(seconds))
                     {
                         layout = layout with { AccessPointRefreshSeconds = seconds };
+                    }
+                    else
+                    {
+                        bad = true;
+                    }
+                }
+
+                // r5.2.1 (absent before: Auto).
+                if (module["wifiAdapterId"] is JsonValue wifiSource)
+                {
+                    if (wifiSource.TryGetValue(out string? sourceId) && !string.IsNullOrWhiteSpace(sourceId))
+                    {
+                        layout = layout with { AccessPointAdapterId = sourceId };
                     }
                     else
                     {

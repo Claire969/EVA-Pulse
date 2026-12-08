@@ -108,6 +108,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private IpConfiguration? _pendingIp;
     private IReadOnlyList<NetworkAdapterInfo>? _pendingAdapters;
     private readonly InterfaceSelection _classicInterfaces;
+    private readonly WifiReadChannel _apWifiRead;
     private PublicIpResult? _pendingPublicIp;
     private readonly IpProfileBook _profiles;
     private readonly IpInstanceServices _ipServices;
@@ -238,7 +239,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         AccessPoint = new AccessPointModuleViewModel(_directory, layout, services.Time);
         AccessPoint.DirectoryChanged += (_, _) => SaveDirectory();
         AccessPoint.ApChanged += OnApChanged;
-        AccessPoint.Update(null, _isWifi);
+        AccessPoint.Update(null, false); // r5.2.1: its own Wi-Fi source is bound once interfaces are read
 
         // ----- Phase 6.1 final: first-run manufacturer database (loaded in the background, download only on request) -----
         VendorData = new VendorDataViewModel(services.VendorStore, UseVendors);
@@ -269,6 +270,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         // plugged or removed without a Windows address notification (before: re-read only on such a notification).
         _classicInterfaces = Interfaces.CreateSelection(_adapter?.Id);
         RefreshAdaptersCommand = new RelayCommand(() => ApplyAdapters(_classicInterfaces.Refresh()));
+
+        // r5.2.1: the Access Point reads its own Wi-Fi source (Auto or an explicit adapter), not the Classic adapter.
+        _apWifiRead = new WifiReadChannel(services.Wifi.GetWifiInfo);
+        AccessPoint.SourceChanged += (_, _) => _apWifiRead.Bind(AccessPoint.SourceId);
+        AccessPoint.RefreshSourcesRequested += (_, _) => ApplyAdapters(_classicInterfaces.Refresh());
+        AccessPoint.ApplyAdapters(Interfaces.Current.Adapters);
         _ipServices = new IpInstanceServices
         {
             Interfaces = Interfaces,
@@ -706,10 +713,26 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public MonitoringSettings Settings => _settings;
 
-    /// <summary>"Version 0.1.0", from the assembly version (Directory.Build.props): one place to change.</summary>
-    public string Version { get; } = typeof(MainViewModel).Assembly.GetName().Version is { } v
-        ? $"Version {v.Major}.{v.Minor}.{v.Build}"
-        : "Version unknown";
+    /// <summary>
+    /// r5.2.1: "Version 6.5-r5.2.1" — the delivery version from release.json, carried by the informational version set at
+    /// build time (Directory.Build.props); the assembly version stays the product's semantic version.
+    /// </summary>
+    public string Version { get; } = VersionText(typeof(MainViewModel).Assembly);
+
+    /// <summary>The visible version of an assembly: its informational version without a "+commit" suffix, else its version.</summary>
+    public static string VersionText(System.Reflection.Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        var informational = assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            var plus = informational.IndexOf('+', StringComparison.Ordinal);
+            return "Version " + (plus > 0 ? informational[..plus] : informational);
+        }
+
+        return assembly.GetName().Version is { } v ? $"Version {v.Major}.{v.Minor}.{v.Build}" : "Version unknown";
+    }
 
     /// <summary>Settings recovery / fallback / save messages for the user (section A).</summary>
     public ObservableCollection<string> Notices { get; } = [];
@@ -984,7 +1007,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             _wifi = wifi;
             WifiRows = DetailMapper.Wifi(wifi);
-            AccessPoint.Update(wifi, IsWifi);
+            if (ApSharesClassicRead)
+            {
+                AccessPoint.Update(wifi, true); // same adapter: one read serves both
+            }
             if (wifi.Status == WifiStatus.Error)
             {
                 _wifiError = true;
@@ -995,6 +1021,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 _lastWifiSuccess = _services.Clock.Elapsed;
                 _lastWifiSuccessUtc = _services.Time.GetUtcNow();
             }
+        }
+
+        if (_apWifiRead.Take(_services.Clock.Elapsed, _services.Time.GetUtcNow()) is { } apWifi && !ApSharesClassicRead)
+        {
+            AccessPoint.Update(apWifi, true);
         }
 
         if (Interlocked.Exchange(ref _pendingPublicIp, null) is { } publicIp)
@@ -1061,7 +1092,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 }
             });
         }
+
+        if (!ApSharesClassicRead)
+        {
+            _apWifiRead.TryStart(now, WifiInterval); // r5.2.1: the Access Point's own source
+        }
     }
+
+    /// <summary>r5.2.1: the Access Point's source is the Classic Wi-Fi adapter: it uses the Classic read (no second read).</summary>
+    private bool ApSharesClassicRead =>
+        IsWifi && _adapter is not null && string.Equals(_adapter.Id, AccessPoint.SourceId, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Interval between Wi-Fi reads, from the Access Point module setting (1, 2, 5 or 10 s).</summary>
     public TimeSpan WifiInterval => TimeSpan.FromSeconds(Workspace.Layout.AccessPointRefreshSeconds);
@@ -1069,6 +1109,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Progress toward the next Wi-Fi read and its state, for the strip at the top of the module.</summary>
     private void UpdateReadCycle()
     {
+        if (!ApSharesClassicRead)
+        {
+            var (progress, cycle) = _apWifiRead.Cycle(_services.Clock.Elapsed, WifiInterval);
+            AccessPoint.SetReadCycle(progress, cycle, _apWifiRead.LastSuccessUtc);
+            return;
+        }
+
         if (_adapter is null || !IsWifi)
         {
             AccessPoint.SetReadCycle(0, ReadCycleState.Idle, _lastWifiSuccessUtc);
@@ -1132,6 +1179,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void ApplyAdapters(IReadOnlyList<NetworkAdapterInfo> adapters)
     {
+        AccessPoint.ApplyAdapters(adapters); // r5.2.1: the AP's Wi-Fi source follows the same passive read
         var items = adapters.Select(AdapterItem.From).ToList();
 
         // The saved adapter is back: return to it (it was never overwritten).
@@ -1186,8 +1234,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _publicIpResult = null;
         WifiRows = DetailMapper.Wifi(null);
         IpRows = DetailMapper.AdapterAndIp(adapter, null, null, _settings.PublicIpLookupEnabled);
-        AccessPoint.ResetTracking();
-        AccessPoint.Update(null, IsWifi);
         _lastWifiRefresh = null;
         _lastWifiSuccess = null;
         _lastWifiSuccessUtc = null;

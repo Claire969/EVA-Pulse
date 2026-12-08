@@ -49,6 +49,25 @@
         <Setter Property="Foreground" Value="{DynamicResource Deck.Foreground}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <!-- r5.2.1: Simple rows — aligned label / value, restrained separator between rows -->
+    <Style x:Key="Simple.Label" TargetType="TextBlock" BasedOn="{StaticResource Simple.Caption}">
+        <Setter Property="Width" Value="68" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="Simple.Mono" TargetType="TextBlock" BasedOn="{StaticResource Simple.Value}">
+        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Simple.Row" TargetType="Border">
+        <Setter Property="Padding" Value="0,5" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Deck.Border}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style x:Key="Simple.Draft" TargetType="TextBlock" BasedOn="{StaticResource Simple.Caption}">
+        <Setter Property="Foreground" Value="{DynamicResource Deck.Accent}" />
+        <Setter Property="Margin" Value="68,1,0,0" />
+    </Style>
     <Style x:Key="Simple.InsetPanel" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource Deck.Inset}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Deck.Border}" />

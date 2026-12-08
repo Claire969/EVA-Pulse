@@ -78,17 +78,36 @@
                  rest is counted). A satellite flashes only on a real transport attempt (the same dispatch signal as the
                  list); the system's reduced-motion setting turns the flashes off. No timer per satellite, nothing sent. -->
             <StackPanel Margin="0,6,0,0" Visibility="{Binding IsSimple, Converter={StaticResource VisibleWhen}}">
-                <Grid Width="220" Height="200" HorizontalAlignment="Center">
-                    <Ellipse Width="196" Height="176" Stroke="{DynamicResource Deck.Border}" StrokeThickness="1" Opacity="0.7" />
-                    <Ellipse Width="120" Height="108" Stroke="{DynamicResource Deck.Border}" StrokeThickness="1" Opacity="0.45" StrokeDashArray="2 4" />
+                <Grid Width="270" Height="230" HorizontalAlignment="Center">
+                    <Ellipse Width="222" Height="186" Stroke="{DynamicResource Deck.Border}" StrokeThickness="1" Opacity="0.7" />
+                    <Ellipse Width="120" Height="100" Stroke="{DynamicResource Deck.Border}" StrokeThickness="1" Opacity="0.45" StrokeDashArray="2 4" />
                     <Path HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource HeartbeatGeometry}"
                           Stroke="{DynamicResource Deck.Accent}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                           ToolTip="{Binding Monitor.EngineText}" AutomationProperties.Name="Pulse Core" />
-                    <ItemsControl ItemsSource="{Binding Monitor.OrbitRows}" ItemTemplate="{StaticResource StreamSatellite}" Focusable="False"
-                                  AutomationProperties.Name="Shared streams">
+                    <!-- r5.2.1: the constellation turns slowly (one animation of the panel, decorative; still when hidden or with
+                         Windows animations off). Each satellite carries its own target label, kept upright and trimmed to its
+                         slot; the full target is in the tooltip. The flash stays the real-dispatch halo. -->
+                    <ItemsControl ItemsSource="{Binding Monitor.OrbitRows}" Focusable="False" AutomationProperties.Name="Shared streams">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <ContentPresenter HorizontalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource StreamSatellite}">
+                                        <ContentPresenter.LayoutTransform>
+                                            <ScaleTransform ScaleX="1.2" ScaleY="1.2" />
+                                        </ContentPresenter.LayoutTransform>
+                                        <ContentPresenter.Effect>
+                                            <DropShadowEffect Color="{StaticResource Deck.AccentColor}" BlurRadius="8" ShadowDepth="0" Opacity="0.35" />
+                                        </ContentPresenter.Effect>
+                                    </ContentPresenter>
+                                    <TextBlock HorizontalAlignment="Center" FontSize="9.5" Text="{Binding Target}" TextTrimming="CharacterEllipsis"
+                                               TextAlignment="Center" Foreground="{DynamicResource Deck.Foreground}"
+                                               MaxWidth="{Binding SlotWidth, RelativeSource={RelativeSource AncestorType=controls:OrbitPanel}}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <controls:OrbitPanel />
+                                <controls:OrbitPanel Rotates="True" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemContainerStyle>

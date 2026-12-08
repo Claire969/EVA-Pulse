@@ -270,8 +270,10 @@ public sealed class AccessPointModuleViewModelTests
         Assert.Equal("—", module.Bssid);
         Assert.NotNull(module.StatusText);
 
+        // r5.2.1: the AP reads its own Wi-Fi source; with none, it says so (no longer "the monitored adapter is not Wi-Fi").
         module.Update(null, isWifiAdapter: false);
-        Assert.Contains("not a Wi-Fi adapter", module.StatusText, StringComparison.Ordinal);
+        Assert.Equal("No Wi-Fi adapter is present.", module.StatusText);
+        Assert.False(module.IsConnected);
     }
 
     [Fact]

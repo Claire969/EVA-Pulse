@@ -89,7 +89,7 @@ public sealed record WindowBounds(double Left, double Top, double Width, double 
 /// and the administrator prompt; independent Play / Stop ping. Changing this instance's adapter never changes the
 /// global monitoring selection.
 /// </summary>
-public sealed class IpInstanceViewModel : HostedModule, IDisposable
+public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
 {
     public const string DefaultPingTarget = "1.1.1.1";
     public static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(1);
@@ -168,6 +168,7 @@ public sealed class IpInstanceViewModel : HostedModule, IDisposable
         RefreshAdaptersCommand = new RelayCommand(() => LoadAdapters(_interfaces.Refresh())); // r5.1 UX-01: passive, selection kept
 
         ApplyCommand = new RelayCommand(Apply, () => CanWrite && _draftValid);
+        PropertyChanged += OnSimpleEditSource; // r5.2.1: Simple inline editing follows the shared draft
         RestoreAddressCommand = new RelayCommand(() => RestoreField(DraftField.Address), () => CachedValue(DraftField.Address) is not null);
         RestoreMaskCommand = new RelayCommand(() => RestoreField(DraftField.Mask), () => CachedValue(DraftField.Mask) is not null);
         RestoreGatewayCommand = new RelayCommand(() => RestoreField(DraftField.Gateway), () => CachedValue(DraftField.Gateway) is not null);
