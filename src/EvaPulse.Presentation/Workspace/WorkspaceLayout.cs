@@ -154,6 +154,62 @@ public sealed record WorkspaceLayout
     /// </summary>
     public IpInstanceList ClosedIpInstances { get; init; } = IpInstanceList.Empty;
 
+    /// <summary>
+    /// 6.5-r3: placements of every other module type (Probe Launcher, Pulsator, later modules) in the common form, in
+    /// stack order. Entries of types this build does not host are kept and written back unchanged.
+    /// </summary>
+    public HostedModuleList HostedModules { get; init; } = HostedModuleList.Empty;
+
+    /// <summary>
+    /// 6.5-r3: every module placement in the common form, in stack order — Access Point (format-2 keys), open IP
+    /// instances (format-2 entries), then <see cref="HostedModules"/>. The storage of each stays as it was.
+    /// </summary>
+    public IEnumerable<HostedModuleLayout> Placements
+    {
+        get
+        {
+            yield return new HostedModuleLayout(AccessPointModuleId, AccessPointModuleId, AccessPointZone, AccessPointVisible, AccessPointWindowState);
+            foreach (var ip in IpInstances)
+            {
+                yield return new HostedModuleLayout(IpConfigurationModuleId, IpModuleId(ip.InstanceId), ip.Zone, true, ip.WindowState);
+            }
+
+            foreach (var hosted in HostedModules)
+            {
+                yield return hosted;
+            }
+        }
+    }
+
+    /// <summary>Instance id of an IP Configuration instance ("ip:" + GUID).</summary>
+    /// <param name="instanceId">Instance GUID.</param>
+    public static string IpModuleId(Guid instanceId) => "ip:" + instanceId.ToString("N");
+
+    /// <summary>6.5-r3: the placement of a module instance in the common form, or null.</summary>
+    /// <param name="moduleId">Instance id.</param>
+    public HostedModuleLayout? PlacementOf(string moduleId) => Placements.FirstOrDefault(p => p.InstanceId == moduleId);
+
+    /// <summary>
+    /// 6.5-r3: the same layout with one placement changed, written to that module's own storage (Access Point keys, its IP
+    /// entry — whose open state is its presence in the list — or the hosted list).
+    /// </summary>
+    /// <param name="placement">New placement.</param>
+    public WorkspaceLayout WithPlacement(HostedModuleLayout placement)
+    {
+        ArgumentNullException.ThrowIfNull(placement);
+        if (placement.InstanceId == AccessPointModuleId)
+        {
+            return WithAccessPointWindowState(placement.Window) with { AccessPointZone = placement.Zone, AccessPointVisible = placement.Open };
+        }
+
+        if (IpInstances.FirstOrDefault(i => IpModuleId(i.InstanceId) == placement.InstanceId) is { } ip)
+        {
+            return this with { IpInstances = IpInstances.With(ip.WithWindowState(placement.Window) with { Zone = placement.Zone }) };
+        }
+
+        return this with { HostedModules = HostedModules.With(placement) };
+    }
+
     /// <summary>Most closed IP placements remembered.</summary>
     public const int ClosedIpLimit = 16;
 
@@ -182,6 +238,7 @@ public sealed record WorkspaceLayout
             AccessPointMinimized = false,
             IpInstances = IpInstanceList.Empty,
             ClosedIpInstances = new IpInstanceList(closed.TakeLast(ClosedIpLimit)),
+            HostedModules = new HostedModuleList(HostedModules.Select(h => h with { Open = false, Window = h.Window.Reopened() })),
         };
     }
 
@@ -204,6 +261,11 @@ public sealed record WorkspaceLayout
             AccessPointMinimized = false,
             IpInstances = new IpInstanceList(IpInstances.Select(Plain)),
             ClosedIpInstances = new IpInstanceList(ClosedIpInstances.Select(Plain)),
+            HostedModules = new HostedModuleList(HostedModules.Select(h => h with
+            {
+                Zone = DockZone.Right,
+                Window = h.Window with { Recalled = false, Hidden = false, Minimized = false, Pinned = false, Bounds = null },
+            })),
         };
     }
 
@@ -221,9 +283,11 @@ public sealed record WorkspaceLayout
         var closed = new IpInstanceList(ClosedIpInstances.Select(i => i with { Zone = Fix(i.Zone) }));
         var apZone = AccessPointZone.IsValid && topology.Contains(AccessPointZone) ? AccessPointZone
             : topology.Contains(DockZone.Left) ? DockZone.Left : topology.Zones[0].Zone;
+        var hosted = new HostedModuleList(HostedModules.Select(h => h with { Zone = Fix(h.Zone) }));
         return Topology == topology && apZone == AccessPointZone && Same(open, IpInstances) && Same(closed, ClosedIpInstances)
+               && hosted.Equals(HostedModules)
             ? this
-            : this with { Topology = topology, AccessPointZone = apZone, IpInstances = open, ClosedIpInstances = closed };
+            : this with { Topology = topology, AccessPointZone = apZone, IpInstances = open, ClosedIpInstances = closed, HostedModules = hosted };
     }
 
     /// <summary>
@@ -242,6 +306,7 @@ public sealed record WorkspaceLayout
             AccessPointZone = Map(AccessPointZone),
             IpInstances = new IpInstanceList(IpInstances.Select(i => i with { Zone = Map(i.Zone) })),
             ClosedIpInstances = new IpInstanceList(ClosedIpInstances.Select(i => i with { Zone = Map(i.Zone) })),
+            HostedModules = new HostedModuleList(HostedModules.Select(h => h with { Zone = Map(h.Zone) })),
         }).Clamped();
     }
 
@@ -264,7 +329,7 @@ public sealed record WorkspaceLayout
                 ["bounds"] = IpInstanceJson.BoundsJson(AccessPointBounds),
             }.WithPresentation(AccessPointRecalled, AccessPointHidden, AccessPointMinimized),
         },
-    }.WithIpInstances(IpInstances).WithIpInstances(ClosedIpInstances, closed: true);
+    }.WithIpInstances(IpInstances).WithIpInstances(ClosedIpInstances, closed: true).WithHostedModules(HostedModules);
 
     /// <summary>Reads the "workspace" section; anything missing or invalid falls back to the default, with a warning.</summary>
     public static WorkspaceLayout FromJson(JsonNode? node, ICollection<string> warnings)
@@ -337,7 +402,22 @@ public sealed record WorkspaceLayout
 
                 if (moduleId != AccessPointModuleId)
                 {
-                    continue; // modules of a later version are ignored, not an error
+                    // 6.5-r3: another module type with an instance identity is a hosted placement (kept even when this
+                    // build does not host that type). Entries without one are ignored, as before.
+                    if (HostedModuleLayout.FromJson(module, out var badEntry) is { } hosted)
+                    {
+                        if (layout.HostedModules.Find(hosted.InstanceId) is not null)
+                        {
+                            bad = true; // duplicate instance id: the first entry is kept
+                        }
+                        else
+                        {
+                            layout = layout with { HostedModules = layout.HostedModules.With(hosted) };
+                            bad |= badEntry;
+                        }
+                    }
+
+                    continue;
                 }
 
                 if (Text(module, "zone") is { } zone)
@@ -450,7 +530,8 @@ public sealed record WorkspaceLayout
     }
 
     private static bool ZonesChanged(WorkspaceLayout a, WorkspaceLayout b) =>
-        a.AccessPointZone != b.AccessPointZone || !a.IpInstances.Equals(b.IpInstances) || !a.ClosedIpInstances.Equals(b.ClosedIpInstances);
+        a.AccessPointZone != b.AccessPointZone || !a.IpInstances.Equals(b.IpInstances) || !a.ClosedIpInstances.Equals(b.ClosedIpInstances)
+        || !a.HostedModules.Equals(b.HostedModules);
 
     private static IpInstanceLayout? ReadIpInstance(JsonObject module)
     {
@@ -495,7 +576,7 @@ public sealed record WorkspaceLayout
     public static string Name(DockZone zone) => zone.IsValid ? zone.Id : "right";
 
     /// <summary>Phase 6.3: any non-empty id ("left", "right", "bottom", "zone-4"…); its existence is checked by <see cref="Clamped"/>.</summary>
-    private static bool TryZone(string text, out DockZone zone)
+    internal static bool TryZone(string? text, out DockZone zone)
     {
         var id = text?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(id) || id.Length > 32 || id.Any(c => !(char.IsAsciiLetterOrDigit(c) || c == '-')))
@@ -562,6 +643,18 @@ internal static class IpInstanceJson
 
             o.WithPresentation(i.Recalled, i.Hidden && !closed, i.Minimized && !closed);
             modules.Add(o);
+        }
+
+        return root;
+    }
+
+    /// <summary>6.5-r3: hosted placements (common form), after the Access Point and IP entries.</summary>
+    public static JsonObject WithHostedModules(this JsonObject root, HostedModuleList hosted)
+    {
+        var modules = (JsonArray)root["modules"]!;
+        foreach (var entry in hosted)
+        {
+            modules.Add(entry.ToJson());
         }
 
         return root;

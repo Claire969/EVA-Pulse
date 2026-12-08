@@ -12,14 +12,7 @@
         <ItemsPanelTemplate x:Key="ZonePanel">
             <StackPanel />
         </ItemsPanelTemplate>
-        <!-- One view per module type (Module 01 Access Point, Module 02 IP Configuration). -->
-        <DataTemplate DataType="{x:Type ws:AccessPointModuleViewModel}">
-            <views:AccessPointModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type ip:IpInstanceViewModel}">
-            <!-- Phase 6.2.2-a5: docked IP widgets take the usable width of their zone (height stays content-driven) -->
-            <views:IpInstanceView HorizontalAlignment="Stretch" />
-        </DataTemplate>
+        <!-- 6.5-r3: module views come from Themes/ModuleTemplates.xaml (one template per module type, every host). -->
         <Style x:Key="ModuleSlot" TargetType="ContentPresenter">
             <Setter Property="Margin" Value="0,0,0,8" />
         </Style>

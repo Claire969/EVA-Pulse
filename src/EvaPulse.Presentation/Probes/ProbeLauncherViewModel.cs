@@ -4,10 +4,10 @@ namespace EvaPulse.Presentation.Probes;
 
 /// <summary>
 /// Phase 6.4.1 — Probe Launcher: the optional compact supervision widget of Pulse Core (one instance). It uses the
-/// common widget conventions (header grip, More, Minimize, Pin, Close; one window, hidden not destroyed) and floats on
-/// its own: Workspace docking is not offered for it in this phase. Opening, hiding, minimising or closing it is
+/// common widget conventions (header grip, More, Minimize, Pin, Close; one window, hidden not destroyed). 6.5-r3: it can
+/// be docked in a Workspace zone through the common hosting path, like any module. Opening, hiding, minimising or closing it is
 /// presentation only: it never creates a probe or changes a subscription, and Pulse Core keeps running without it.
-/// Hidden by default at every launch; its window bounds and pin are remembered.
+/// Closed at every launch; its placement (zone, window bounds, pin) is remembered.
 /// </summary>
 public sealed class ProbeLauncherViewModel : HostedModule
 {
@@ -28,7 +28,7 @@ public sealed class ProbeLauncherViewModel : HostedModule
 
     public override string Title => "Probe Launcher";
 
-    /// <summary>Not used for placement (window-only widget); kept for the common module contract.</summary>
+    /// <summary>Remembered Workspace zone (6.5-r3: dockable).</summary>
     public override DockZone Zone
     {
         get => _zone;
@@ -41,8 +41,6 @@ public sealed class ProbeLauncherViewModel : HostedModule
     public RelayCommand PauseAllCommand { get; }
 
     public RelayCommand OpenManagerCommand { get; }
-
-    protected override bool SupportsDocking => false;
 
     protected override WidgetMetrics DeclaredMetrics => new(300, 160, 360, 260);
 }

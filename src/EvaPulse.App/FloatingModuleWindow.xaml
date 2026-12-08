@@ -25,18 +25,8 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
-        <!-- Phase 6.2.2: one host window for every instrument; the module's own view is chosen by its type. -->
-        <DataTemplate DataType="{x:Type ws:AccessPointModuleViewModel}">
-            <views:AccessPointModuleView />
-        </DataTemplate>
-        <!-- Phase 6.5: Pulsator instances -->
-        <DataTemplate DataType="{x:Type pulsator:PulsatorViewModel}">
-            <views:PulsatorView />
-        </DataTemplate>
-        <!-- Phase 6.4.1: Probe Launcher (window-only widget) -->
-        <DataTemplate DataType="{x:Type probes:ProbeLauncherViewModel}">
-            <views:ProbeLauncherView />
-        </DataTemplate>
+        <!-- Phase 6.2.2: one host window for every module; its view comes from Themes/ModuleTemplates.xaml (6.5-r3).
+             Host-specific override only: -->
         <DataTemplate DataType="{x:Type ip:IpInstanceViewModel}">
             <!-- Floating: unchanged by a5 (same 420 px content cap as before; the window keeps its own persisted bounds) -->
             <views:IpInstanceView MaxWidth="420" />
