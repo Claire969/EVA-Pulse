@@ -22,7 +22,7 @@ public sealed class PulseDockLayoutTests
     {
         await using var h = new Harness(adapters: [Adapters.Wifi, Adapters.Ethernet, Wired(1), Wired(2), Wired(3)]);
         var dock = h.ViewModel.Launcher;
-        Assert.Equal("IP Configuration, none open", dock.IpTileAutomationName);
+        Assert.Equal("IP Navigator, none open", dock.IpTileAutomationName);
         Assert.Equal(ModulePlacement.Closed, dock.IpTilePlacement);
         Assert.Equal(string.Empty, dock.IpCountText);
 
@@ -38,7 +38,7 @@ public sealed class PulseDockLayoutTests
         Assert.Equal(5, dock.IpItems.Select(i => i.Key).Distinct().Count());
         Assert.Equal(ModulePlacement.Visible, dock.IpTilePlacement); // compact: shown as (recalled) windows
         // Phase 6.3.2-a1 wording: open count, visible count, then the presentations (supersedes "5 open: 5 shown").
-        Assert.Equal("IP Configuration, 5 open, 5 shown: 5 window", dock.IpTileAutomationName);
+        Assert.Equal("IP Navigator, 5 open, 5 shown: 5 window", dock.IpTileAutomationName);
         Assert.Equal("5 shown", dock.IpVisibleText);
         Assert.Same(dock.AccessPointItem, dock.Find(WorkspaceLayout.AccessPointModuleId));
     }

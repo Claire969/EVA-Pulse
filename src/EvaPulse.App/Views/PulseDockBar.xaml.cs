@@ -339,3 +339,18 @@ public partial class PulseDockBar : UserControl
         }
     }
 }
+
+/// <summary>
+/// r5.3 — Dock icon state: a module icon is shown in the theme's accent with a subtle glow while the module is visibly
+/// shown, neutral (muted) while hidden, minimised or closed. Visibility only, never monitoring activity (the status marks
+/// under the icons say that).
+/// </summary>
+public static class DockTile
+{
+    public static readonly DependencyProperty IsShownProperty = DependencyProperty.RegisterAttached(
+        "IsShown", typeof(bool), typeof(DockTile), new FrameworkPropertyMetadata(false));
+
+    public static bool GetIsShown(DependencyObject element) => (bool)element.GetValue(IsShownProperty);
+
+    public static void SetIsShown(DependencyObject element, bool value) => element.SetValue(IsShownProperty, value);
+}

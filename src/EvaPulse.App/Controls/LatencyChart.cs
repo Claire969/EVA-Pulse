@@ -60,18 +60,20 @@ public sealed class LatencyChart : FrameworkElement
 
     private readonly DrawingVisual _visual = new();
     private readonly Typeface _typeface = new("Segoe UI");
-    private readonly Pen _gridPen;
-    private readonly Pen _contextPen;
+    private Pen _gridPen = null!;
+    private Pen _contextPen = null!;
+    private int _penVersion = -1;
 
     public LatencyChart()
     {
         AddVisualChild(_visual);
-        _gridPen = new Pen(Palette.Secondary, 1);
-        _gridPen.Freeze();
-        _contextPen = new Pen(Palette.Border, 1) { DashStyle = DashStyles.Dash };
-        _contextPen.Freeze();
         SizeChanged += (_, _) => Redraw();
-        Loaded += (_, _) => Redraw();
+        Loaded += (_, _) =>
+        {
+            Palette.Changed += OnThemeChanged; // r5.3: redraw in the new theme (subscribed only while loaded)
+            Redraw();
+        };
+        Unloaded += (_, _) => Palette.Changed -= OnThemeChanged;
     }
 
     public ChartSeries? Gateway { get => (ChartSeries?)GetValue(GatewayProperty); set => SetValue(GatewayProperty, value); }
@@ -103,8 +105,26 @@ public sealed class LatencyChart : FrameworkElement
         DependencyProperty.Register(name, type, typeof(LatencyChart),
             new PropertyMetadata(defaultValue, (d, _) => ((LatencyChart)d).Redraw()));
 
+    private void OnThemeChanged(object? sender, EventArgs e) => Redraw();
+
+    /// <summary>Pens in the active theme (rebuilt only when the theme changes).</summary>
+    private void EnsurePens()
+    {
+        if (_penVersion == Palette.Version)
+        {
+            return;
+        }
+
+        _penVersion = Palette.Version;
+        _gridPen = new Pen(Palette.Secondary, 1);
+        _gridPen.Freeze();
+        _contextPen = new Pen(Palette.Border, 1) { DashStyle = DashStyles.Dash };
+        _contextPen.Freeze();
+    }
+
     private void Redraw()
     {
+        EnsurePens();
         var width = ActualWidth;
         var height = ActualHeight;
         using var dc = _visual.RenderOpen();

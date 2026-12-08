@@ -6,8 +6,8 @@
         Width="560" SizeToContent="Height" MaxHeight="820"
         ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
         UseLayoutRounding="True"
         FocusManager.FocusedElement="{Binding ElementName=FirstField}">
 
@@ -28,12 +28,12 @@
         </DockPanel>
 
         <!-- Validation errors -->
-        <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,8,0,0" BorderBrush="{StaticResource ErrorBrush}"
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,8,0,0" BorderBrush="{DynamicResource ErrorBrush}"
                 Visibility="{Binding HasErrors, Converter={StaticResource VisibleWhen}}">
             <ItemsControl ItemsSource="{Binding Errors}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding StringFormat='• {0}'}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" TextTrimming="None" />
+                        <TextBlock Text="{Binding StringFormat='• {0}'}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" TextTrimming="None" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -118,7 +118,7 @@
                             <ComboBox ItemsSource="{Binding ChartHistoryOptions}" SelectedItem="{Binding ChartHistorySeconds}" AutomationProperties.Name="Default chart history in seconds" />
                         </DockPanel>
                         <CheckBox Margin="0,8,0,0" IsChecked="{Binding PublicIp}" Content="Look up the public IP address (HTTPS request to api.ipify.org)" />
-                        <TextBlock Margin="22,0,0,0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" TextTrimming="None"
+                        <TextBlock Margin="22,0,0,0" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" TextTrimming="None"
                                    Text="Off by default. When on, one request at start and after a network change, cached 5 minutes. Nothing else ever leaves this computer." />
                         <CheckBox Margin="0,8,0,0" IsChecked="{Binding AudibleAlert}" Content="Audible alert setting (stored; not used by this version)" />
                     </StackPanel>
@@ -128,7 +128,7 @@
                 <Border Style="{StaticResource Card}" Margin="0">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SectionTitle}" Text="SETTINGS FILE" />
-                        <TextBlock Style="{StaticResource Value}" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding LocationText}" TextWrapping="Wrap" TextTrimming="None" />
+                        <TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding LocationText}" TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
                 </Border>
             </StackPanel>

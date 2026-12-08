@@ -1,0 +1,167 @@
+<UserControl x:Class="EvaPulse.App.Views.ThemeGalleryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:EvaPulse.App.Views"
+             xmlns:controls="clr-namespace:EvaPulse.App.Controls"
+             MinWidth="260" VerticalAlignment="Top"
+             ToolTipService.InitialShowDelay="1500"
+             AutomationProperties.Name="Theme Gallery">
+    <!--
+        r5.3 Theme Gallery: compact cards (miniature instrument preview in the theme's own colours with simulated values,
+        name, swatches, active mark). Click / Enter on a card applies it to the whole application, this module included.
+        Import / Export / Restore default below. No editor (Space Shipyard is future work).
+    -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="ThemeCard">
+            <Button Command="{Binding ApplyCommand}" Margin="0,3" HorizontalContentAlignment="Stretch" Padding="6"
+                    ToolTip="{Binding Name, StringFormat='{}{0} — click to apply this theme to every module'}"
+                    AutomationProperties.Name="{Binding AccessibleName}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Card" Background="{DynamicResource Deck.Inset}" BorderBrush="{DynamicResource Deck.Border}"
+                                BorderThickness="1" CornerRadius="{DynamicResource Radius.Inset}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource Deck.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Deck.Focus}" />
+                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Deck.Accent}" />
+                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="_Apply" Command="{Binding ApplyCommand}" />
+                        <MenuItem Header="_Export…" Command="{Binding ExportCommand}" />
+                        <MenuItem Header="_Duplicate to My collection" Command="{Binding DuplicateCommand}" />
+                        <MenuItem Header="_Remove from My collection" Command="{Binding RemoveCommand}"
+                                  Visibility="{Binding IsPersonal, Converter={StaticResource VisibleWhen}}" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <DockPanel>
+                    <!-- Miniature: the theme's own colours, simulated values (no probe, no network) -->
+                    <Border DockPanel.Dock="Left" Width="74" Height="50" CornerRadius="5" Background="{Binding PreviewBackground, Converter={StaticResource HexBrush}}"
+                            BorderBrush="{Binding PreviewBorder, Converter={StaticResource HexBrush}}" BorderThickness="1" Padding="4" ToolTip="Preview (simulated values)">
+                        <Border CornerRadius="3" Background="{Binding PreviewSurface, Converter={StaticResource HexBrush}}">
+                            <Grid>
+                                <controls:ArcDial Width="30" Height="30" Margin="3,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                  Value="0.68" HasValue="True" Thickness="3"
+                                                  TrackBrush="{Binding PreviewTrack, Converter={StaticResource HexBrush}}"
+                                                  ValueBrush="{Binding PreviewHealthy, Converter={StaticResource HexBrush}}" />
+                                <StackPanel Margin="36,6,3,0">
+                                    <Rectangle Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{Binding PreviewForeground, Converter={StaticResource HexBrush}}" />
+                                    <Rectangle Height="3" Margin="0,3,8,0" RadiusX="1.5" RadiusY="1.5" Fill="{Binding PreviewSecondary, Converter={StaticResource HexBrush}}" />
+                                    <Path Margin="0,4,0,0" Data="{StaticResource HeartbeatGeometry}" Stretch="Uniform" Height="9" StrokeThickness="1.2"
+                                          Stroke="{Binding PreviewAccent, Converter={StaticResource HexBrush}}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Border>
+                    <!-- Active mark: check shape + words (not colour alone) -->
+                    <Path DockPanel.Dock="Right" Style="{StaticResource IconPath}" Data="{StaticResource Icon.Check}" Stroke="{DynamicResource Deck.Accent}"
+                          VerticalAlignment="Center" Margin="4,0,0,0" ToolTip="Active theme"
+                          Visibility="{Binding IsActive, Converter={StaticResource VisibleWhen}}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource VectorIconButton}" Command="{Binding ExportCommand}" VerticalAlignment="Center"
+                            ToolTip="Export this theme to a .evatheme file" AutomationProperties.Name="{Binding Name, StringFormat='Export {0}'}">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Save}" />
+                    </Button>
+                    <StackPanel Margin="8,0,4,0" VerticalAlignment="Center">
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Foreground}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock FontSize="10" Foreground="{DynamicResource Deck.Secondary}" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Subtitle, Mode=OneWay}" /><Run FontWeight="SemiBold">
+                                <Run.Style>
+                                    <Style TargetType="Run">
+                                        <Setter Property="Text" Value="" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter Property="Text" Value=" · active" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Run.Style>
+                            </Run>
+                        </TextBlock>
+                        <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding Swatches}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="11" Height="11" Margin="0,0,3,0" CornerRadius="2" BorderThickness="1"
+                                            BorderBrush="{DynamicResource Deck.Border}" Background="{Binding Converter={StaticResource HexBrush}}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+        <DockPanel Margin="10,6,10,10">
+            <views:ModuleShellHeader DockPanel.Dock="Top">
+                <views:ModuleShellHeader.Icon>
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Palette}" Stroke="{DynamicResource CyanBrush}" />
+                </views:ModuleShellHeader.Icon>
+                <views:ModuleShellHeader.Heading>
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                </views:ModuleShellHeader.Heading>
+                <views:ModuleShellHeader.ModuleMenu>
+                    <ContextMenu>
+                        <MenuItem Header="_Import theme…" Command="{Binding ImportCommand}" />
+                        <MenuItem Header="_Restore default (Upper Deck)" Command="{Binding RestoreDefaultCommand}" />
+                    </ContextMenu>
+                </views:ModuleShellHeader.ModuleMenu>
+            </views:ModuleShellHeader>
+
+            <!-- Actions and the real outcome of the last one -->
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                <TextBlock FontSize="11" TextWrapping="Wrap" Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource Deck.Secondary}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Status.Error}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                    <Button Padding="10,3" Content="Restore default" Command="{Binding RestoreDefaultCommand}"
+                            ToolTip="Apply Upper Deck (the default theme)" AutomationProperties.Name="Restore the default theme" />
+                    <Button Padding="10,3" Margin="6,0,0,0" Content="Import…" Command="{Binding ImportCommand}"
+                            ToolTip="Add a .evatheme file to My collection (validated first; it is not applied until you click it)"
+                            AutomationProperties.Name="Import a theme file" />
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock DockPanel.Dock="Top" Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource Deck.Secondary}" Text="{Binding ActiveText}" />
+
+            <!-- The lists scroll inside the module when it is small -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" MaxHeight="520">
+                <StackPanel>
+                    <TextBlock Margin="0,8,0,2" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Secondary}" Text="OFFICIAL" />
+                    <ItemsControl ItemsSource="{Binding Official}" ItemTemplate="{StaticResource ThemeCard}" Focusable="False" />
+                    <TextBlock Margin="0,10,0,2" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Secondary}" Text="MY COLLECTION" />
+                    <ItemsControl ItemsSource="{Binding Personal}" ItemTemplate="{StaticResource ThemeCard}" Focusable="False" />
+                    <TextBlock FontSize="11" Foreground="{DynamicResource Deck.Secondary}" TextWrapping="Wrap"
+                               Text="No personal theme yet. Import a .evatheme file, or duplicate an official theme (right-click a card)."
+                               Visibility="{Binding HasPersonal, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

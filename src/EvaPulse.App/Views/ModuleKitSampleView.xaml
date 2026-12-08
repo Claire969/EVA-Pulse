@@ -11,14 +11,14 @@
         grip, More / Minimize / Pin / Close, Dock / Detach and Move to zone come from ModuleShellHeader; windows and zones
         come from the shared hosts (template: Themes/ModuleTemplates.xaml).
     -->
-    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
         <StackPanel Margin="10,6,10,10">
             <views:ModuleShellHeader>
                 <views:ModuleShellHeader.Icon>
-                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.More}" Stroke="{StaticResource CyanBrush}" />
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.More}" Stroke="{DynamicResource CyanBrush}" />
                 </views:ModuleShellHeader.Icon>
                 <views:ModuleShellHeader.Heading>
-                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" Foreground="{StaticResource TextBrush}"
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" Foreground="{DynamicResource TextBrush}"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                 </views:ModuleShellHeader.Heading>
                 <views:ModuleShellHeader.ModuleMenu>
@@ -38,10 +38,10 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
             </DockPanel>
-            <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding AdapterText}" />
+            <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding AdapterText}" />
             <TextBox Margin="0,8,0,0" MinHeight="44" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="500"
                      Text="{Binding Note, UpdateSourceTrigger=PropertyChanged, Delay=400}" AutomationProperties.Name="Note" />
-            <TextBlock Margin="0,6,0,0" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}">
+            <TextBlock Margin="0,6,0,0" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}">
                 <Run Text="Open for" /> <Run Text="{Binding OpenFor, Mode=OneWay}" /> <Run Text="· example module: reads interface names only, sends nothing" />
             </TextBlock>
         </StackPanel>

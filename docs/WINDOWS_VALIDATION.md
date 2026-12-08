@@ -968,3 +968,27 @@ source). The items below need a real Windows machine (WPF rendering, interaction
       flash happens only when a probe is sent; Windows animations off → still; minimised / hidden → no CPU from it.
 - [ ] Footer: "Version 6.5-r5.2.1".
 
+## 40. Phase 6.5-r5.3 — Theme Engine & Theme Gallery
+
+Automated tests cover the theme format, validation, contrast arithmetic, collections, persistence, fallback, resource
+completeness, the absence of hard-coded colours in views, global mode and names. CI does **not** render WPF: every item
+below needs a real Windows machine.
+
+- [ ] Each theme (Upper Deck, Clear Lab, Crystal Blue): Dock, Workspace (zones, empty zones, separators, drag preview),
+      every module docked and detached, Simple and Advanced, Probe Manager, AP History, IPv4 review dialog, Settings,
+      tooltips, combo boxes, text boxes, disabled and focus states, charts, gauges, the dial, orbit and emission flash.
+      Text readable everywhere; nothing keeps the previous theme's colours.
+- [ ] Apply a theme while monitoring runs, with an IP draft edited and a Pulsator running: nothing restarts, the draft
+      and the selected adapters stay; no extra traffic.
+- [ ] Hidden and minimised modules, then shown: in the new theme. Restart: the theme is kept.
+- [ ] Theme Gallery: docked / detached / recalled; compact size scrolls inside; the active mark moves; Restore default.
+- [ ] Import an exported theme; import a broken file (message, nothing changes); export over an existing file (Windows
+      asks); duplicate an official theme; remove the active personal theme (Upper Deck applied).
+- [ ] Global sliders: mixed modes → click → all Simple; right-click choices; hidden modules follow; closed modules stay
+      closed; header toggles still work per module.
+- [ ] Dock: no tile squares; shown modules accent with a subtle glow, hidden ones grey; Pulsator / Launcher dots still
+      show activity; hover and keyboard focus visible; tooltips after ~1.5 s; small screens and 125 / 150 / 200 % DPI.
+- [ ] Names: WiFi Comms, IP Navigator (with interface), crosshair and palette icons.
+- [ ] Windows animations off: no orbit motion; software rendering: no glitches.
+- [ ] Footer: "Version 6.5-r5.3".
+

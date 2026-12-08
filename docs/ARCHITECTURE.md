@@ -1336,6 +1336,29 @@ MainViewModel (composition / binding facade)
   positions children on an ellipse that fits them (no clipping, no child rotation); `SlotWidth` bounds labels.
 - **Version:** `Directory.Build.props` reads `release.json` → `InformationalVersion`; `MainViewModel.VersionText`.
 
+## Phase 6.5-r5.3 — Theme Engine & Theme Gallery
+
+- **Presentation/Themes:** `ThemeColor` (sRGB, WCAG contrast), `ThemePalette` / `ThemeAppearance` / `ThemeDefinition`
+  (immutable), `ThemeFile` (schema 1 parse / serialize / derive / validate; data only), `OfficialThemes` (JSON through
+  the same parser), `ThemeResourceMap` (every theme resource key → palette colour; legacy keys as aliases),
+  `ThemeService` (collections, active theme, import / export / duplicate / remove, "themes" settings section; applies
+  through `IThemeApplier`; a failure keeps the previous theme), `ThemeGalleryViewModel` (generic-path single module;
+  `ModuleServices.Themes` / `ThemeFiles`), `IThemeFiles` (dialogs).
+- **App/Themes:** `ThemeResources.Build` (dictionary from the map, checked complete), `WpfThemeApplier` (build, then
+  replace the marked merged dictionary; `Palette.Set`; `ThemeRefresh` re-evaluates bindings and invalidates visuals of
+  every open window), `WpfThemeFiles` (bounded UTF-8 read, temp-file + replace write, standard overwrite prompt).
+  `App.OnStartup` inserts Upper Deck before any view, then `Themes.Attach` applies the saved theme.
+- **Code-drawn visuals** read `Palette` (theme-aware) and redraw on `Palette.Changed` (chart pens, halo brush, orbit
+  pace, native border). `OrbitPanel` also reads `Motion.Intensity` (0 = still).
+- **Global mode:** `MainViewModel.ModeModules` (open modules with `SupportsPresentationModes`), `GlobalMode`
+  (None / Simple / Advanced / Mixed, recomputed on the UI tick), `SetAllModes`. Each module saves its own mode as before.
+- **Dock:** `DockTile.IsShown` attached property drives icon colour and glow; `LauncherItem.IsShown`,
+  `IsAnyPulsatorVisible`, `IsProbeLauncherVisible`, `IsThemeGalleryVisible`.
+- **Not in r5.3:** the Space Shipyard theme editor (r5.4) — it will use the same `ThemeService` / `ThemeFile` API;
+  typography in themes; themed context menus (they keep the Windows look).
+- **Roadmap names only:** Network Radar (Network Explorer), Ping Sentinel (Pulse Monitor), Network Atlas (Site
+  Manager), Pulse Black Box (Session Manager), Pulse Link, Pulse Lab, Space Shipyard.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

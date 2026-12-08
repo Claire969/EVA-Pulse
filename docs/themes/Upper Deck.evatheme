@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "name": "Upper Deck",
+  "author": "Clearcomputing",
+  "colors": {
+    "background": "#101820",
+    "surface": "#1B2733",
+    "border": "#344454",
+    "accent": "#55CBD8",
+    "foreground": "#F3F7FA",
+    "secondary": "#A8BACB",
+    "healthy": "#71D9A0",
+    "warning": "#E8B45E",
+    "error": "#F17D7D",
+    "inset": "#0C131B",
+    "muted": "#6B7C8C",
+    "hover": "#273645",
+    "notice": "#1D3A45",
+    "zone": "#14202A",
+    "surfaceAlt": "#1F2C38",
+    "series3": "#C0A5EF",
+    "band24": "#5B6E82"
+  },
+  "appearance": {
+    "surfaceOpacity": 1,
+    "cornerRadius": 6,
+    "density": 1,
+    "instrumentStroke": 6,
+    "glowIntensity": 0.35,
+    "motionIntensity": 1
+  }
+}

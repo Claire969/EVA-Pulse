@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "Clear Lab",
+  "author": "Clearcomputing",
+  "colors": {
+    "background": "#EDF1F5",
+    "surface": "#FFFFFF",
+    "border": "#CDD7E0",
+    "accent": "#176D91",
+    "foreground": "#263746",
+    "secondary": "#536576",
+    "healthy": "#278665",
+    "warning": "#AD7623",
+    "error": "#B83A46",
+    "inset": "#F6F8FA",
+    "muted": "#6E7E8C",
+    "series3": "#7350B0",
+    "band24": "#7D8C99"
+  },
+  "appearance": {
+    "surfaceOpacity": 1,
+    "cornerRadius": 6,
+    "density": 1,
+    "instrumentStroke": 6,
+    "glowIntensity": 0.15,
+    "motionIntensity": 1
+  }
+}

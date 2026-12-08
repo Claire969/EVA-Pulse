@@ -797,12 +797,27 @@ public partial class MainWindow : Window
         var round = DwmRoundSmall;
         if (DwmSetWindowAttribute(handle, DwmWindowCornerPreference, ref round, sizeof(int)) == 0)
         {
-            var border = 0x00544434; // COLORREF 0x00BBGGRR of #344454
-            if (DwmSetWindowAttribute(handle, DwmBorderColor, ref border, sizeof(int)) == 0)
+            if (ApplyNativeBorder())
             {
                 Shell.BorderThickness = new Thickness(0); // Windows 11 draws the border along the rounded edge
             }
         }
+
+        Palette.Changed += (_, _) => ApplyNativeBorder(); // r5.3: the window border follows the theme
+    }
+
+    /// <summary>Windows 11 window border in the active theme's border colour (COLORREF 0x00BBGGRR).</summary>
+    private bool ApplyNativeBorder()
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        var c = Palette.Border.Color;
+        var border = c.R | (c.G << 8) | (c.B << 16);
+        return DwmSetWindowAttribute(handle, DwmBorderColor, ref border, sizeof(int)) == 0;
     }
 
     /// <summary>

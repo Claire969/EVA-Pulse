@@ -5,6 +5,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Phase 6.5-r5.3: Theme Engine & Theme Gallery
+- **Theme engine:** one theme service (`ThemeService`), validated immutable themes (`ThemeDefinition`), one list of
+  theme resources (`ThemeResourceMap`: semantic tokens plus the pre-r5.3 keys as aliases) and one application path:
+  the theme dictionary is built completely, then swapped in one step on the UI thread; views use `DynamicResource`, and
+  bindings whose converters pick colours and controls that draw in code (charts, gauges, halo, orbit, IPv4 boxes, the
+  Windows 11 border) are refreshed. No view model is recreated; nothing is sent, applied, reset or re-selected.
+  Hard-coded colours were removed from every view (a test keeps it so).
+- **Official themes:** Upper Deck (default; the r5.2 palette), Clear Lab (light neutral), Crystal Blue (light glacier
+  blue with lightly translucent panels — composited opacity, no blur). Read-only; exportable and duplicable. Same file
+  format and validator as personal themes.
+- **Theme Gallery** (new single module, Module Kit path: dockable, detachable, shared header): Official and My
+  collection cards with a miniature instrument preview in the theme's own colours (simulated values), swatches and an
+  active mark (check + words); one click applies globally (the Gallery included); Import…, Export (card), Duplicate and
+  Remove (right-click), Restore default. Shows the real outcome of each action. Palette icon beside the Probe Launcher.
+- **Portable theme files** `.evatheme` (UTF-8 JSON, schema 1): strict size, depth, keys, types, ranges, `#RRGGBB`
+  colours and contrast checks; refused files change nothing. Data only. See `docs/THEME_FORMAT.md` and
+  `docs/themes/`.
+- **Global Simple / Advanced:** a sliders command in the Dock for every open module that offers both views (shown,
+  docked, in a window, minimised or hidden): S / A / M letter and words in the tooltip; click = Simple → all Advanced,
+  Advanced or Mixed → all Simple; right-click = Set all Simple / Set all Advanced. Header toggles and per-instance
+  persistence are unchanged; closed modules are not opened.
+- **Names:** Access Point → **WiFi Comms**, IP Configuration → **IP Navigator** (adapter suffix kept: "IP Navigator —
+  Ethernet"); Pulsator, Probe Launcher and Workspace unchanged. Type ids, instance ids, settings keys and migrations
+  are unchanged. New icons: crosshair (IP Navigator), palette (Theme Gallery).
+- **Dock polish:** no tile squares; a module icon is neutral while its module is not shown and takes the accent with a
+  subtle static glow when shown (visibility, not monitoring; IP family = any shown). Hover highlight, focus ring,
+  delayed themed tooltips (~1.5 s). The status marks are kept; the Probe Launcher dot shows Pulse Core activity in the
+  healthy green (it was the accent colour). Accent-filled buttons and badges use a fill adjusted for readable text.
+
 ### Changed — Phase 6.5-r5.2.1: Module Polish & Interaction Fixes
 - **Access Point — its own Wi-Fi source (fix):** the module no longer follows the Classic monitored adapter. Before, a
   wired Classic adapter (or a change back from Ethernet to Wi-Fi) left it inactive ("not a Wi-Fi adapter") until a

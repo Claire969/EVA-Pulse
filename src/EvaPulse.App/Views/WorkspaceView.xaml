@@ -18,8 +18,8 @@
         </Style>
 
         <Style x:Key="Zone" TargetType="Border">
-            <Setter Property="Background" Value="#14202A" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource Deck.Zone}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="6" />
@@ -44,22 +44,22 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
                         <Border Background="Transparent">
-                            <Border x:Name="Line" Background="{StaticResource BorderBrush}" CornerRadius="1" Margin="3" Opacity="0.5" />
+                            <Border x:Name="Line" Background="{DynamicResource BorderBrush}" CornerRadius="1" Margin="3" Opacity="0.5" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <DataTrigger Binding="{Binding DataContext.IsEditingLayout, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                                 <Setter TargetName="Line" Property="Opacity" Value="1" />
                             </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Line" Property="Background" Value="{StaticResource CyanBrush}" />
+                                <Setter TargetName="Line" Property="Background" Value="{DynamicResource CyanBrush}" />
                                 <Setter TargetName="Line" Property="Opacity" Value="1" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Line" Property="Background" Value="{StaticResource CyanBrush}" />
+                                <Setter TargetName="Line" Property="Background" Value="{DynamicResource CyanBrush}" />
                                 <Setter TargetName="Line" Property="Opacity" Value="1" />
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
-                                <Setter TargetName="Line" Property="Background" Value="{StaticResource CyanBrush}" />
+                                <Setter TargetName="Line" Property="Background" Value="{DynamicResource CyanBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -96,8 +96,8 @@
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Style.Triggers>
                 <Trigger Property="IsChecked" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
-                    <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -111,7 +111,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
-                        <Border Background="{StaticResource BorderBrush}" CornerRadius="3" Margin="2" />
+                        <Border Background="{DynamicResource BorderBrush}" CornerRadius="3" Margin="2" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -123,7 +123,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
-                        <Border Background="#101A22" CornerRadius="4">
+                        <Border Background="{DynamicResource Deck.Inset}" CornerRadius="4">
                             <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}">
                                 <Track.Thumb>
                                     <Thumb Style="{StaticResource DarkThumb}" />
@@ -142,7 +142,7 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ScrollBar">
-                                <Border Background="#101A22" CornerRadius="4">
+                                <Border Background="{DynamicResource Deck.Inset}" CornerRadius="4">
                                     <Track x:Name="PART_Track" IsDirectionReversed="False" Orientation="{TemplateBinding Orientation}">
                                         <Track.Thumb>
                                             <Thumb Style="{StaticResource DarkThumb}" />
@@ -203,7 +203,7 @@
                         <AccessText Text="D_one" />
                     </StackPanel>
                 </Button>
-                <TextBlock Margin="8,0,4,0" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding CapacityText}" />
+                <TextBlock Margin="8,0,4,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding CapacityText}" />
             </StackPanel>
             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" x:Name="Guidance"
                        AutomationProperties.LiveSetting="Polite">
@@ -213,7 +213,7 @@
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsEditingLayout}" Value="True">
                                 <Setter Property="Text" Value="{Binding LayoutMessage}" />
-                                <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -222,7 +222,7 @@
         </DockPanel>
 
         <!-- Phase 6.3.1: explicit feedback when the zones need more room than the window (the whole area scrolls) -->
-        <TextBlock DockPanel.Dock="Top" Margin="10,0,10,2" FontSize="11" Foreground="{StaticResource WarningBrush}"
+        <TextBlock DockPanel.Dock="Top" Margin="10,0,10,2" FontSize="11" Foreground="{DynamicResource WarningBrush}"
                    Text="The workspace needs more room than this window: scroll to reach every zone (or enlarge the window)."
                    Visibility="{Binding IsOverflowing, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
 
@@ -261,9 +261,9 @@
                                                 ToolTip="Split this zone into top and bottom halves" AutomationProperties.Name="Split zone horizontally">
                                             <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.SplitHorizontal}" />
                                         </Button>
-                                        <TextBlock DockPanel.Dock="Right" x:Name="SizeText" Margin="6,0" VerticalAlignment="Center" FontSize="10" Foreground="{StaticResource CyanBrush}"
+                                        <TextBlock DockPanel.Dock="Right" x:Name="SizeText" Margin="6,0" VerticalAlignment="Center" FontSize="10" Foreground="{DynamicResource CyanBrush}"
                                                    Loaded="OnZoneSizeLoaded" />
-                                        <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource CyanBrush}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource CyanBrush}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                                     </DockPanel>
                                     <Grid>
                                         <TextBlock Style="{StaticResource Label}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Drop a module here"
@@ -276,12 +276,12 @@
                             </Border>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsTarget}" Value="True">
-                                    <Setter TargetName="ZoneBorder" Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+                                    <Setter TargetName="ZoneBorder" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
                                     <Setter TargetName="ZoneBorder" Property="BorderThickness" Value="2" />
                                 </DataTrigger>
                                 <!-- Phase 6.3.1: zone removed by the merge offered (its widgets go to the cyan zone) -->
                                 <DataTrigger Binding="{Binding IsMergeVictim}" Value="True">
-                                    <Setter TargetName="ZoneBorder" Property="BorderBrush" Value="{StaticResource WarningBrush}" />
+                                    <Setter TargetName="ZoneBorder" Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
                                     <Setter TargetName="ZoneBorder" Property="BorderThickness" Value="2" />
                                     <Setter TargetName="ZoneBorder" Property="Opacity" Value="0.55" />
                                 </DataTrigger>
@@ -329,10 +329,10 @@
                 <!-- Phase 6.3.1: separator drag ghost (resize position, blocked, or merge target) -->
                 <Canvas x:Name="GhostLayer" IsHitTestVisible="False">
                     <!-- Phase 6.3.2-a1: collinear alignment cue — the partner segment (prospective continuous line) and the junction ring -->
-                    <Rectangle x:Name="GhostPartner" Visibility="Collapsed" Fill="{StaticResource CyanBrush}" Opacity="0.45" />
+                    <Rectangle x:Name="GhostPartner" Visibility="Collapsed" Fill="{DynamicResource CyanBrush}" Opacity="0.45" />
                     <Rectangle x:Name="GhostLine" Visibility="Collapsed" RadiusX="1.5" RadiusY="1.5" />
                     <Ellipse x:Name="GhostJunction" Visibility="Collapsed" Width="14" Height="14" StrokeThickness="2"
-                             Stroke="{StaticResource CyanBrush}" Fill="{StaticResource BackgroundBrush}" />
+                             Stroke="{DynamicResource CyanBrush}" Fill="{DynamicResource BackgroundBrush}" />
                 </Canvas>
 
                 <!-- Phase 6.3.2-a1: aligned junctions (Edit layout): click, Enter, Space or the context menu welds / splits -->

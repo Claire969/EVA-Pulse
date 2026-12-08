@@ -9,23 +9,64 @@ using EvaPulse.Presentation.Workspace;
 
 namespace EvaPulse.App;
 
-/// <summary>The approved EVA Pulse palette, as frozen brushes.</summary>
+/// <summary>
+/// The palette of the active theme, as frozen brushes, for code that draws or converts (charts, gauges, converters).
+/// r5.3: no longer fixed — <see cref="Set"/> replaces it when a theme is applied (UI thread), and the applier refreshes
+/// bindings and redraws, so converter results and custom drawings follow the theme. Names are the pre-r5.3 ones.
+/// </summary>
 public static class Palette
 {
-    public static readonly SolidColorBrush Background = Make(0x10, 0x18, 0x20);
-    public static readonly SolidColorBrush Panel = Make(0x1B, 0x27, 0x33);
-    public static readonly SolidColorBrush Secondary = Make(0x27, 0x36, 0x45);
-    public static readonly SolidColorBrush Border = Make(0x34, 0x44, 0x54);
-    public static readonly SolidColorBrush Cyan = Make(0x55, 0xCB, 0xD8);
-    public static readonly SolidColorBrush Text = Make(0xF3, 0xF7, 0xFA);
-    public static readonly SolidColorBrush TextSecondary = Make(0xA8, 0xBA, 0xCB);
-    public static readonly SolidColorBrush Green = Make(0x71, 0xD9, 0xA0);
-    public static readonly SolidColorBrush Purple = Make(0xC0, 0xA5, 0xEF);
-    public static readonly SolidColorBrush Warning = Make(0xE8, 0xB4, 0x5E);
-    public static readonly SolidColorBrush Error = Make(0xF1, 0x7D, 0x7D);
+    private static Brushes _current = new(EvaPulse.Presentation.Themes.OfficialThemes.UpperDeck);
 
-    /// <summary>Stale readings: grey, clearly not live.</summary>
-    public static readonly SolidColorBrush Stale = Make(0x6B, 0x7C, 0x8C);
+    /// <summary>Changes on every theme application (drawing caches compare it).</summary>
+    public static int Version { get; private set; }
+
+    public static SolidColorBrush Background => _current.Background;
+    public static SolidColorBrush Panel => _current.Panel;
+    public static SolidColorBrush Secondary => _current.Secondary;
+    public static SolidColorBrush Border => _current.Border;
+    public static SolidColorBrush Cyan => _current.Accent;
+    public static SolidColorBrush Text => _current.Text;
+    public static SolidColorBrush TextSecondary => _current.TextSecondary;
+    public static SolidColorBrush Green => _current.Healthy;
+    public static SolidColorBrush Purple => _current.Series3;
+    public static SolidColorBrush Warning => _current.Warning;
+    public static SolidColorBrush Error => _current.Error;
+
+    /// <summary>Stale readings: muted, clearly not live.</summary>
+    public static SolidColorBrush Stale => _current.Muted;
+
+    public static SolidColorBrush Inset => _current.Inset;
+    public static SolidColorBrush Band24 => _current.Band24;
+    public static SolidColorBrush Series1 => _current.Series1;
+    public static SolidColorBrush Series2 => _current.Series2;
+    public static SolidColorBrush Series3 => _current.Series3;
+
+    /// <summary>The accent colour itself (glows, halos).</summary>
+    public static Color AccentColor => _current.Accent.Color;
+
+    /// <summary>The more readable of white and the theme's dark ink on <paramref name="fill"/>.</summary>
+    public static SolidColorBrush TextOn(SolidColorBrush fill)
+    {
+        ArgumentNullException.ThrowIfNull(fill);
+        var c = fill.Color;
+        var on = new EvaPulse.Presentation.Themes.ThemeColor(c.R, c.G, c.B);
+        var white = new EvaPulse.Presentation.Themes.ThemeColor(255, 255, 255);
+        var ink = new EvaPulse.Presentation.Themes.ThemeColor(0x0B, 0x16, 0x20);
+        return EvaPulse.Presentation.Themes.ThemeColor.Contrast(white, on) >= EvaPulse.Presentation.Themes.ThemeColor.Contrast(ink, on) ? _current.White : _current.Ink;
+    }
+
+    /// <summary>Uses another theme's palette (UI thread; called by the theme applier).</summary>
+    public static void Set(EvaPulse.Presentation.Themes.ThemeDefinition theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        _current = new Brushes(theme);
+        Version++;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>A theme was applied (controls that draw in code redraw; subscribe while loaded only).</summary>
+    public static event EventHandler? Changed;
 
     public static SolidColorBrush For(StatusKind kind) => kind switch
     {
@@ -39,16 +80,39 @@ public static class Palette
 
     public static SolidColorBrush For(ProbeKind kind) => kind switch
     {
-        ProbeKind.Gateway => Cyan,
-        ProbeKind.Internet => Green,
-        _ => Purple,
+        ProbeKind.Gateway => Series1,
+        ProbeKind.Internet => Series2,
+        _ => Series3,
     };
 
-    private static SolidColorBrush Make(byte r, byte g, byte b)
+    /// <summary>A frozen brush of a theme colour.</summary>
+    public static SolidColorBrush Make(EvaPulse.Presentation.Themes.ThemeColor c, double opacity = 1)
     {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        var brush = new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B)) { Opacity = opacity };
         brush.Freeze();
         return brush;
+    }
+
+    private sealed class Brushes(EvaPulse.Presentation.Themes.ThemeDefinition theme)
+    {
+        public SolidColorBrush Background { get; } = Make(theme.Palette.Background);
+        public SolidColorBrush Panel { get; } = Make(theme.CompositeSurface);
+        public SolidColorBrush Secondary { get; } = Make(theme.Palette.Hover);
+        public SolidColorBrush Border { get; } = Make(theme.Palette.Border);
+        public SolidColorBrush Accent { get; } = Make(theme.Palette.Accent);
+        public SolidColorBrush Text { get; } = Make(theme.Palette.Foreground);
+        public SolidColorBrush TextSecondary { get; } = Make(theme.Palette.Secondary);
+        public SolidColorBrush Healthy { get; } = Make(theme.Palette.Healthy);
+        public SolidColorBrush Warning { get; } = Make(theme.Palette.Warning);
+        public SolidColorBrush Error { get; } = Make(theme.Palette.Error);
+        public SolidColorBrush Muted { get; } = Make(theme.Palette.Muted);
+        public SolidColorBrush Inset { get; } = Make(theme.Palette.Inset);
+        public SolidColorBrush Band24 { get; } = Make(theme.Palette.Band24);
+        public SolidColorBrush Series1 { get; } = Make(theme.Palette.Series1);
+        public SolidColorBrush Series2 { get; } = Make(theme.Palette.Series2);
+        public SolidColorBrush Series3 { get; } = Make(theme.Palette.Series3);
+        public SolidColorBrush White { get; } = Make(new EvaPulse.Presentation.Themes.ThemeColor(255, 255, 255));
+        public SolidColorBrush Ink { get; } = Make(new EvaPulse.Presentation.Themes.ThemeColor(0x0B, 0x16, 0x20));
     }
 }
 
@@ -140,28 +204,19 @@ public sealed class HistoryLabelConverter : IValueConverter
 /// </summary>
 public sealed class BandBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush Slate = Freeze(new SolidColorBrush(Color.FromRgb(0x5B, 0x6E, 0x82)));
-    private static readonly SolidColorBrush DarkText = Freeze(new SolidColorBrush(Color.FromRgb(0x10, 0x18, 0x20)));
-
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var foreground = string.Equals(parameter as string, "Foreground", StringComparison.Ordinal);
         return value switch
         {
-            WifiBandKind.Ghz2_4 => foreground ? Palette.Text : Slate,
-            WifiBandKind.Ghz5 => foreground ? DarkText : Palette.Cyan,
-            WifiBandKind.Ghz6 => foreground ? DarkText : Palette.Purple,
-            _ => foreground ? Palette.TextSecondary : Brushes.Transparent,
+            WifiBandKind.Ghz2_4 => foreground ? Palette.TextOn(Palette.Band24) : Palette.Band24,
+            WifiBandKind.Ghz5 => foreground ? Palette.TextOn(Palette.Cyan) : Palette.Cyan,
+            WifiBandKind.Ghz6 => foreground ? Palette.TextOn(Palette.Purple) : Palette.Purple,
+            _ => foreground ? Palette.TextSecondary : System.Windows.Media.Brushes.Transparent,
         };
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
-
-    private static SolidColorBrush Freeze(SolidColorBrush brush)
-    {
-        brush.Freeze();
-        return brush;
-    }
 }
 
 /// <summary>Short band label for the badge ("2.4 GHz", "5 GHz", "6 GHz"; empty when unknown).</summary>
@@ -224,6 +279,15 @@ public sealed class SignalBrushConverter : IValueConverter
         SignalLevel.Poor => Palette.Error,
         _ => Palette.Stale,
     };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+/// <summary>r5.3: "#RRGGBB" (a theme preview colour) → frozen brush; anything else → transparent.</summary>
+public sealed class HexBrushConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        EvaPulse.Presentation.Themes.ThemeColor.TryParse(value as string, out var c) ? Palette.Make(c) : System.Windows.Media.Brushes.Transparent;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

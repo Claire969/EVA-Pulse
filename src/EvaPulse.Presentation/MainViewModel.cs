@@ -16,6 +16,7 @@ using EvaPulse.Presentation.IpConfig;
 using EvaPulse.Presentation.Modules;
 using EvaPulse.Presentation.Probes;
 using EvaPulse.Presentation.Pulsator;
+using EvaPulse.Presentation.Themes;
 using EvaPulse.Presentation.Workspace;
 
 namespace EvaPulse.Presentation;
@@ -79,6 +80,9 @@ public sealed record AppServices
 
     /// <summary>Phase 6.2 rev. 2: Windows network change notifications for fast refresh, or null (polling only).</summary>
     public INetworkChangeNotifier? NetworkNotifier { get; init; }
+
+    /// <summary>r5.3: theme import / export dialogs (null: import and export unavailable).</summary>
+    public EvaPulse.Presentation.Themes.IThemeFiles? ThemeFiles { get; init; }
 
     /// <summary>Phase 6.4: route verification for Pulse Core (null: routes reported as not checked).</summary>
     public IRouteVerifier? Routes { get; init; }
@@ -392,8 +396,20 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             }
         }
 
+        ToggleThemeGalleryCommand = new RelayCommand(ToggleThemeGallery);
+        ToggleGlobalModeCommand = new RelayCommand(ToggleGlobalMode, () => GlobalMode != GlobalModeState.None);
+        SetAllSimpleCommand = new RelayCommand(() => SetAllModes(ModulePresentationMode.Simple), () => GlobalMode != GlobalModeState.None);
+        SetAllAdvancedCommand = new RelayCommand(() => SetAllModes(ModulePresentationMode.Advanced), () => GlobalMode != GlobalModeState.None);
         PulsatorTileCommand = new RelayCommand(TogglePulsators);
         AddPulsatorCommand = new RelayCommand(() => AddPulsator(null));
+
+        // ----- r5.3: one theme service (selection and personal themes in the "themes" section); applied by the App -----
+        Themes = new ThemeService(() => services.Settings.ReadSection(ThemeService.Section), node => SaveSection(ThemeService.Section, node));
+        foreach (var warning in Themes.Warnings)
+        {
+            Notices.Add(warning);
+            _log.Add(Severity.Warning, EventCategory.Settings, warning);
+        }
 
         // ----- 6.5-r4: modules of the generic path (registry factory): opened, restored and closed by the coordinator -----
         ModuleKit = new ModuleCoordinator(
@@ -405,6 +421,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 Clock = services.Clock,
                 Log = (severity, category, message) => _log.Add(severity, category, message),
                 Confirm = services.Confirm,
+                Themes = Themes,
+                ThemeFiles = services.ThemeFiles,
             },
             ModuleState,
             () => IsCompactMode,
@@ -445,16 +463,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         var registry = new ModuleRegistry();
         registry.Register(new ModuleDescriptor
         {
-            TypeId = WorkspaceLayout.AccessPointModuleId, DisplayName = "Access Point", IconKey = "Wifi",
+            TypeId = WorkspaceLayout.AccessPointModuleId, DisplayName = "WiFi Comms", IconKey = "Wifi",
             Instancing = ModuleInstancing.Single, Capabilities = ModuleCapabilities.Dock, DefaultZone = DockZone.Left,
             DefaultWindow = ModuleWindowState.Docked, InLauncherCatalogue = true,
-            Summary = "Connected Wi-Fi access point: signal, band, channel, names, roaming history.",
+            Summary = "Wi-Fi / access point: signal (dBm and quality), band and channel, names, roaming history.",
         });
         registry.Register(new ModuleDescriptor
         {
-            TypeId = WorkspaceLayout.IpConfigurationModuleId, DisplayName = "IP Configuration", IconKey = "Network", InstancePrefix = "ip",
+            TypeId = WorkspaceLayout.IpConfigurationModuleId, DisplayName = "IP Navigator", IconKey = "Crosshair", InstancePrefix = "ip",
             Instancing = ModuleInstancing.Multiple, DefaultWindow = ModuleWindowState.Docked, InLauncherCatalogue = true,
-            Summary = "One interface: live IPv4 state, reviewed static / DHCP changes, ping, profiles.",
+            Summary = "One network interface: address, subnet, gateway and DNS; reviewed static / DHCP changes, ping, profiles.",
             Capabilities = ModuleCapabilities.Dock | ModuleCapabilities.InterfaceSelection | ModuleCapabilities.PulseConsumer,
         });
         registry.Register(new ModuleDescriptor
@@ -471,6 +489,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             Summary = "Heartbeat of one interface: gateway, upstream and Internet probes with a live chart.",
         });
         registry.Register(ModuleKitSampleViewModel.Descriptor); // 6.5-r4: the Module Kit example (generic path)
+        registry.Register(ThemeGalleryViewModel.Descriptor); // r5.3: Theme Gallery (generic path, single)
         return registry;
     }
 
@@ -638,6 +657,154 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         ActivateModule(ProbeLauncher); // shown where its placement says; never expands the shell
         RaiseModulesChanged();
+    }
+
+    // ----- r5.3: Theme Gallery and global Simple / Advanced ------------------------------------------------------
+
+    /// <summary>r5.3: the application's theme service (selection, collections, import / export).</summary>
+    public ThemeService Themes { get; }
+
+    /// <summary>Dock palette button: opens the Theme Gallery, or hides it when it is visibly shown.</summary>
+    public RelayCommand ToggleThemeGalleryCommand { get; }
+
+    private HostedModule? ThemeGallery => ModuleKit.OpenModules.FirstOrDefault(m => m.TypeId == ThemeGalleryViewModel.ModuleTypeId);
+
+    /// <summary>The Theme Gallery is shown (Dock icon in the accent colour).</summary>
+    public bool IsThemeGalleryVisible => ThemeGallery is { IsVisiblyPresented: true };
+
+    public void ToggleThemeGallery()
+    {
+        if (ThemeGallery is { IsVisiblyPresented: true } gallery)
+        {
+            gallery.Hide();
+        }
+        else
+        {
+            ModuleKit.Open(ThemeGalleryViewModel.ModuleTypeId);
+        }
+
+        RaiseModulesChanged();
+    }
+
+    /// <summary>
+    /// Every open module that offers Simple / Advanced (shown, docked, in a window, minimised or hidden): WiFi Comms when
+    /// open, IP Navigator instances, Pulsators, the Probe Launcher when open, and generic modules that support modes.
+    /// Closed modules are not opened and keep their recorded mode.
+    /// </summary>
+    public IReadOnlyList<HostedModule> ModeModules
+    {
+        get
+        {
+            var list = new List<HostedModule>();
+            if (Workspace.IsAccessPointOpen)
+            {
+                list.Add(AccessPoint);
+            }
+
+            list.AddRange(IpInstances);
+            list.AddRange(Pulsators);
+            if (_probeLauncherOpen)
+            {
+                list.Add(ProbeLauncher);
+            }
+
+            list.AddRange(ModuleKit.OpenModules);
+            return list.Where(m => m.SupportsPresentationModes).ToList();
+        }
+    }
+
+    private GlobalModeState _globalMode = GlobalModeState.None;
+
+    /// <summary>Simple, Advanced, Mixed, or None (no open module offers modes).</summary>
+    public GlobalModeState GlobalMode
+    {
+        get => _globalMode;
+        private set
+        {
+            if (SetProperty(ref _globalMode, value))
+            {
+                ToggleGlobalModeCommand.RaiseCanExecuteChanged();
+                SetAllSimpleCommand.RaiseCanExecuteChanged();
+                SetAllAdvancedCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    private string _globalModeText = string.Empty;
+
+    /// <summary>The aggregate in words, with the counts and what a click does.</summary>
+    public string GlobalModeText
+    {
+        get
+        {
+            var modules = ModeModules;
+            var simple = modules.Count(m => m.IsSimple);
+            var advanced = modules.Count - simple;
+            return GlobalMode switch
+            {
+                GlobalModeState.None => "Simple / Advanced for all modules — no open module offers both views.",
+                GlobalModeState.Simple => $"All {simple} modules Simple. Click: all Advanced.",
+                GlobalModeState.Advanced => $"All {advanced} modules Advanced. Click: all Simple.",
+                _ => $"Mixed: {simple} Simple, {advanced} Advanced. Click: all Simple (right-click to choose).",
+            };
+        }
+    }
+
+    /// <summary>Dock sliders: Simple → all Advanced; Advanced or Mixed → all Simple (documented rule).</summary>
+    public RelayCommand ToggleGlobalModeCommand { get; }
+
+    public RelayCommand SetAllSimpleCommand { get; }
+
+    public RelayCommand SetAllAdvancedCommand { get; }
+
+    /// <summary>Sets every open module offering modes (per-instance modes are then saved as usual). Opens nothing, sends nothing.</summary>
+    public void SetAllModes(ModulePresentationMode mode)
+    {
+        foreach (var module in ModeModules)
+        {
+            module.PresentationMode = mode;
+        }
+
+        SyncGlobalMode();
+    }
+
+    private void ToggleGlobalMode() =>
+        SetAllModes(GlobalMode == GlobalModeState.Simple ? ModulePresentationMode.Advanced : ModulePresentationMode.Simple);
+
+    /// <summary>Recomputes the aggregate (called on every UI tick and after changes; cheap: a few modules).</summary>
+    public void SyncGlobalMode()
+    {
+        var modules = ModeModules;
+        GlobalMode = modules.Count == 0 ? GlobalModeState.None
+            : modules.All(m => m.IsSimple) ? GlobalModeState.Simple
+            : modules.All(m => m.IsAdvanced) ? GlobalModeState.Advanced
+            : GlobalModeState.Mixed;
+        var text = GlobalModeText;
+        if (text != _globalModeText)
+        {
+            _globalModeText = text;
+            OnPropertyChanged(nameof(GlobalModeText));
+        }
+    }
+
+    /// <summary>Any Pulsator is shown (Dock icon colour: visibility, not monitoring — the dot says monitoring).</summary>
+    public bool IsAnyPulsatorVisible => Pulsators.Any(p => p.IsVisiblyPresented);
+
+    /// <summary>The Probe Launcher is shown (Dock icon colour; the engine dot below it says Pulse Core activity).</summary>
+    public bool IsProbeLauncherVisible => _probeLauncherOpen && ProbeLauncher.IsVisiblyPresented;
+
+    private (bool Gallery, bool Pulsator, bool Launcher) _dockVisibility;
+
+    private void SyncDockVisibility()
+    {
+        var now = (IsThemeGalleryVisible, IsAnyPulsatorVisible, IsProbeLauncherVisible);
+        if (now != _dockVisibility)
+        {
+            _dockVisibility = now;
+            OnPropertyChanged(nameof(IsThemeGalleryVisible));
+            OnPropertyChanged(nameof(IsAnyPulsatorVisible));
+            OnPropertyChanged(nameof(IsProbeLauncherVisible));
+        }
     }
 
     private void CloseProbeLauncher()
@@ -899,6 +1066,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         ApplyBackgroundResults();
         ScheduleBackgroundWork();
+        SyncGlobalMode(); // r5.3: Dock aggregate follows header toggles too
+        SyncDockVisibility();
 
         var snapshot = _engine.GetSnapshot();
         var report = _diagnostics.Evaluate(snapshot);
@@ -1973,6 +2142,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void RaiseModulesChanged()
     {
+        OnPropertyChanged(nameof(IsThemeGalleryVisible));
+        OnPropertyChanged(nameof(IsAnyPulsatorVisible));
+        OnPropertyChanged(nameof(IsProbeLauncherVisible));
         Launcher?.Sync();
         ModulesChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -2016,8 +2188,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         tile.SetHint(NextEligibleAdapter() is { } next
-            ? $"IP Configuration — click (or drag into a zone) to add an instance for {next.Name}"
-            : "IP Configuration — every physical adapter already has an instance: click to show it");
+            ? $"IP Navigator — click (or drag into a zone) to add an instance for {next.Name}"
+            : "IP Navigator — every physical adapter already has an instance: click to show it");
     }
 
     private bool SaveProfiles() => _profiles.CanSave && SaveSection(IpProfilesSection, _profiles.ToJson());

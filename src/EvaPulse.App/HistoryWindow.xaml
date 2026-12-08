@@ -5,15 +5,15 @@
         Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
         Width="1180" Height="440" MinWidth="640" MinHeight="260"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
         UseLayoutRounding="True">
 
     <Window.Resources>
         <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="0,0,1,1" />
             <Setter Property="Padding" Value="6,4" />
             <Setter Property="FontSize" Value="11" />
@@ -32,8 +32,8 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{StaticResource BorderBrush}" />
-                    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -44,11 +44,11 @@
             <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
         </Style>
         <Style TargetType="DataGridRow">
-            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                    <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
                     <Setter Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
             </Style.Triggers>
@@ -71,8 +71,8 @@
              Every text cell shows its full content as a tooltip. -->
         <DataGrid x:Name="HistoryGrid" ItemsSource="{Binding HistoryRows}" AutoGenerateColumns="False" IsReadOnly="True"
                   SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                  Background="{StaticResource PanelBrush}" RowBackground="{StaticResource PanelBrush}" AlternatingRowBackground="#1F2C38"
-                  BorderBrush="{StaticResource BorderBrush}" HorizontalGridLinesBrush="{StaticResource SecondaryBrush}"
+                  Background="{DynamicResource PanelBrush}" RowBackground="{DynamicResource PanelBrush}" AlternatingRowBackground="{DynamicResource Deck.SurfaceAlt}"
+                  BorderBrush="{DynamicResource BorderBrush}" HorizontalGridLinesBrush="{DynamicResource SecondaryBrush}"
                   CanUserResizeRows="False" CanUserResizeColumns="True" CanUserReorderColumns="True" FrozenColumnCount="1"
                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                   SelectionChanged="OnSelectionChanged" AutomationProperties.Name="Access point history">

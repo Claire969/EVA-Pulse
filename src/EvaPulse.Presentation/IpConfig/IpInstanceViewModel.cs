@@ -226,7 +226,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
     /// <summary>Phase 6.2.2-a3: interface type in words ("Ethernet", "Wi-Fi"…), for tooltips and accessible names.</summary>
     public string AdapterTypeLabel => AdapterIcons.TypeLabel(AdapterIcons.Classify(_adapter));
 
-    public override string Title => _adapter is null ? "IP Configuration" : "IP — " + _adapter.Name;
+    public override string Title => _adapter is null ? "IP Navigator" : "IP Navigator — " + _adapter.Name; // r5.3 display name
 
     public override DockZone Zone
     {
@@ -475,7 +475,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
         RaiseCommands();
         if (announce)
         {
-            _s.Log(Severity.Information, EventCategory.Network, $"IP Configuration instance now shows {adapter.Name} (global monitoring selection unchanged).");
+            _s.Log(Severity.Information, EventCategory.Network, $"IP Navigator instance now shows {adapter.Name} (global monitoring selection unchanged).");
         }
     }
 

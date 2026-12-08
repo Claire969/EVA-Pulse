@@ -107,6 +107,11 @@ Apply / Discard only for a changed draft; Discard changes the draft, never the s
 Decorative motion (r5.2.1, Probe Launcher): one animation per view (never per item), stopped when hidden and with Windows
 animations off, and clearly separate from data cues (a dispatch flash, a health state).
 
+Themes (r5.3): use the theme's resource keys through `DynamicResource` (`Deck.*`, `Status.*`, `Series.*`, `Instrument.*`,
+`Radius.*`, `Spacing.*`; see `ThemeResourceMap`), never literal colours — a test refuses hex colours in views. Code
+that draws reads `Palette` and redraws on `Palette.Changed` while loaded. A module that needs the theme service gets it
+from `ModuleServices.Themes`.
+
 ## Extension points and limits (this version)
 
 - Pulse Dock tiles for AP, IP, Probe Launcher and Pulsator remain dedicated. New modules appear in the **Modules** menu.

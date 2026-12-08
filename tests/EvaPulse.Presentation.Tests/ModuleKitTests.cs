@@ -21,8 +21,10 @@ public sealed class ModuleKitTests
         await using var harness = new Harness();
         var vm = harness.ViewModel;
 
-        var entry = Assert.Single(vm.ModuleKit.Catalogue); // only types with a factory open through the generic path
-        Assert.Equal(ModuleKitSampleViewModel.ModuleTypeId, entry.TypeId);
+        // only types with a factory open through the generic path (r5.3: the Theme Gallery joined the sample)
+        Assert.Equal(new[] { ModuleKitSampleViewModel.ModuleTypeId, EvaPulse.Presentation.Themes.ThemeGalleryViewModel.ModuleTypeId },
+            vm.ModuleKit.Catalogue.Select(e => e.TypeId));
+        var entry = vm.ModuleKit.Catalogue[0];
         Assert.True(entry.OpenCommand.CanExecute(entry.TypeId));
         Assert.False(entry.OpenCommand.CanExecute("pulsator")); // typed owner
         Assert.Equal(new[] { "accessPoint", "ipConfiguration" }, vm.Launcher.Registry.Select(d => d.TypeId));
