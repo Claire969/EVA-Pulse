@@ -16,6 +16,7 @@ public partial class ProbeLauncherView : UserControl
     public ProbeLauncherView()
     {
         InitializeComponent();
+        WidgetMetricsProbe.Attach(this); // 6.5-r3: content-aware zone minimums when docked
         DataContextChanged += OnDataContextChanged;
         IsVisibleChanged += (_, _) => SyncAttachment();
         Unloaded += (_, _) => SetAttached(false);

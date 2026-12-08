@@ -13,6 +13,7 @@ using EvaPulse.Core.Settings;
 using EvaPulse.Presentation.Chart;
 using EvaPulse.Presentation.Interfaces;
 using EvaPulse.Presentation.IpConfig;
+using EvaPulse.Presentation.Modules;
 using EvaPulse.Presentation.Probes;
 using EvaPulse.Presentation.Pulsator;
 using EvaPulse.Presentation.Workspace;
@@ -258,6 +259,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             _log.Add(Severity.Warning, EventCategory.Settings, warning);
         }
 
+        // 6.5-r3: the module types of this build (registered once, here; no plug-in loading).
+        Modules = CreateRegistry();
+
         // 6.5-r2: one passive interface context shared by every module instance (each keeps its own selection).
         Interfaces = new InterfaceContext(services.Adapters.GetAdapters, services.AllAdapters, services.Clock);
         _ipServices = new IpInstanceServices
@@ -308,9 +312,18 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ProbeMonitor = new ProbeMonitorViewModel(Pulse, services.Confirm);
         ProbeLauncher = new ProbeLauncherViewModel(ProbeMonitor);
         // 6.5-r2: the common window contract; the Launcher is still closed (hidden) at every launch.
+        // 6.5-r3: its placement (zone, docked or window, bounds, pin) is the Workspace's hosted entry; a 6.5-r2 file has
+        // none yet: the probeLauncher section's window memory is migrated into it at the first opening.
         var probeLauncherNode = services.Settings.ReadSection(ProbeLauncherSection) as JsonObject;
         CheckModuleStateVersions(probeLauncherNode, services.Settings.ReadSection(PulsatorsSection));
-        ProbeLauncher.ApplyWindowState(ModuleWindowState.ReadFrom(probeLauncherNode, ModuleWindowState.Window, out _) with { Hidden = true });
+        var launcherPlacement = Workspace.HostedPlacement(ProbeLauncherViewModel.ModuleId);
+        ProbeLauncher.ApplyWindowState((launcherPlacement?.Window ?? ModuleWindowState.ReadFrom(probeLauncherNode, ModuleWindowState.Window, out _)) with { Hidden = true });
+        ProbeLauncher.Zone = launcherPlacement?.Zone ?? Modules.Get(ProbeLauncherViewModel.ModuleId).DefaultZone;
+        if (launcherPlacement is { Open: true })
+        {
+            Workspace.CloseHosted(ProbeLauncherViewModel.ModuleId, forget: false); // closed at every launch, placement kept
+        }
+
         ProbeLauncher.SetMode(IsCompactMode);
         ProbeLauncher.HideRequested += (_, _) => CloseProbeLauncher();
         ProbeLauncher.PropertyChanged += (_, e) =>
@@ -342,7 +355,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             {
                 if (PulsatorViewModel.FromJson(node, _pulsatorServices) is { } restored)
                 {
-                    AttachPulsator(restored);
+                    AttachPulsator(restored, save: false);
                 }
             }
         }
@@ -362,6 +375,42 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     public const string WorkspaceSection = "workspace";
+
+    /// <summary>6.5-r3: module types of this build (descriptors: ids, names, icons, instancing, capabilities).</summary>
+    public ModuleRegistry Modules { get; }
+
+    /// <summary>
+    /// 6.5-r3: the built-in module types, in tile and stack order. A new module type is one more descriptor here, its view
+    /// model (a <see cref="HostedModule"/>) and one view template in the application; the Dock and Workspace operations
+    /// need no change.
+    /// </summary>
+    public static ModuleRegistry CreateRegistry()
+    {
+        var registry = new ModuleRegistry();
+        registry.Register(new ModuleDescriptor
+        {
+            TypeId = WorkspaceLayout.AccessPointModuleId, DisplayName = "Access Point", IconKey = "Wifi",
+            Instancing = ModuleInstancing.Single, Capabilities = ModuleCapabilities.Dock, DefaultZone = DockZone.Left,
+        });
+        registry.Register(new ModuleDescriptor
+        {
+            TypeId = WorkspaceLayout.IpConfigurationModuleId, DisplayName = "IP Configuration", IconKey = "Ethernet", InstancePrefix = "ip",
+            Instancing = ModuleInstancing.Multiple,
+            Capabilities = ModuleCapabilities.Dock | ModuleCapabilities.InterfaceSelection | ModuleCapabilities.PulseConsumer,
+        });
+        registry.Register(new ModuleDescriptor
+        {
+            TypeId = ProbeLauncherViewModel.ModuleId, DisplayName = "Probe Launcher", IconKey = "Satellite",
+            Instancing = ModuleInstancing.Single, Capabilities = ModuleCapabilities.Dock | ModuleCapabilities.ClosedAtLaunch,
+        });
+        registry.Register(new ModuleDescriptor
+        {
+            TypeId = "pulsator", DisplayName = "Pulsator", IconKey = "Heartbeat",
+            Instancing = ModuleInstancing.Multiple,
+            Capabilities = ModuleCapabilities.Dock | ModuleCapabilities.InterfaceSelection | ModuleCapabilities.PulseConsumer,
+        });
+        return registry;
+    }
 
     /// <summary>
     /// 6.5-r2: shared passive interface context of the modules (adapter lists read once for every instance, bounded
@@ -402,15 +451,21 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                       ?? AdapterFilter.DefaultChoice(adapters)?.Id ?? adapters.FirstOrDefault()?.Id;
         var pulsator = new PulsatorViewModel(Guid.NewGuid(), adapterId, _pulsatorServices);
         pulsator.LoadPresentation(floating: true, recalled: false, hidden: false, minimized: false);
-        AttachPulsator(pulsator);
+        AttachPulsator(pulsator, save: true);
         SavePulsators();
         RaiseModulesChanged();
         pulsator.RequestWindowActivation();
         return pulsator;
     }
 
-    private void AttachPulsator(PulsatorViewModel pulsator)
+    private void AttachPulsator(PulsatorViewModel pulsator, bool save)
     {
+        // 6.5-r3: hosted through the common path. Its Workspace entry (zone, docked or window) wins; a 6.5-r2 Pulsator has
+        // none yet and keeps the window state read from its own section (migrated, nothing lost).
+        var entry = Workspace.HostedPlacement(pulsator.Id)
+                    ?? new HostedModuleLayout(pulsator.TypeId, pulsator.Id, Modules.Get(pulsator.TypeId).DefaultZone, true, pulsator.WindowState);
+        pulsator.ApplyWindowState(entry.Window);
+        pulsator.Zone = entry.Zone;
         pulsator.SetMode(IsCompactMode);
         pulsator.ConfigChanged += (_, _) => SavePulsators();
         pulsator.HideRequested += (_, _) => ClosePulsator(pulsator);
@@ -428,6 +483,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         };
         WireModule(pulsator);
         Pulsators.Add(pulsator);
+        Workspace.OpenHosted(pulsator, entry, save);
         OnPropertyChanged(nameof(PulsatorToolTip));
     }
 
@@ -435,6 +491,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         pulsator.Dispose(); // its leases are released (shared streams continue for other consumers)
         Pulsators.Remove(pulsator);
+        Workspace.CloseHosted(pulsator.Id, forget: true); // a closed Pulsator is discarded with its settings
         SavePulsators();
         RaiseModulesChanged();
         OnPropertyChanged(nameof(IsAnyPulsatorRunning));
@@ -555,10 +612,17 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
-        _probeLauncherOpen = true;
-        ProbeLauncher.Show();
+        if (!_probeLauncherOpen)
+        {
+            // 6.5-r3: opened through the common hosting path, where its placement says (zone or window).
+            _probeLauncherOpen = true;
+            var entry = Workspace.HostedPlacement(ProbeLauncher.Id)
+                        ?? new HostedModuleLayout(ProbeLauncher.TypeId, ProbeLauncher.Id, ProbeLauncher.Zone, true, ProbeLauncher.WindowState);
+            Workspace.OpenHosted(ProbeLauncher, entry with { Window = entry.Window.Reopened() }, save: true);
+        }
+
+        ActivateModule(ProbeLauncher); // shown where its placement says; never expands the shell
         RaiseModulesChanged();
-        ProbeLauncher.RequestWindowActivation();
     }
 
     private void CloseProbeLauncher()
@@ -570,7 +634,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         SaveProbeLauncherWindow();
         _probeLauncherOpen = false;
-        ProbeLauncher.Hide(); // the next opening shows it again at its remembered bounds
+        ProbeLauncher.Hide(); // the next opening shows it again where it was
+        Workspace.CloseHosted(ProbeLauncher.Id, forget: false); // 6.5-r3: placement kept for the next opening
         RaiseModulesChanged();
     }
 
@@ -1444,31 +1509,19 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <param name="bounds">Window bounds (DIPs).</param>
     public void SaveLauncherWindow(WindowBounds bounds) => SetDesktop(_desktop with { LauncherBounds = bounds }, null);
 
-    /// <summary>Saves a floating module's window position (Access Point or IP instance).</summary>
+    /// <summary>Saves a module window's position and pin (any module type).</summary>
     /// <param name="module">Module.</param>
     public void SaveModuleWindow(HostedModule module)
     {
-        switch (module)
-        {
-            case IpInstanceViewModel ip:
-                SaveIpWindow(ip);
-                break;
-            case AccessPointModuleViewModel:
-                Workspace.SaveAccessPointWindow();
-                break;
-            case ProbeLauncherViewModel:
-                SaveProbeLauncherWindow();
-                break;
-            case PulsatorViewModel:
-                SavePulsators();
-                break;
-        }
+        ArgumentNullException.ThrowIfNull(module);
+        Workspace.SaveWindow(module); // 6.5-r3: every module type through its placement (common contract)
     }
 
     /// <summary>Open instruments (Access Point when open, every IP instance), whatever their placement.</summary>
+    /// <remarks>6.5-r3: modules of the common hosting path come from the Workspace (no per-type list here).</remarks>
     public IReadOnlyList<HostedModule> OpenModules =>
         (Workspace.IsAccessPointOpen ? new HostedModule[] { AccessPoint } : []).Concat<HostedModule>(IpInstances)
-        .Concat(_probeLauncherOpen ? new HostedModule[] { ProbeLauncher } : []).Concat(Pulsators).ToList();
+        .Concat(Workspace.HostedModules).ToList();
 
     /// <summary>An instrument was opened, closed, docked, detached, minimised or restored (window host, Launcher, tray).</summary>
     public event EventHandler? ModulesChanged;

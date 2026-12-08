@@ -295,6 +295,140 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     private readonly List<IWorkspaceModule> _ipModules = [];
 
+    // 6.5-r3: modules hosted through the common path (registry types other than Access Point and IP Configuration).
+    private readonly List<HostedModule> _hostedModules = [];
+    private readonly Dictionary<HostedModule, (EventHandler<DockZone> Move, System.ComponentModel.PropertyChangedEventHandler Changed)> _hostedHandlers = [];
+
+    /// <summary>6.5-r3: modules currently hosted through the common path.</summary>
+    public IReadOnlyList<HostedModule> HostedModules => _hostedModules;
+
+    /// <summary>
+    /// 6.5-r3 — opens a module through the common hosting path: its placement (zone, window state) is the layout's
+    /// <paramref name="entry"/>, marked open; Move to / Dock / Detach / hide / minimise / pin then work as for every other
+    /// module, and its placement follows the topology (merge, reset, undo). Attaching sends nothing and activates nothing.
+    /// </summary>
+    /// <param name="module">Module instance (its <see cref="HostedModule.Id"/> is the entry's instance id).</param>
+    /// <param name="entry">Saved or new placement.</param>
+    /// <param name="save">Save the layout.</param>
+    public void OpenHosted(HostedModule module, HostedModuleLayout entry, bool save)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(entry);
+        if (entry.InstanceId != module.Id)
+        {
+            throw new ArgumentException($"Placement '{entry.InstanceId}' is not module '{module.Id}'.", nameof(entry));
+        }
+
+        if (!_hostedModules.Contains(module))
+        {
+            if (_hostedModules.Any(m => m.Id == module.Id))
+            {
+                throw new InvalidOperationException($"Another instance with id '{module.Id}' is already hosted.");
+            }
+
+            EventHandler<DockZone> move = (_, zone) => Move(module.Id, zone);
+            System.ComponentModel.PropertyChangedEventHandler changed = (_, e) => OnHostedChanged(module, e.PropertyName);
+            _hostedModules.Add(module);
+            _hostedHandlers[module] = (move, changed);
+            module.MoveRequested += move;
+            module.PropertyChanged += changed;
+            module.MetricsChanged += OnMetricsChanged;
+        }
+
+        var next = (_layout with { HostedModules = _layout.HostedModules.With(entry with { Open = true }) }).Clamped();
+        if (save)
+        {
+            Update(next);
+        }
+        else
+        {
+            _layout = next;
+        }
+
+        Place();
+    }
+
+    /// <summary>
+    /// 6.5-r3 — closes a module hosted through the common path: its view leaves the zones. <paramref name="forget"/>:
+    /// its placement is removed (a closed instance that is never reopened, e.g. a Pulsator); otherwise it is kept, closed,
+    /// for the next explicit opening (single modules such as the Probe Launcher).
+    /// </summary>
+    /// <param name="moduleId">Instance id.</param>
+    /// <param name="forget">Remove the placement.</param>
+    public void CloseHosted(string moduleId, bool forget)
+    {
+        ModuleWindowState? last = null;
+        if (_hostedModules.FirstOrDefault(m => m.Id == moduleId) is { } module)
+        {
+            last = module.WindowState;
+            var (move, changed) = _hostedHandlers[module];
+            module.MoveRequested -= move;
+            module.PropertyChanged -= changed;
+            module.MetricsChanged -= OnMetricsChanged;
+            _hostedHandlers.Remove(module);
+            _hostedModules.Remove(module);
+        }
+
+        RemoveView(moduleId);
+        if (_layout.HostedModules.Find(moduleId) is { } entry)
+        {
+            Update(_layout with
+            {
+                HostedModules = forget
+                    ? _layout.HostedModules.Without(moduleId)
+                    : _layout.HostedModules.With(entry with { Open = false, Window = (last ?? entry.Window).Reopened() }),
+            });
+        }
+
+        Place();
+    }
+
+    /// <summary>6.5-r3: saved placement of a module of the common path (open or closed), or null.</summary>
+    /// <param name="moduleId">Instance id.</param>
+    public HostedModuleLayout? HostedPlacement(string moduleId) => _layout.HostedModules.Find(moduleId);
+
+    /// <summary>
+    /// 6.5-r3: saves a module window's position and pin (called by the window after a move or resize), for every module
+    /// type: the placement is written to that module's own storage.
+    /// </summary>
+    /// <param name="module">Module.</param>
+    public void SaveWindow(HostedModule module)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        if (_layout.PlacementOf(module.Id) is { } placement)
+        {
+            Update(_layout.WithPlacement(placement with { Window = placement.Window with { Bounds = module.Bounds, Pinned = module.IsPinned } }));
+        }
+    }
+
+    /// <summary>A hosted module's presentation or pin changed (user action): the layout follows it.</summary>
+    private bool _applyingHosted;
+
+    private void OnHostedChanged(HostedModule module, string? property)
+    {
+        if (_applyingHosted
+            || property is not (HostedModule.PresentationProperty or nameof(HostedModule.IsPinned))
+            || _layout.HostedModules.Find(module.Id) is not { Open: true } entry)
+        {
+            return;
+        }
+
+        var window = module.WindowState; // the module's bounds are its one desktop placement memory
+        if (window != entry.Window)
+        {
+            Update(_layout with { HostedModules = _layout.HostedModules.With(entry with { Window = window }) });
+            if (property == HostedModule.PresentationProperty)
+            {
+                Place();
+            }
+        }
+    }
+
+    /// <summary>The module with this id, among every module the workspace knows (Access Point, IP, hosted).</summary>
+    private HostedModule? ModuleById(string moduleId) =>
+        moduleId == AccessPoint.Id ? AccessPoint
+        : _ipModules.FirstOrDefault(m => m.Id == moduleId) as HostedModule ?? _hostedModules.FirstOrDefault(m => m.Id == moduleId);
+
     /// <summary>Palette tile of Module 02 (null when not offered).</summary>
     public ModuleTile? IpTile { get; }
 
@@ -360,6 +494,21 @@ public sealed class WorkspaceViewModel : ObservableObject
     public void ReplaceLayout(WorkspaceLayout next)
     {
         ArgumentNullException.ThrowIfNull(next);
+        // 6.5-r3: modules still open through the common path keep a placement (never dropped by a replacement).
+        foreach (var module in _hostedModules)
+        {
+            var entry = next.HostedModules.Find(module.Id);
+            if (entry is not { Open: true })
+            {
+                next = next with
+                {
+                    HostedModules = next.HostedModules.With(entry is null
+                        ? new HostedModuleLayout(module.TypeId, module.Id, module.Zone, true, module.WindowState)
+                        : entry with { Open = true }),
+                };
+            }
+        }
+
         next = next.Clamped();
         AccessPoint.IsMinimized = false;
         AccessPoint.Style = next.AccessPointStyle;
@@ -641,6 +790,25 @@ public sealed class WorkspaceViewModel : ObservableObject
             if (entry.Zone != zone || entry.Floating || entry.Hidden)
             {
                 UpdateIp(entry.InstanceId, e => e with { Zone = zone, Floating = false, Recalled = false, Hidden = false, Minimized = false });
+            }
+
+            return;
+        }
+
+        if (_hostedModules.FirstOrDefault(m => m.Id == moduleId) is { } hosted)
+        {
+            // 6.5-r3: the common path — docked in that zone (a window closes, a hidden module is shown there).
+            if (hosted.CanDock && _layout.HostedModules.Find(moduleId) is { } placement && (placement.Zone != zone || !placement.IsDocked))
+            {
+                Update(_layout with
+                {
+                    HostedModules = _layout.HostedModules.With(placement with
+                    {
+                        Zone = zone, Open = true,
+                        Window = placement.Window with { Floating = false, Recalled = false, Hidden = false, Minimized = false },
+                    }),
+                });
+                Place();
             }
 
             return;
@@ -1260,14 +1428,10 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// <summary>Widgets docked in a zone, in stack order (from the layout, not from the view).</summary>
     private IEnumerable<HostedModule> DockedIn(DockZone zone)
     {
-        if (_layout.AccessPointVisible && !_layout.AccessPointFloating && !_layout.AccessPointHidden && _layout.AccessPointZone == zone)
+        // 6.5-r3: every module type through the common placement form, in stack order.
+        foreach (var placement in _layout.Placements.Where(p => p.IsDocked && p.Zone == zone))
         {
-            yield return AccessPoint;
-        }
-
-        foreach (var entry in _layout.IpInstances.Where(e => !e.Floating && !e.Hidden && e.Zone == zone))
-        {
-            if (_ipModules.FirstOrDefault(m => m.Id == "ip:" + entry.InstanceId.ToString("N")) is HostedModule module)
+            if (ModuleById(placement.InstanceId) is { } module)
             {
                 yield return module;
             }
@@ -1531,20 +1695,23 @@ public sealed class WorkspaceViewModel : ObservableObject
             wanted[zone.Zone] = [];
         }
 
-        if (_layout.AccessPointVisible && !_layout.AccessPointFloating && !_layout.AccessPointHidden && wanted.TryGetValue(_layout.AccessPointZone, out var apList))
+        // 6.5-r3: one loop for every module type (Access Point, IP instances, hosted modules), in stack order. A hidden
+        // module keeps its zone logically, without a placeholder; a placement whose module is not open here is skipped.
+        foreach (var placement in _layout.Placements)
         {
-            apList.Add(AccessPoint);
-        }
-
-        foreach (var entry in _layout.IpInstances)
-        {
-            if (_ipModules.FirstOrDefault(m => m.Id == "ip:" + entry.InstanceId.ToString("N")) is { } module)
+            if (ModuleById(placement.InstanceId) is not { } module || !placement.Open)
             {
-                module.Zone = entry.Zone;
-                if (!entry.Floating && !entry.Hidden && wanted.TryGetValue(entry.Zone, out var list)) // hidden: zone kept logically, no placeholder
-                {
-                    list.Add(module);
-                }
+                continue;
+            }
+
+            if (module != AccessPoint)
+            {
+                module.Zone = placement.Zone;
+            }
+
+            if (placement.IsDocked && wanted.TryGetValue(placement.Zone, out var list))
+            {
+                list.Add(module);
             }
         }
 
@@ -1588,6 +1755,26 @@ public sealed class WorkspaceViewModel : ObservableObject
             {
                 SetChoices(module, entry.Zone, entry.Floating || entry.Hidden);
             }
+        }
+
+        // 6.5-r3: hosted modules follow their placement (the layout is their presentation memory, as for the Access Point).
+        _applyingHosted = true;
+        try
+        {
+            foreach (var module in _hostedModules.ToList())
+            {
+                if (_layout.HostedModules.Find(module.Id) is { Open: true } placement)
+                {
+                    var w = placement.Window;
+                    module.IsPinned = w.Pinned;
+                    module.LoadPresentation(w.Floating, w.Recalled, w.Hidden, w.Minimized);
+                    SetChoices(module, placement.Zone, !placement.IsDocked);
+                }
+            }
+        }
+        finally
+        {
+            _applyingHosted = false;
         }
 
         Palette[0].IsAvailable = !_layout.AccessPointVisible;

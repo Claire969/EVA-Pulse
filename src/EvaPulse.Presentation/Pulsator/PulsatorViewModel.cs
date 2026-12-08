@@ -52,7 +52,7 @@ public enum PulsatorRunState
 /// Phase 6.5 — Pulsator: a heartbeat instrument for one interface (several instances: Ethernet, Wi-Fi, VPN…). Three
 /// editable probes (Gateway, Upstream, Internet), each a Pulse Core lease constrained to the selected interface while
 /// monitoring runs. Play / Pause / Stop are explicit and per instance; opening, hiding or moving the widget never sends
-/// anything. 6.5-m1: hosted in its own window (Workspace docking arrives later in 6.5).
+/// anything. 6.5-r3: docked in a Workspace zone or in its own window, through the common hosting path.
 /// </summary>
 public sealed class PulsatorViewModel : HostedModule, IDisposable
 {
@@ -102,8 +102,6 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         get => _zone;
         set => _zone = value;
     }
-
-    protected override bool SupportsDocking => false; // 6.5-m1: window only (Workspace docking later in 6.5)
 
     protected override WidgetMetrics DeclaredMetrics => new(360, 300, 520, 520);
 

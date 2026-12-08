@@ -290,23 +290,33 @@ public sealed class ProbeMonitorTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Probe_launcher_is_a_window_only_widget()
+    public void Probe_launcher_opens_in_its_window_and_docks_through_the_common_path()
     {
+        // 6.5-r3 (authorized behaviour change): the Probe Launcher was window-only (6.4.1); it is now dockable like every
+        // module. Its default presentation is unchanged: a detached window.
         var launcher = new ProbeLauncherViewModel(Monitor);
         launcher.LoadPresentation(floating: true, recalled: false, hidden: true, minimized: false);
         Assert.True(launcher.IsHidden); // hidden by default
 
         launcher.SetMode(compact: false); // even with the Workspace expanded …
         launcher.Show(activate: false);
-        Assert.True(launcher.IsWindowed); // … it shows in its window, never docked
-        Assert.False(launcher.DockCommand.CanExecute(null));
-        Assert.False(launcher.CanDock);
+        Assert.True(launcher.IsWindowed); // … a detached launcher shows in its window
+        Assert.True(launcher.CanDock);
+        Assert.True(launcher.DockCommand.CanExecute(null));
+
+        var docked = false;
+        launcher.DockRequested += (_, _) => docked = true;
         launcher.ToggleDockCommand.Execute(null);
-        Assert.True(launcher.IsWindowed);
-        var moved = false;
-        launcher.MoveRequested += (_, _) => moved = true;
+        Assert.True(docked);
+        Assert.True(launcher.IsDockedPresentation);
+
+        DockZone? moved = null;
+        launcher.MoveRequested += (_, zone) => moved = zone;
         launcher.MoveTo(DockZone.Left);
-        Assert.False(moved);
+        Assert.Equal(DockZone.Left, moved);
+
+        launcher.ToggleDockCommand.Execute(null); // Detach: back to its window
+        Assert.True(launcher.IsWindowed);
     }
 
     [Fact]
