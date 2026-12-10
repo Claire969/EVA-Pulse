@@ -622,7 +622,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
         _addressState = state;
         _snapshot = snapshot;
         if (_overlay is { IsApplying: false, IsDone: false } open && !_reconfiguring
-            && !string.Equals(open.Base.Fingerprint(), snapshot.Fingerprint(), StringComparison.Ordinal))
+            && !string.Equals(open.Base.Fingerprint(), snapshot?.Fingerprint(), StringComparison.Ordinal))
         {
             open.MarkStale("The interface configuration changed. Nothing was changed — close and try again.");
         }
