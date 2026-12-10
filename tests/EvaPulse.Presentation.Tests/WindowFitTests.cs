@@ -168,3 +168,43 @@ public sealed class WindowFitTests : IAsyncLifetime
         Assert.Contains("Text=\"{Binding LayoutMessage}\"", view, StringComparison.Ordinal); // edit-mode guidance stays visible
     }
 }
+
+/// <summary>r5.4.2-C — developer-only transparency prototype: opt-in only, IP Navigator only, opaque by default.</summary>
+public sealed class DevTransparencyTests
+{
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("0.2")]
+    [InlineData("1")]
+    [InlineData("1.5")]
+    [InlineData("NaN")]
+    [InlineData("0,8")]
+    public void Anything_but_a_valid_opt_in_keeps_windows_opaque(string? value) => Assert.Null(DevTransparency.Parse(value));
+
+    [Theory]
+    [InlineData("0.5", 0.5)]
+    [InlineData(" 0.85 ", 0.85)]
+    [InlineData("0.99", 0.99)]
+    public void A_valid_opt_in_gives_the_prototype_opacity(string value, double expected) => Assert.Equal(expected, DevTransparency.Parse(value));
+
+    [Fact]
+    public void The_prototype_is_scoped_to_ip_navigator_and_never_uses_window_opacity()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "release.json")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var code = File.ReadAllText(Path.Combine(dir.FullName, "src", "EvaPulse.App", "FloatingModuleWindow.xaml.cs"));
+        var xaml = File.ReadAllText(Path.Combine(dir.FullName, "src", "EvaPulse.App", "FloatingModuleWindow.xaml"));
+        Assert.Contains("_viewModel is not IpInstanceViewModel", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("AllowsTransparency", xaml, StringComparison.Ordinal); // opaque by default
+        Assert.DoesNotContain(" Opacity =", code, StringComparison.Ordinal); // no Window.Opacity
+        Assert.True(code.IndexOf("ApplyDevTransparency();", StringComparison.Ordinal) < code.IndexOf("SourceInitialized +=", StringComparison.Ordinal),
+            "decided in the constructor, before the window is shown");
+    }
+}

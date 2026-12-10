@@ -35,6 +35,7 @@ public partial class FloatingModuleWindow : Window
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _saveBounds = saveBounds ?? throw new ArgumentNullException(nameof(saveBounds));
         DataContext = viewModel;
+        ApplyDevTransparency();
         _saveTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => SaveBounds(), Dispatcher);
         _saveTimer.Stop();
         ApplySizing();
@@ -63,7 +64,49 @@ public partial class FloatingModuleWindow : Window
         ApplyNativeEdge();
     }
 
-    private void OnThemeChanged(object? sender, EventArgs e) => ApplyNativeEdge();
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        UpdateDevSurface();
+        ApplyNativeEdge();
+    }
+
+    // ----- r5.4.2-C developer-only transparency prototype (opaque unless EVA_PULSE_DEV_WINDOW_OPACITY is set) -----------
+
+    private static readonly double? DevOpacity = DevTransparency.FromEnvironment();
+    private double? _transparency;
+
+    /// <summary>
+    /// Prototype only, IP Navigator only: a layered window (<c>AllowsTransparency</c>, which WPF accepts only before the
+    /// window is first shown and with <c>WindowStyle=None</c>) whose panel surface — the window-scoped <c>PanelBrush</c> —
+    /// is drawn at the prototype opacity; text, fields, tiles and the edge stay opaque. No Window.Opacity, no theme key.
+    /// </summary>
+    private void ApplyDevTransparency()
+    {
+        if (DevOpacity is not { } opacity || _viewModel is not IpInstanceViewModel)
+        {
+            return;
+        }
+
+        _transparency = opacity;
+        AllowsTransparency = true;
+        Background = System.Windows.Media.Brushes.Transparent;
+        Edge.ToolTip = $"Developer transparency prototype ({DevTransparency.Variable}={opacity:0.##})";
+        UpdateDevSurface();
+    }
+
+    private void UpdateDevSurface()
+    {
+        if (_transparency is not { } opacity)
+        {
+            return;
+        }
+
+        var surface = Application.Current?.Resources["PanelBrush"] as System.Windows.Media.SolidColorBrush;
+        var colour = surface?.Color ?? System.Windows.Media.Colors.Black;
+        var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)Math.Round(colour.A * opacity), colour.R, colour.G, colour.B));
+        brush.Freeze();
+        Resources["PanelBrush"] = brush; // scoped to this window: the Dock, the Workspace and other windows keep the theme's
+    }
 
     /// <summary>
     /// Windows 11: small rounded corners and a 1 px border in the theme's border colour, drawn by DWM along the visible
@@ -82,7 +125,7 @@ public partial class FloatingModuleWindow : Window
         var border = c.R | (c.G << 8) | (c.B << 16);
         var native = DwmSetWindowAttribute(handle, DwmWindowCornerPreference, ref round, sizeof(int)) == 0
             && DwmSetWindowAttribute(handle, DwmBorderColor, ref border, sizeof(int)) == 0;
-        Edge.BorderThickness = new Thickness(native ? 0 : 1);
+        Edge.BorderThickness = new Thickness(native && _transparency is null ? 0 : 1); // a layered window has no DWM border
     }
 
     /// <summary>

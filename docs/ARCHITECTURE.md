@@ -1430,6 +1430,12 @@ MainViewModel (composition / binding facade)
 - **Selector identity:** a selector bound to a rebuilt list binds `SelectedItem` to a model property that returns the
   list's own instance (not `SelectedValue` + `SelectedValuePath`), raised after each rebuild, null ignored.
 - **Workspace bar:** help / constrained-zones signs (`HasConstrainedZones`), themed toggle template; no permanent text.
+- **C — transparency prototype (developer only):** `DevTransparency.Parse` (pure, tested) reads
+  `EVA_PULSE_DEV_WINDOW_OPACITY` once; `FloatingModuleWindow.ApplyDevTransparency` runs in the constructor (WPF refuses
+  `AllowsTransparency` after the first show) and only for `IpInstanceViewModel`: transparent window background, a
+  window-scoped `PanelBrush` with the reduced alpha (theme-following), WPF edge forced (layered windows have no DWM
+  border). This is the r5.4.1 option (a) measured in isolation; a product version would still need: per-theme opt-in
+  keys (schema 2), re-hosting on change, and a decision on which modules may use it given the composition cost.
 
 ## Requirements traceability
 

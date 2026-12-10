@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Phase 6.5-r5.4.2-C: developer-only transparency prototype (separate checkpoint)
+- **Opt-in, developer only, IP Navigator only.** Set the environment variable `EVA_PULSE_DEV_WINDOW_OPACITY` to a value
+  between 0.5 and 0.99 (e.g. `0.85`) before starting EVA Pulse: a detached IP Navigator window is then created as a
+  layered window (`AllowsTransparency`, decided in the constructor before the first show) whose panel surface is drawn
+  at that opacity; text, fields, tiles and the edge stay opaque (window-scoped `PanelBrush`, rebuilt on theme change).
+  Unset / invalid → every window opaque, exactly as before. No theme key, no schema 2, no Shipyard control, no
+  `Window.Opacity`; the Dock, the Workspace and every other module are untouched. Trade-offs found: no DWM border /
+  rounded corners / shadow on a layered window (the 1 px WPF edge is drawn instead), software-composited window (cost
+  grows with size — fine for IP Navigator, not for Shipyard / Pulsator), and the choice cannot change while the window
+  is open (re-hosting needed). For Kura and Eva to judge on real hardware before any product decision.
+
 ### Fixed — Phase 6.5-r5.4.2: Window fit (checkpoint A + B)
 - **Detached Pulsator / Probe Launcher did not fill their window (Kura's tall Pulsator).** Causes, read from the code
   (to be confirmed on Windows): (1) the window hosts the module in a vertical `ScrollViewer`, which measures its content

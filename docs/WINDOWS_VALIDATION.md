@@ -1045,6 +1045,14 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
       really lacks room, tooltip explains, click enters Edit layout; Edit layout toggle themed in every theme (no white
       button), its guidance text visible while editing.
 
+### 45-C. Developer transparency prototype (optional, developer only)
+
+- [ ] Without `EVA_PULSE_DEV_WINDOW_OPACITY`: every window opaque, DWM border and rounded corners as in r5.4.1.
+- [ ] `set EVA_PULSE_DEV_WINDOW_OPACITY=0.85` then start EVA Pulse from that console: detached IP Navigator shows the
+      desktop through its panel surface; text, fields and buttons readable and opaque; edge visible; drag, resize width,
+      pin, minimize, close, re-dock, theme change, DPI 100 / 150 %; note smoothness while moving / resizing.
+- [ ] Other modules, the Dock and the Workspace stay opaque with the variable set.
+
 ## 44. Phase 6.5-r5.4.1 — window chassis and Space Shipyard studio
 
 - [ ] Detached WiFi Comms, IP Navigator, Probe Launcher, Pulsator, Gallery, Space Shipyard in each official theme: one
