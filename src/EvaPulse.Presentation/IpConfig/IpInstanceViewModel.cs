@@ -185,6 +185,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
         RenewCommand = new AsyncRelayCommand(() => RenewAsync(releaseFirst: false), () => CanRenew);
         ReleaseRenewCommand = new AsyncRelayCommand(() => RenewAsync(releaseFirst: true), () => CanRenew);
         ReturnToDhcpCommand = new RelayCommand(() => OpenEditor(Ipv4EditorKind.ReturnToDhcp, null, startAtReview: false), () => CanWrite);
+        ToggleDhcpCommand = new RelayCommand(() => ToggleDhcp(), () => CanWrite && IsDhcpKnown);
         RestorePreviousCommand = new RelayCommand(RestorePrevious, () => CanWrite && PreviousText is not null);
         FlushDnsCommand = new AsyncRelayCommand(FlushDnsAsync, () => _s.DnsFlush is { IsRunning: false });
         SaveConfigCommand = new RelayCommand(() => OpenProfiles());
@@ -759,6 +760,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
         nameof(VlanText), nameof(BlockerText), nameof(PreviousText), nameof(ReconnectionsText), nameof(Link), nameof(AddressState),
         nameof(SimpleAddress), nameof(SimpleModeLine), nameof(SimpleLinkState), nameof(SimpleFreshness), nameof(IsSimpleCurrent),
         nameof(SimpleSubnet), nameof(SimpleGateway), nameof(SimpleDns), nameof(SimpleMonitoring),
+        nameof(IsDhcp), nameof(IsDhcpKnown), nameof(DhcpSwitchToolTip),
     ];
 
     // ----- Draft (five editable fields) -----------------------------------------------------------------------
@@ -1252,6 +1254,49 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
     public AsyncRelayCommand ReleaseRenewCommand { get; }
 
     public RelayCommand ReturnToDhcpCommand { get; }
+
+    // ----- r5.4.3: DHCP switch (one click: DHCP → fixed keeps the address received, fixed → DHCP) -------------------
+
+    /// <summary>The interface's address is assigned by DHCP (Windows "obtain an IP address automatically").</summary>
+    public bool IsDhcp => _snapshot?.AddressMode == Ipv4Mode.Automatic;
+
+    /// <summary>The current mode is known (DHCP or fixed): the switch can act.</summary>
+    public bool IsDhcpKnown => _snapshot?.AddressMode is Ipv4Mode.Automatic or Ipv4Mode.Static;
+
+    public string DhcpSwitchToolTip => _snapshot?.AddressMode switch
+    {
+        Ipv4Mode.Automatic => "DHCP is on. Click to switch to a fixed IP that keeps the address, mask, gateway and DNS received from DHCP (review and confirmation first).",
+        Ipv4Mode.Static => "DHCP is off (fixed IP). Click to switch back to DHCP (review and confirmation first).",
+        _ => "The IPv4 mode of this interface is not known yet.",
+    };
+
+    /// <summary>
+    /// DHCP on → opens the review of a fixed configuration holding exactly what DHCP gave (address, prefix, gateway,
+    /// DNS; a self-assigned or missing address is never copied — the editor then opens on the draft to complete it).
+    /// Fixed → opens the review of "Return to DHCP". Nothing is written without the usual confirmation.
+    /// </summary>
+    public Ipv4EditViewModel? ToggleDhcp()
+    {
+        if (_snapshot is not { } current || !CanWrite)
+        {
+            return null;
+        }
+
+        if (current.AddressMode == Ipv4Mode.Static)
+        {
+            return OpenEditor(Ipv4EditorKind.ReturnToDhcp, null, startAtReview: true);
+        }
+
+        if (current.AddressMode != Ipv4Mode.Automatic)
+        {
+            return null;
+        }
+
+        var draft = Ipv4Target.StaticDraftFrom(_s.Reader?.Read(AdapterId!) ?? current, out _);
+        return OpenEditor(Ipv4EditorKind.Edit, draft, startAtReview: draft.Address is not null);
+    }
+
+    public RelayCommand ToggleDhcpCommand { get; }
 
     public RelayCommand RestorePreviousCommand { get; }
 
@@ -1782,6 +1827,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
         RenewCommand.RaiseCanExecuteChanged();
         ReleaseRenewCommand.RaiseCanExecuteChanged();
         ReturnToDhcpCommand.RaiseCanExecuteChanged();
+        ToggleDhcpCommand.RaiseCanExecuteChanged();
         RestorePreviousCommand.RaiseCanExecuteChanged();
         FlushDnsCommand.RaiseCanExecuteChanged();
         PlayStopCommand.RaiseCanExecuteChanged();
