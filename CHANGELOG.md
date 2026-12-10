@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Phase 6.5-r5.4.3: DHCP switch (IP Navigator, Kura's request)
+- **One-click DHCP on / off at the top right of IP Navigator** (beside the monitoring status). The switch shows the
+  interface's real mode (green = DHCP). DHCP → off opens the review of a fixed IP that keeps exactly what DHCP gave
+  (address, mask, gateway, DNS — the existing "Use current DHCP configuration" rule: a self-assigned 169.254 address
+  is never copied, the editor then asks for one). Off → on opens the review of "Return to DHCP". As every IPv4 change,
+  nothing is written before the review is confirmed (conflict check, rollback and previous configuration unchanged).
+
 ### Added — Phase 6.5-r5.4.2-C: developer-only transparency prototype (separate checkpoint)
 - **Opt-in, developer only, IP Navigator only.** Set the environment variable `EVA_PULSE_DEV_WINDOW_OPACITY` to a value
   between 0.5 and 0.99 (e.g. `0.85`) before starting EVA Pulse: a detached IP Navigator window is then created as a

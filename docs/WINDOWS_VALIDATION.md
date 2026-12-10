@@ -1029,6 +1029,14 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 46. Phase 6.5-r5.4.3 — DHCP switch
+
+- [ ] IP Navigator on a DHCP interface: switch green; click → review shows a fixed IP with the same address, mask,
+      gateway and DNS; confirm → the interface keeps its address (no drop beyond the reconfiguration), switch grey.
+- [ ] Click again → review "Return to DHCP"; confirm → DHCP lease obtained, switch green.
+- [ ] Cancel at the review: nothing changes. Without admin rights / write service: switch disabled with its tooltip.
+- [ ] Interface with only 169.254.x.x: the editor opens on the draft and asks for an address.
+
 ## 45. Phase 6.5-r5.4.2 — window fit and compact Workspace
 
 - [ ] Detached Pulsator, tall and narrow (Crystal Blue and one dark theme): header and buttons fully visible (the
