@@ -185,7 +185,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
         RenewCommand = new AsyncRelayCommand(() => RenewAsync(releaseFirst: false), () => CanRenew);
         ReleaseRenewCommand = new AsyncRelayCommand(() => RenewAsync(releaseFirst: true), () => CanRenew);
         ReturnToDhcpCommand = new RelayCommand(() => OpenEditor(Ipv4EditorKind.ReturnToDhcp, null, startAtReview: false), () => CanWrite);
-        ToggleDhcpCommand = new RelayCommand(ToggleDhcp, () => CanWrite && IsDhcpKnown);
+        ToggleDhcpCommand = new RelayCommand(() => ToggleDhcp(), () => CanWrite && IsDhcpKnown);
         RestorePreviousCommand = new RelayCommand(RestorePrevious, () => CanWrite && PreviousText is not null);
         FlushDnsCommand = new AsyncRelayCommand(FlushDnsAsync, () => _s.DnsFlush is { IsRunning: false });
         SaveConfigCommand = new RelayCommand(() => OpenProfiles());
