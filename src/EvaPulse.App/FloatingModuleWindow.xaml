@@ -44,7 +44,8 @@
     </Window.Resources>
     <Border x:Name="Edge" BorderBrush="{DynamicResource Deck.Border}" BorderThickness="1">
         <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <ContentControl Content="{Binding}" Focusable="False" />
+            <!-- r5.4.2: for a stretch-height module the host binds MinHeight to the viewport (fills the window, scrolls only when smaller) -->
+            <ContentControl x:Name="Body" Content="{Binding}" Focusable="False" />
         </ScrollViewer>
     </Border>
 </Window>

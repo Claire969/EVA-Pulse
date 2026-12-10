@@ -292,6 +292,7 @@ public sealed class WorkspaceViewModel : ObservableObject
 
         ResetLayoutCommand = new RelayCommand(() => ResetLayout());
         ToggleEditLayoutCommand = new RelayCommand(() => IsEditingLayout = !IsEditingLayout);
+        EditLayoutCommand = new RelayCommand(() => IsEditingLayout = true); // r5.4.2: the Workspace bar's warning sign
         DrawToolCommand = new RelayCommand(() => Tool = Tool == LayoutTool.Draw ? LayoutTool.Resize : LayoutTool.Draw, () => IsEditingLayout);
         EraseToolCommand = new RelayCommand(() => Tool = Tool == LayoutTool.Erase ? LayoutTool.Resize : LayoutTool.Erase, () => IsEditingLayout);
         UndoLayoutCommand = new RelayCommand(UndoLayout, () => IsEditingLayout && _undo.Count > 0);
@@ -658,6 +659,9 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     /// <summary>Switches <see cref="IsEditingLayout"/>.</summary>
     public RelayCommand ToggleEditLayoutCommand { get; }
+
+    /// <summary>r5.4.2: enters Edit layout (from the "some modules lack room" sign).</summary>
+    public RelayCommand EditLayoutCommand { get; }
 
     /// <summary>Pencil tool on / off.</summary>
     public RelayCommand DrawToolCommand { get; }
@@ -1450,6 +1454,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         OnPropertyChanged(nameof(AreaWidth));
         OnPropertyChanged(nameof(AreaHeight));
         OnPropertyChanged(nameof(IsOverflowing));
+        OnPropertyChanged(nameof(HasConstrainedZones));
         SyncGeometry(); // r5.1: the adaptation depends on the viewport size
     }
 
@@ -1706,6 +1711,9 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// </summary>
     public bool IsOverflowing => AreaWidth > 0 && (RequiredAreaSize.Width > AreaWidth + 1 || RequiredAreaSize.Height > AreaHeight + 1);
 
+    /// <summary>r5.4.2: the Workspace bar shows its warning sign (after local adaptation, some zone still lacks room).</summary>
+    public bool HasConstrainedZones => ConstrainedZones.Count > 0;
+
     /// <summary>r5.4: zones (as shown) narrower or lower than their content minimum: those modules scroll inside the zone.</summary>
     public IReadOnlyList<DockZone> ConstrainedZones => AreaWidth <= 0 || AreaHeight <= 0
         ? []
@@ -1720,6 +1728,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         SyncGeometry(); // r5.1: content grew or shrank: borrow or give back space locally
         OnPropertyChanged(nameof(RequiredAreaSize));
         OnPropertyChanged(nameof(IsOverflowing));
+        OnPropertyChanged(nameof(HasConstrainedZones));
     }
 
     /// <summary>
@@ -1880,6 +1889,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         OnPropertyChanged(nameof(CapacityText));
         OnPropertyChanged(nameof(RequiredAreaSize));
         OnPropertyChanged(nameof(IsOverflowing));
+        OnPropertyChanged(nameof(HasConstrainedZones));
     }
 
     private void Update(WorkspaceLayout next)

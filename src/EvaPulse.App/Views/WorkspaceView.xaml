@@ -89,18 +89,69 @@
             <Setter Property="ToolTipService.InitialShowDelay" Value="800" />
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
         </Style>
-        <Style x:Key="ToolToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+        <!-- r5.4.2: themed toggle (it was the default Windows ToggleButton: a white button in dark themes) -->
+        <Style x:Key="ToolToggle" TargetType="ToggleButton">
             <Setter Property="Padding" Value="7,2" />
             <Setter Property="Margin" Value="2,0" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="ToolTipService.InitialShowDelay" Value="800" />
+            <Setter Property="Foreground" Value="{DynamicResource Deck.Foreground}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Deck.Border}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="1500" />
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Style.Triggers>
-                <Trigger Property="IsChecked" Value="True">
-                    <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
-                </Trigger>
-            </Style.Triggers>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Deck.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Deck.Selection}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Deck.Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Deck.Accent}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Deck.Focus}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource Deck.Disabled}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- r5.4.2: small round help / warning buttons of the Workspace bar (details in the tooltip, ~1.5 s; Enter / click too) -->
+        <Style x:Key="BarHint" TargetType="Button">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="1500" />
+            <Setter Property="ToolTipService.ShowDuration" Value="20000" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Ring" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="11">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="Background" Value="{DynamicResource Deck.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Deck.Focus}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="ToolIcon" TargetType="Path" BasedOn="{StaticResource IconPath}">
             <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ButtonBase}}" />
@@ -206,26 +257,25 @@
                 </Button>
                 <TextBlock Margin="8,0,4,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding CapacityText}" />
             </StackPanel>
-            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" x:Name="Guidance"
-                       AutomationProperties.LiveSetting="Polite">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource Label}">
-                        <Setter Property="Text" Value="Workspace — move modules by their grip (drop outside the window to detach); Edit layout to draw or resize zones." />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsEditingLayout}" Value="True">
-                                <Setter Property="Text" Value="{Binding LayoutMessage}" />
-                                <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <!-- r5.4.2 compact bar: the usual instructions are in the help tooltip; a warning sign appears only when zones lack room -->
+            <Button DockPanel.Dock="Left" Style="{StaticResource BarHint}" BorderBrush="{DynamicResource Deck.Border}" AutomationProperties.Name="Workspace help"
+                    AutomationProperties.HelpText="Move modules by their grip; drop outside the window to detach; Edit layout to draw, resize or remove zones."
+                    ToolTip="Workspace — move a module by its grip; drop it outside the window to detach it; drop it on another module's zone to dock it there. Edit layout: draw, resize or remove the zones (Esc leaves). The Workspace always fits the window: modules that lack room scroll inside their zone."
+                    Visibility="{Binding IsEditingLayout, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Deck.Secondary}" Text="?" />
+            </Button>
+            <Button DockPanel.Dock="Left" Style="{StaticResource BarHint}" BorderBrush="{DynamicResource Status.Warning}" Command="{Binding EditLayoutCommand}"
+                    AutomationProperties.Name="Some modules lack room" AutomationProperties.LiveSetting="Polite"
+                    AutomationProperties.HelpText="Some modules have less room than they need: they scroll inside their zone. Click to edit the layout."
+                    ToolTip="Some modules have less room than they need: they scroll inside their zone (nothing is hidden or moved). To give them room, widen their zone (click: Edit layout, then drag a separator) or enlarge the window."
+                    Visibility="{Binding HasConstrainedZones, Converter={StaticResource VisibleWhen}}">
+                <TextBlock FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Status.Warning}" Text="!" />
+            </Button>
+            <!-- Edit mode only: the step-by-step guidance stays visible as text -->
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" x:Name="Guidance" FontSize="11"
+                       Foreground="{DynamicResource Deck.Accent}" Text="{Binding LayoutMessage}" AutomationProperties.LiveSetting="Polite"
+                       Visibility="{Binding IsEditingLayout, Converter={StaticResource VisibleWhen}}" />
         </DockPanel>
-
-        <!-- r5.4 (bounded Workspace): the Workspace never grows beyond the window; modules that lack room scroll inside their zone -->
-        <TextBlock DockPanel.Dock="Top" Margin="10,0,10,2" FontSize="11" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
-                   Text="Some modules have less room than they need: they scroll inside their zone. Widen the zone (Edit layout) or the window."
-                   Visibility="{Binding IsOverflowing, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
 
         <!-- Zones: shares of the work area. r5.4: a finite space — the zones always fill exactly the visible area (no global
              scroll bars, never wider or taller than the window); content that does not fit scrolls inside its zone. -->

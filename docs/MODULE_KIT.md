@@ -120,6 +120,12 @@ Frames (r5.4.1): a module view's outer border uses `Module.FrameThickness` / `Mo
 detached window, whose edge is the window's). Declare the window policy with `Sizing`: content-fit height (default;
 vertical resize refused by the window) or `StretchHeight: true`; `MaxContentWidth` caps the width.
 
+Detached sizing (r5.4.2): a module with `Sizing.StretchHeight` is laid out at least as tall as its window — put its
+natural-size parts first and let one part fill (a `DockPanel` with the filling element last, or a star row), with a
+finite `MinHeight` on that part; do not give it a fixed height. The window's minimum width is the module's
+`DeclaredMetrics.MinWidth` (+ frame): rows that would be wider than that should wrap (`WrapPanel`) rather than clip. A
+selector over a list that the model rebuilds binds `SelectedItem` to the listed instance, not `SelectedValue`.
+
 ## Extension points and limits (this version)
 
 - Pulse Dock tiles for AP, IP, Probe Launcher and Pulsator remain dedicated. New modules appear in the **Modules** menu.
