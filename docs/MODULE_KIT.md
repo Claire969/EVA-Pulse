@@ -160,3 +160,12 @@ space, follows the module (move, resize, DPI, dock / detach re-anchor), hides wi
 when it cannot re-attach. A module raises a request event with `Handled`; only its visible view answers. IP Navigator
 is the only user so far (`ConfigurationOverlayViewModel`).
 
+## Pulsator m2 data contract (for m3)
+
+`PulsatorSlotViewModel`: `Health` (Inactive / Healthy / Degraded / Failed — always paired with `StateText`),
+`CurrentText`, `CountsText`, `Jitter`, `MinAvgMax`, `RollingLoss`, `SessionLoss`, `TargetText` (with how the target was
+obtained), `AlertLevel` / `AlertText` / `AcknowledgeCommand`. `PulsatorViewModel`: `InternetLatencyText` (the single
+latency of the Simple view), `RediscoverCommand`, `AlertChanged`. The same instance serves Simple and Advanced: no
+state is reset by switching. New probe transports go through Pulse Core leases; discovery-style traffic stays out of
+streams and histories.
+

@@ -1458,6 +1458,41 @@ MainViewModel (composition / binding facade)
   difference until the next move); SendARP may still answer from a neighbour entry created between the table read and
   the request; TCP "unreachable" on-link means the address did not resolve; port numbers do not identify services.
 
+## Phase 6.5-m2 — Pulsator Intelligence
+
+```
+PulsatorViewModel.Tick → SyncSlots
+  PulsatorTargets (one per Pulsator)              Presentation/Pulsator/PulsatorTargets.cs
+    Resolve(Internet) → manual IPv4 | host name (IHostResolver, bound) | 1.1.1.1
+    Resolve(Gateway)  → IRouteVerifier.Check(adapter, source, internet).NextHop | only gateway | Unavailable
+    Resolve(Upstream) → UpstreamDiscovery.RunAsync(IHopProbe, IRouteVerifier, …) keyed by (adapter, source, gateway, internet)
+  PulsatorSlotViewModel.Sync(target) → Pulse Core lease (InterfaceConstrained) | released (Unavailable / Discovering)
+    Read → ChartSeries, StatisticsSnapshot, PulsatorAlertTracker.Observe(sample) → AlertChanged
+Core: UpstreamDiscovery, HopRequest/HopReply/IHopProbe, IHostResolver, ProbeTargetText, RouteCheck.NextHop,
+      DnsMessage.ReadIPv4Answers, PulseCore.NotifySystemSuspending / NotifySystemResumed
+Platform: IcmpProbe : IHopProbe (IP_OPTION_INFORMATION.Ttl, reply address), WindowsRouteVerifier (next hop at
+      MIB_IPFORWARD_ROW2 offset 44), DnsHostResolver (UDP bound + IP_UNICAST_IF)
+```
+
+- **Traffic rules.** Discovery and name resolution happen only while the Pulsator runs (not paused): on Play, after a
+  context change (adapter, source, gateway, Internet target) with a 2 s debounce, or on Rediscover. No periodic
+  rediscovery; a NotFound result stays until the context changes or Rediscover. Stop / Reset / dispose cancel
+  (`CancellationTokenSource`) and forget results; a run whose key is no longer current is cancelled and dropped.
+- **Bounds.** `UpstreamDiscoveryOptions`: FirstTtl 2, MaxTtl 8, AttemptsPerHop 2, AttemptTimeout 1 s →
+  ≤ 14 requests, ≤ ~14 s per run, one destination. Host resolution: one A query, 2 s.
+- **Constraint.** Discovery requires `RouteVerdict.Matched` for (adapter, source, destination) before sending; the
+  echoes are sourced from the interface address (strong host model). This is a route prediction at check time, not
+  proof of egress (same limit as the Pulse Core route check). No verifier → Unsupported (nothing sent).
+- **Measurement integrity.** Hop replies never enter a stream, a statistic or a series. An upstream hop identical to
+  another probe's target is a key Pulse Core already deduplicates. Alerts see only consumer samples.
+- **Sleep.** `NotifySystemSuspending` cancels in-flight and blocks dispatch (consumer state Waiting);
+  `NotifySystemResumed` renews every stream's context (schedule from now). Classic's own resume handling still renews
+  its contexts too (one extra empty context boundary at most, no sample effect).
+- **Classic strict mode.** `ProbeRunner(explicitAdapter)` → `InterfaceConstrained` when `SelectedAdapterId` is set.
+- **Limits.** ICMP TTL handling, rate limiting and real route behaviour (VPN, weak host, multiple NICs) are not provable
+  in CI; DNS resolution of a name uses the interface's first IPv4 DNS server only; names are resolved once per
+  run/context (no TTL-based refresh in m2); alert notifications are deferred to m3.
+
 ## Requirements traceability
 
 | # | Requirement | Where |
