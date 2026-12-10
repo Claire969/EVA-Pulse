@@ -16,9 +16,12 @@ namespace EvaPulse.Presentation.Tests;
 public sealed class WindowFitTests : IAsyncLifetime
 {
     private const string Eth = Adapters.EthernetId;
-    private readonly PulseCore _core = new(new FakeClock(), new ManualTime(), new PulseCoreOptions { ManualScheduling = true });
+    private readonly FakeClock _clock = new();
+    private readonly PulseCore _core;
     private readonly ScriptedIpv4Reader _reader = new();
     private IReadOnlyList<NetworkAdapterInfo> _adapters = [Adapters.Ethernet, Adapters.Wifi];
+
+    public WindowFitTests() => _core = new PulseCore(_clock, new ManualTime(), new PulseCoreOptions { ManualScheduling = true });
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -96,6 +99,7 @@ public sealed class WindowFitTests : IAsyncLifetime
         pulsator.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
         _adapters = [Adapters.Wifi with { Name = "Wi-Fi 2" }, Adapters.Ethernet with { Name = "Ethernet 2" }]; // new instances, new order
+        _clock.Elapsed += TimeSpan.FromSeconds(1); // past the manual-refresh floor (500 ms)
         pulsator.RefreshAdaptersCommand.Execute(null);
 
         Assert.Contains(nameof(PulsatorViewModel.SelectedAdapterChoice), raised);
