@@ -388,7 +388,8 @@ public sealed class ConfigurationOverlayTests
         var host = File.ReadAllText(Path.Combine(dir.FullName, "src", "EvaPulse.App", "ConfigurationOverlayWindow.xaml.cs"));
         Assert.DoesNotContain("MaxHeight = bounds.Height", host, StringComparison.Ordinal); // was capped at the opening height
         Assert.Contains("_window.MaxHeight = work.Height;", host, StringComparison.Ordinal);
-        Assert.Contains("_window.SizeChanged += OnOverlaySizeChanged;", host, StringComparison.Ordinal);
+        Assert.Contains("_window.Body.SizeChanged += OnOverlaySizeChanged;", host, StringComparison.Ordinal); // content growth, not window growth
+        Assert.Contains("_window.Height = bounds.Height;", host, StringComparison.Ordinal); // explicit size from the content
     }
 
     [Fact]

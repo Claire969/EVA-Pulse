@@ -100,7 +100,9 @@ internal static class ConfigurationOverlayHost
         overlay.CloseRequested += OnOverlayClosed;
         overlay.Completed += OnOverlayCompleted;
         _window = new ConfigurationOverlayWindow(overlay);
-        _window.SizeChanged += OnOverlaySizeChanged; // r5.4.4 (Kura): grows downward when content appears, no scroll bar
+        // r5.4.4 (Kura): the content (inside the scroller) changes size when Check rows, errors or details appear; the
+        // window is then re-sized to it explicitly — SizeToContent alone did not grow the shown window on Windows.
+        _window.Body.SizeChanged += OnOverlaySizeChanged;
         Attach(anchor);
         return true;
     }
@@ -174,7 +176,7 @@ internal static class ConfigurationOverlayHost
 
     private static void OnAnchorLayout(object? sender, EventArgs e) => Reposition(force: false);
 
-    // The window keeps its place and grows (SizeToContent); it only moves up if it would pass the bottom of the screen.
+    // The window keeps its place and grows downward; it only moves up if it would pass the bottom of the screen.
     private static void OnOverlaySizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (e.HeightChanged)
@@ -276,9 +278,12 @@ internal static class ConfigurationOverlayHost
             new WindowBounds(rect.Left, rect.Top, rect.Width, rect.Height), size.Width, size.Height,
             new WindowBounds(work.Left, work.Top, work.Width, work.Height));
         _window.Side = side;
-        // Never capped at its current height (that put a scroll bar on the Check rows): the window may grow to the whole
-        // work area height; only content taller than the screen itself scrolls inside.
+        // Explicit size from the content's own desired size (never capped at the opening height): the window grows to
+        // fit, up to the work area height; only content taller than the screen itself scrolls inside.
+        _window.SizeToContent = SizeToContent.Manual;
         _window.MaxHeight = work.Height;
+        _window.Width = bounds.Width;
+        _window.Height = bounds.Height;
         _window.Left = bounds.Left;
         _window.Top = bounds.Top;
     }
