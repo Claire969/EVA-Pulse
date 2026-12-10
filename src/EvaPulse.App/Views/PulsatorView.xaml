@@ -115,9 +115,10 @@
     </UserControl.Resources>
 
     <Border Background="{DynamicResource PulsePanel}" BorderBrush="{DynamicResource PulseBorder}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
-        <StackPanel Margin="10,6,10,10">
+        <!-- r5.4.2: natural-size header, controls and probes on top; the chart takes the remaining height (stretch window) -->
+        <DockPanel Margin="10,6,10,10" LastChildFill="True">
             <!-- 6.5-r2 ModuleShell header: grip, heartbeat icon, title | More (Play / Pause / Stop), Minimize, Pin, Close -->
-            <views:ModuleShellHeader GripToolTip="Drag to move">
+            <views:ModuleShellHeader DockPanel.Dock="Top" GripToolTip="Drag to move">
                 <views:ModuleShellHeader.Icon>
                     <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Heartbeat}" Stroke="{DynamicResource CyanBrush}" />
                 </views:ModuleShellHeader.Icon>
@@ -133,10 +134,13 @@
                 </views:ModuleShellHeader.ModuleMenu>
             </views:ModuleShellHeader>
 
-            <!-- Interface and monitoring controls -->
-            <DockPanel Margin="0,8,0,0">
-                <ComboBox DockPanel.Dock="Left" MinWidth="150" ItemsSource="{Binding AdapterChoices}" SelectedValuePath="Id"
-                          SelectedValue="{Binding AdapterId}" shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Interface">
+            <!-- Interface and monitoring controls (r5.4.2: wrap to two lines when narrow instead of being cut off) -->
+            <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+                <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                <!-- r5.4.2: selected by item identity (SelectedAdapterChoice is an instance of AdapterChoices), not by value lookup -->
+                <ComboBox MinWidth="150" ItemsSource="{Binding AdapterChoices}" SelectedItem="{Binding SelectedAdapterChoice}"
+                          shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Interface"
+                          ToolTip="{Binding AdapterText}">
                     <!-- r1: explicit template (the selection box showed the raw NetworkAdapterInfo record) -->
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
@@ -144,41 +148,41 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button DockPanel.Dock="Left" Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshAdaptersCommand}" /> <!-- r5.1 UX-01 -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshAdaptersCommand}" /> <!-- r5.1 UX-01 -->
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                     <Button Style="{StaticResource ChromeButton}" Content="▶ Play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play monitoring" />
                     <Button Style="{StaticResource ChromeButton}" Content="❚❚ Pause" Command="{Binding PauseCommand}" AutomationProperties.Name="Pause monitoring" />
                     <Button Style="{StaticResource ChromeButton}" Content="■ Stop" Command="{Binding StopCommand}" AutomationProperties.Name="Stop monitoring" Margin="0" />
                 </StackPanel>
-                <TextBlock />
-            </DockPanel>
-            <TextBlock Margin="0,4,0,0" Style="{StaticResource Small}">
+            </WrapPanel>
+            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,0" Style="{StaticResource Small}" TextWrapping="Wrap">
                 <Run Text="{Binding AdapterText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RunText, Mode=OneWay}" />
             </TextBlock>
 
             <!-- Three probes -->
-            <Border Margin="0,8,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotGateway}" BorderThickness="3,0,0,0">
+            <Border DockPanel.Dock="Top" Margin="0,8,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotGateway}" BorderThickness="3,0,0,0">
                 <ContentPresenter Content="{Binding Gateway}" ContentTemplate="{StaticResource SlotCard}" />
             </Border>
-            <Border Margin="0,6,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotUpstream}" BorderThickness="3,0,0,0">
+            <Border DockPanel.Dock="Top" Margin="0,6,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotUpstream}" BorderThickness="3,0,0,0">
                 <ContentPresenter Content="{Binding Upstream}" ContentTemplate="{StaticResource SlotCard}" />
             </Border>
-            <Border Margin="0,6,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotInternet}" BorderThickness="3,0,0,0">
+            <Border DockPanel.Dock="Top" Margin="0,6,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotInternet}" BorderThickness="3,0,0,0">
                 <ContentPresenter Content="{Binding Internet}" ContentTemplate="{StaticResource SlotCard}" />
             </Border>
 
             <!-- Live chart (existing RAM history, ≤ 15 min) -->
-            <DockPanel Margin="0,10,0,2">
+            <DockPanel DockPanel.Dock="Top" Margin="0,10,0,2">
                 <ComboBox DockPanel.Dock="Right" Width="90" ItemsSource="{Binding HistoryChoices}" SelectedItem="{Binding HistoryChoice}"
                           shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Chart history" />
-                <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center"
+                <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center" TextWrapping="Wrap"
                            Text="Latency (ms) · green gateway · amber upstream · cyan Internet · up to 15 min kept in memory" />
             </DockPanel>
-            <controls:LatencyChart Height="170" Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
+            <controls:LatencyChart MinHeight="170" Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
                                    GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
                                    GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
                                    InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}" History="{Binding History}"
                                    EmptyText="Press Play to start this Pulsator" AutomationProperties.Name="Pulsator latency chart" />
-        </StackPanel>
+        </DockPanel>
     </Border>
 </UserControl>

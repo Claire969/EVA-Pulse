@@ -1417,6 +1417,20 @@ MainViewModel (composition / binding facade)
   conflict-safe rollback), driver-dependent 802.1Q VLAN, read-only IP Checker, WiFi Comms client TX retry counters
   (driver support), per-instrument visual polish — starting with Pulsator.
 
+## Phase 6.5-r5.4.2 — Window fit (checkpoint)
+
+- **Stretch modules in a detached window:** `FloatingModuleWindow` keeps its vertical `ScrollViewer` (content larger
+  than the window must stay reachable), and for `Sizing.StretchHeight` binds the content's `MinHeight` to the
+  scroller's `ViewportHeight`: the module is measured at least as tall as the window and lays out its own stretch part
+  (Pulsator: chart as last child of a `DockPanel`; Space Shipyard: its panes). A module's stretch part must have a
+  finite minimum (the chart: 170) so the window can still scroll it when lower. Docked modules never get this binding.
+- **Width and restore rules** live in `Presentation/Workspace/DetachedWindowFit` (pure, tested): minimum width =
+  max(chassis floor, metrics.MinWidth + frame) capped at the work area; restored width clamped to [min, max]; restored
+  height only for stretch modules, clamped to [min, work area]. The window keeps the r5.4.1 `WindowProc` rules.
+- **Selector identity:** a selector bound to a rebuilt list binds `SelectedItem` to a model property that returns the
+  list's own instance (not `SelectedValue` + `SelectedValuePath`), raised after each rebuild, null ignored.
+- **Workspace bar:** help / constrained-zones signs (`HasConstrainedZones`), themed toggle template; no permanent text.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

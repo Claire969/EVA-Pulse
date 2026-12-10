@@ -142,6 +142,27 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
     }
 
+    /// <summary>
+    /// r5.4.2 (blank selector): the selector's item, by identity — the element of <see cref="AdapterChoices"/> whose id is
+    /// the selected one (null only when that adapter is not listed at all). The selector no longer matches by value, so a
+    /// list rebuild, a respelled id or a pending value can no longer leave the box empty while the status names the
+    /// interface. Choosing an item selects its adapter (same path as before). Null from the control (list being rebuilt)
+    /// is ignored: it never clears the selection.
+    /// </summary>
+    public NetworkAdapterInfo? SelectedAdapterChoice
+    {
+        get => AdapterChoices.FirstOrDefault(a => string.Equals(a.Id, _adapterId, StringComparison.OrdinalIgnoreCase));
+        set
+        {
+            if (value is not null)
+            {
+                AdapterId = value.Id;
+            }
+
+            OnPropertyChanged(); // a refused null re-selects the current item
+        }
+    }
+
     public string AdapterText => _adapter is { } a ? $"{a.Name} · {_snapshot?.PrimaryAddress?.Address.ToString() ?? "no IPv4 address"}" : "Choose an interface";
 
     public PulsatorRunState RunState => _run;
@@ -327,6 +348,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         OnPropertyChanged(nameof(AdapterId)); // the selector shows the selection again (list rebuilt or id respelled)
+        OnPropertyChanged(nameof(SelectedAdapterChoice));
         _adapter = adapters.FirstOrDefault(a => string.Equals(a.Id, _adapterId, StringComparison.OrdinalIgnoreCase));
         OnPropertyChanged(nameof(AdapterText));
         OnPropertyChanged(nameof(Title));

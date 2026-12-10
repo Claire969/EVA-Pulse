@@ -5,6 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Fixed — Phase 6.5-r5.4.2: Window fit (checkpoint A + B)
+- **Detached Pulsator / Probe Launcher did not fill their window (Kura's tall Pulsator).** Causes, read from the code
+  (to be confirmed on Windows): (1) the window hosts the module in a vertical `ScrollViewer`, which measures its content
+  with an infinite height, so a stretch module always kept its natural height — the window background (pale in Crystal
+  Blue) showed below it; (2) Pulsator's chart had a fixed 170-DIP height inside a `StackPanel`, so even with room it
+  could not grow; (3) the window's minimum width (320) was below the module's useful minimum (Pulsator 360, its
+  controls row ~400) while the host never scrolls sideways, so the header and controls were cut on the right; (4) saved
+  bounds were restored without normalizing a too-tall or too-narrow size. Fixes, in the shared host: for stretch modules
+  the content's minimum height follows the viewport (it fills the window, and scrolls inside only when the window is
+  lower than the content); the window's minimum width comes from the module's metrics (within the work area); restored
+  sizes are normalized by one tested rule (`DetachedWindowFit`). Pulsator: header, controls and probes keep their
+  natural size and the chart takes the remaining height (min 170); the adapter / play controls wrap to a second line
+  when narrow; the chart caption wraps. Content-fit modules (IP Navigator, WiFi Comms, Gallery), Space Shipyard and
+  docked modules: unchanged rules; the r5.4.1 hit-test / sizing blocks are untouched.
+- **Pulsator interface selector blank.** The box selected by value (`SelectedValuePath="Id"` + `SelectedValue`): a list
+  rebuild clears the items (the control pushes null back, which the model ignores without the box re-reading it) and
+  the value lookup could miss. The box now binds `SelectedItem` to `SelectedAdapterChoice`, which always returns the
+  listed instance of the selected adapter (case-insensitive id), is raised after every list rebuild, ignores the null
+  the control sends while its list is cleared, and selects through the same path as before. Not reproduced here
+  (no Windows): to confirm on Kura's machine; nothing is selected that the model does not hold.
+- **Workspace compact chrome.** The two permanent lines (instructions, "some modules have less room…") are gone: a
+  small themed `?` (tooltip after ~1.5 s, focusable, help text for screen readers) holds the instructions; a `!` sign
+  appears only when zones are really constrained after local borrowing, with the details in its tooltip (click: Edit
+  layout). Edit layout is a themed toggle (it was the default white Windows toggle); the edit-mode guidance stays
+  visible while editing. Bounded Workspace and local borrowing unchanged.
+
 ### Changed — Phase 6.5-r5.4.1: Window & Shipyard polish (checkpoint)
 - **Detached module windows (chassis), the Pulse Dock as reference.** Causes of the thick side bands and the phantom
   resize areas: (1) the module windows used a standard window style with WindowChrome and `SizeToContent`, so WPF added

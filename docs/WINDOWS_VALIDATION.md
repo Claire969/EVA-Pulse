@@ -1029,6 +1029,22 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 45. Phase 6.5-r5.4.2 — window fit and compact Workspace
+
+- [ ] Detached Pulsator, tall and narrow (Crystal Blue and one dark theme): header and buttons fully visible (the
+      controls wrap to two lines when narrow), the chart reaches the bottom of the window, no pale band below it.
+- [ ] Pulsator / Probe Launcher made lower than their content: they scroll inside; made larger: they fill. Width cannot
+      go below the module's useful minimum.
+- [ ] A saved too-tall / too-narrow Pulsator (edit the settings file or resize then restart) comes back inside the work
+      area at a usable width.
+- [ ] Pulsator selector shows the selected interface after: opening, restart, Refresh interfaces, unplug / replug,
+      choosing another interface; the status line and the box always agree.
+- [ ] IP Navigator / WiFi Comms / Gallery: still content-fit height, width only; Space Shipyard: three columns, both
+      axes; docked modules unchanged; r5.4.1 top / bottom bands still do not resize content-fit modules.
+- [ ] Workspace: no instruction band; `?` tooltip after ~1.5 s (mouse and Tab focus); `!` appears only when a zone
+      really lacks room, tooltip explains, click enters Edit layout; Edit layout toggle themed in every theme (no white
+      button), its guidance text visible while editing.
+
 ## 44. Phase 6.5-r5.4.1 — window chassis and Space Shipyard studio
 
 - [ ] Detached WiFi Comms, IP Navigator, Probe Launcher, Pulsator, Gallery, Space Shipyard in each official theme: one

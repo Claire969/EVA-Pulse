@@ -288,7 +288,17 @@ public partial class FloatingModuleWindow : Window
         if (sizing.StretchHeight)
         {
             MinHeight = Math.Max(MinHeight, _viewModel.Metrics.MinHeight);
+
+            // r5.4.2 (Kura's tall Pulsator): the module fills the window's height — its own stretch part (chart, panes)
+            // takes the room — and scrolls inside only when the window is lower than its content. Before, the host's
+            // ScrollViewer measured it with infinite height: it kept its natural height and the window background
+            // showed below it.
+            Body.SetBinding(MinHeightProperty, new System.Windows.Data.Binding(nameof(System.Windows.Controls.ScrollViewer.ViewportHeight)) { Source = Scroller });
         }
+
+        // r5.4.2: never narrower than the module's useful minimum (the content is not scrolled across: below it, the right
+        // side of the header was cut off), within the monitor's work area.
+        MinWidth = DetachedWindowFit.MinWidth(MinWidth, _viewModel.Metrics, ContentFrameWidth, SystemParameters.WorkArea.Width);
     }
 
     /// <summary>
@@ -331,11 +341,13 @@ public partial class FloatingModuleWindow : Window
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = b.Left;
             Top = b.Top;
-            Width = Math.Clamp(b.Width, MinWidth, Math.Max(MinWidth, MaxWidth));
-            if (_viewModel.Sizing.StretchHeight && b.Height >= MinHeight)
+            // r5.4.2: saved sizes are normalized (a too-narrow or too-tall saved Pulsator came back clipped)
+            var (width, height) = DetachedWindowFit.Restore(b, _viewModel.Sizing, MinWidth, MaxWidth, MinHeight, SystemParameters.WorkArea.Height);
+            Width = width;
+            if (height is { } h)
             {
                 SizeToContent = SizeToContent.Manual; // r5.1: a stretch-height module keeps the height the user gave it
-                Height = b.Height;
+                Height = h;
             }
         }
         else
