@@ -84,7 +84,7 @@
     </Window.Resources>
 
     <Border x:Name="Edge" BorderBrush="{DynamicResource Deck.Accent}" BorderThickness="1">
-        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel x:Name="Body" Width="268" Margin="12,8,12,10">
                 <StackPanel.RenderTransform>
                     <TranslateTransform x:Name="Slide" />

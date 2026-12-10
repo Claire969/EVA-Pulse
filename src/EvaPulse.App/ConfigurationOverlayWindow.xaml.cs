@@ -282,8 +282,13 @@ internal static class ConfigurationOverlayHost
         // fit, up to the work area height; only content taller than the screen itself scrolls inside.
         _window.SizeToContent = SizeToContent.Manual;
         _window.MaxHeight = work.Height;
-        _window.Width = bounds.Width;
-        _window.Height = bounds.Height;
+        _window.Width = Math.Ceiling(bounds.Width);
+        _window.Height = Math.Ceiling(bounds.Height);
+        // No scroll bar unless the content is taller than the screen: a sub-pixel rounding (DPI) or a re-layout on click
+        // must not make one appear (Kura's re-test).
+        _window.Scroller.VerticalScrollBarVisibility = size.Height > work.Height
+            ? System.Windows.Controls.ScrollBarVisibility.Auto
+            : System.Windows.Controls.ScrollBarVisibility.Disabled;
         _window.Left = bounds.Left;
         _window.Top = bounds.Top;
     }
