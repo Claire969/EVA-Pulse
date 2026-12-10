@@ -127,6 +127,45 @@ internal sealed class FakeArp(AddressCheckOutcome outcome) : IAddressConflictPro
     }
 }
 
+/// <summary>r5.4.4: ARP whose answer the test sets; can be held to test cancellation.</summary>
+internal sealed class ScriptedArp : IAddressConflictProbe
+{
+    public AddressCheckOutcome Outcome { get; set; } = AddressCheckOutcome.NoAnswer;
+
+    public TaskCompletionSource? Hold { get; set; }
+
+    public int Calls { get; private set; }
+
+    public async Task<AddressCheck> CheckAsync(string adapterId, IPAddress candidate, CancellationToken cancellationToken)
+    {
+        Calls++;
+        if (Hold is { } hold)
+        {
+            await hold.Task.WaitAsync(cancellationToken).ConfigureAwait(true);
+        }
+
+        return new AddressCheck(Outcome, Outcome == AddressCheckOutcome.InUse ? $"{candidate} answered (MAC AA-BB-CC-00-00-09)." : "No device answered.");
+    }
+}
+
+/// <summary>r5.4.4: TCP connect check with a scripted result per port (default: timed out).</summary>
+internal sealed class ScriptedTcp : ITcpReachabilityProbe
+{
+    public Dictionary<int, TcpReachability> Results { get; } = [];
+
+    public List<TcpReachabilityRequest> Requests { get; } = [];
+
+    public Task<TcpReachability> ConnectAsync(TcpReachabilityRequest request, CancellationToken cancellationToken)
+    {
+        lock (Requests)
+        {
+            Requests.Add(request);
+        }
+
+        return Task.FromResult(Results.TryGetValue(request.Port, out var result) ? result : TcpReachability.TimedOut);
+    }
+}
+
 /// <summary>Builds IP instances on fakes and pumps the UI tick.</summary>
 internal sealed class IpWorld
 {
@@ -149,6 +188,7 @@ internal sealed class IpWorld
             Icmp = Icmp,
             Pulse = Pulse,
             Conflicts = new AddressConflictChecker(Icmp, null, _ => OtherLocal),
+            Availability = new AddressAvailabilityChecker(Icmp, Arp, Tcp, _ => OtherLocal),
             Confirm = message =>
             {
                 Questions.Add(message);
@@ -181,6 +221,10 @@ internal sealed class IpWorld
     private EvaPulse.Core.Pulse.PulseCore? _pulse;
 
     public ScriptedIpv4Reader Reader { get; } = new();
+
+    public ScriptedArp Arp { get; } = new();
+
+    public ScriptedTcp Tcp { get; } = new();
 
     public ScriptedIpv4Writer Writer { get; } = new();
 

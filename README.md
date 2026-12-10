@@ -63,8 +63,12 @@ Standard user, no admin rights. Closing the window keeps EVA Pulse running in th
 
 Add one instance per network adapter from the MODULES toolbar (docked or detached into its own window). Each instance
 shows the live link / DHCP state, an editable five-field draft (IPv4, mask, gateway, DNS 1, DNS 2) and its own ping.
-Nothing is written to Windows without the review, the address check, a confirmation and the administrator prompt; the
-change itself is made by `EvaPulse.NetConfig.exe` (copied next to `EvaPulse.exe`). IPv6 is never changed. Test it on a
+Nothing is written to Windows without an explicit Apply (or Force Apply) in the Configuration Overlay and the
+administrator prompt. Since r5.4.4 the DHCP switch, Simple / Advanced Apply, Return to DHCP and Restore previous open a
+compact overlay beside the instance: the transition, only the values that change, short notices, an optional **Check**
+(ARP, one ping, TCP 22/80/443/445/3389 on the adapter's own link — reachability only) and **Apply** (after a clear check)
+or **Force Apply** (your explicit acknowledgement; it never bypasses validation, interface identity or the administrator
+prompt). Escape or × cancels without writing. The change itself is made by `EvaPulse.NetConfig.exe` (copied next to `EvaPulse.exe`). IPv6 is never changed. Test it on a
 spare interface first (see `docs/WINDOWS_VALIDATION.md` §14).
 
 ### Access point names (manufacturer database)

@@ -1029,6 +1029,29 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 47. Phase 6.5-r5.4.4 — IP Navigator Configuration Overlay
+
+CI proves the view-model rules only; everything below needs a real Windows check (use an authorized test interface).
+
+- [ ] DHCP switch on a DHCP interface: overlay beside the IP Navigator ("DHCP → Static", "Keep current settings",
+      amber lease notice); no before/after table; Force Apply → UAC → interface keeps its address and all DNS servers
+      (compare `ipconfig /all` before/after, including more than two DNS servers if the network gives them).
+- [ ] Switch back: "Static → DHCP", Apply → lease read back (or "no lease yet" if none); no false lease claim.
+- [ ] Simple / Advanced: change the address → overlay shows only the changed rows; Check → short line then rows
+      appearing; with a known device on that address → conflict (reply / host refused) and only Force Apply; with a free
+      address → "No conflict detected (not a guarantee)" and Apply. Off-subnet address → checks skipped, nothing sent
+      (optional: Wireshark on the interface during Check, and nothing during Force Apply).
+- [ ] ARP qualifiers: an address just pinged (in the neighbour cache) → "ambiguous"; behind proxy ARP if available.
+- [ ] Force Apply during a running Check: no further probe, the write happens once; Cancel / Escape / × never write.
+- [ ] Placement: docked and detached IP Navigator near each screen edge (right, left, bottom), second monitor with
+      another DPI, small screen → overlay stays on screen, scrolls inside, actions reachable; no Workspace shift.
+- [ ] Follow: move / resize the detached window, dock ↔ detach while open, hide Workspace / tray, minimize → overlay
+      follows, hides with it, or closes without writing; never above unrelated applications; no taskbar button.
+- [ ] Two IP Navigator instances: one overlay at a time, the other's draft kept; themes (official and custom) readable.
+- [ ] Failure paths: cancel UAC → "Nothing was changed", overlay stays open; unplug the interface before Apply →
+      refused, nothing written.
+- [ ] Previous unconfirmed checks (§44–§46) remain open.
+
 ## 46. Phase 6.5-r5.4.3 — DHCP switch
 
 - [ ] IP Navigator on a DHCP interface: switch green; click → review shows a fixed IP with the same address, mask,

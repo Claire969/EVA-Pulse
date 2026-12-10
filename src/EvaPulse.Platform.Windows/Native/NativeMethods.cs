@@ -56,6 +56,15 @@ internal static class NativeMethods
     /// (both network byte order). Used only for the explicit, best-effort "Check address" of the IPv4 editor —
     /// one address at a time, never a scan.
     /// </summary>
+    /// <summary>
+    /// r5.4.4: the IPv4 neighbour (ARP) cache, MIB_IPNETTABLE — read-only, sends nothing. Used to tell an ARP answer
+    /// that may come from the cache or from the gateway (proxy ARP) from a fresh answer of the target.
+    /// </summary>
+    [DllImport("iphlpapi.dll", SetLastError = false)]
+    public static extern int GetIpNetTable(IntPtr table, ref int size, [MarshalAs(UnmanagedType.Bool)] bool order);
+
+    public const int ErrorInsufficientBuffer = 122;
+
     [DllImport("iphlpapi.dll", SetLastError = false)]
     public static extern int SendARP(uint destinationAddress, uint sourceAddress, byte[] macAddress, ref uint physicalAddressLength);
 

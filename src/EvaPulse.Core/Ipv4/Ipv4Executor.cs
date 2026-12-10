@@ -34,6 +34,9 @@ public enum AddressCheckOutcome
 
     /// <summary>Not checked (not on the interface's current subnet, interface down, error).</summary>
     NotChecked,
+
+    /// <summary>r5.4.4: an answer whose origin is uncertain (already in the neighbour cache, or the gateway's MAC: proxy ARP).</summary>
+    Ambiguous,
 }
 
 /// <summary>Best-effort check of one address (a single ARP request; never a scan).</summary>

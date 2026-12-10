@@ -69,6 +69,9 @@ public sealed record AppServices
     /// <summary>Phase 6.2: best-effort on-link address check for the editor, or null.</summary>
     public IAddressConflictProbe? AddressProbe { get; init; }
 
+    /// <summary>r5.4.4: TCP connect check of the Configuration Overlay (explicit Check only), or null.</summary>
+    public ITcpReachabilityProbe? TcpProbe { get; init; }
+
     /// <summary>Phase 6.2 rev. 2: DHCP renew / release (unelevated first, helper on "access denied"), or null.</summary>
     public IDhcpLeaseControl? Dhcp { get; init; }
 
@@ -304,6 +307,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             Pulse = Pulse,
             Conflicts = new AddressConflictChecker(services.InstanceIcmp, services.AddressProbe, OtherLocalAddresses),
             Arp = services.AddressProbe,
+            Availability = new AddressAvailabilityChecker(services.InstanceIcmp, services.AddressProbe, services.TcpProbe, OtherLocalAddresses),
             Notifier = services.NetworkNotifier,
             Confirm = services.Confirm,
             Log = (severity, category, message) => _log.Add(severity, category, message),

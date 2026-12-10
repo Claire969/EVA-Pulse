@@ -5,6 +5,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-r5.4.4: IP Navigator Configuration Overlay (Eva / Kura directive)
+- **Compact overlay instead of the review dialog** for the normal apply paths: DHCP switch (freeze / return), Simple and
+  Advanced Apply, Return to DHCP, Restore previous. It shows the transition (e.g. `DHCP → Static`), a one-line target,
+  only the changed values (old → new), short notices with their explanation in a tooltip, the former detailed review
+  on demand (Details), and Cancel (× / Escape). It writes through the same typed request, validator, elevated helper,
+  per-interface gate, fingerprint revalidation, rollback and read-back. The old dialog remains for the full editor
+  (Edit IP…, profiles, entering an address when there is no usable lease).
+- **DHCP → Static** stages exactly the current lease: address, prefix, gateway, DNS list (all of them, up to the
+  existing limit of 8, in order; automatic gateway metric). 169.254 / missing / last-known values are never frozen
+  (the editor asks for an address instead). Amber notice: freezing does not reserve the address on the DHCP server.
+  Availability checks of the adapter's own address are reported *not applicable*, never as a success.
+- **Static → DHCP**: no target-address check; the result shows what the read-back saw ("DHCP on · no lease yet" until
+  a lease is actually read).
+- **Optional Check** (one click, one address): ARP (qualified: an answer with the gateway's MAC — proxy ARP — or an
+  address already in Windows' neighbour cache is reported *ambiguous*, not proof), one ICMP echo, TCP connects to 22,
+  80, 443, 445, 3389 (connect and close; a refusal / reset counts as a host answering). All bound to the adapter's own
+  address and index, on its own subnet only; off-link, disconnected, own or local-duplicate addresses are reported
+  skipped / not applicable without sending anything. Bounded timeouts, cancellable, results invalidated when the
+  draft, adapter or configuration changes. "No conflict detected" needs ARP and ping both silent and is never called
+  a guarantee.
+- **Apply / Force Apply**: Apply appears only after a clear check (or when no address check is meaningful); otherwise
+  **Force Apply** is available at once (also during a check, which it cancels; no probe is sent). Validation errors, a
+  local duplicate, a changed or missing interface, and the helper's own checks cannot be forced. Success collapses the
+  overlay and the module shows a brief ✔ line; failure / rollback keeps it open with the truthful outcome.
+- **Anchored overlay host (Module Kit)**: an owned, opaque, themed window (no taskbar button, never globally topmost),
+  placed right, then left, then below the IP Navigator, otherwise over it, inside the monitor's work area with internal
+  scroll; it follows moves / resizes / DPI, re-anchors after dock / detach, hides with its owner, closes without
+  writing if it cannot re-attach. One active overlay at a time; other instances keep their drafts. Takes no layout
+  space. The DHCP switch keeps showing the actual mode and is outlined while a DHCP change is pending.
+
 ### Added — Phase 6.5-r5.4.3: DHCP switch (IP Navigator, Kura's request)
 - **One-click DHCP on / off at the top right of IP Navigator** (beside the monitoring status). The switch shows the
   interface's real mode (green = DHCP). DHCP → off opens the review of a fixed IP that keeps exactly what DHCP gave

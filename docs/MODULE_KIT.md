@@ -150,3 +150,13 @@ SQLite storage arrives with recording in **m4**. r4 only fixes the boundary that
   nothing is migrated to SQLite.
 - The provider and native dependency, their licences and the portable-runtime check are part of m4. r4 adds no
   dependency, no database and no generic CRUD layer.
+
+## Anchored overlays (r5.4.4)
+
+`ConfigurationOverlayHost` (App) shows one contextual overlay at a time, anchored to a module view: an owned, opaque,
+themed window (Theme Engine resources, thin accent edge, short deployment animation skipped under reduced motion),
+placed right → left → below → over the module inside the monitor work area, with internal scroll. It takes no layout
+space, follows the module (move, resize, DPI, dock / detach re-anchor), hides with it and closes without side effects
+when it cannot re-attach. A module raises a request event with `Handled`; only its visible view answers. IP Navigator
+is the only user so far (`ConfigurationOverlayViewModel`).
+
