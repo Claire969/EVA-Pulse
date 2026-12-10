@@ -38,6 +38,18 @@ public sealed class PulsatorServices
 
     /// <summary>How often the interface's IPv4 state is re-read while the Pulsator is open.</summary>
     public TimeSpan ReadInterval { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>6.5-m2: read-only route checks (Windows' gateway choice, discovery constraint). Null: not available.</summary>
+    public IRouteVerifier? Routes { get; init; }
+
+    /// <summary>6.5-m2: TTL-limited ICMP echo for upstream discovery. Null: discovery unavailable (manual target).</summary>
+    public IHopProbe? Hops { get; init; }
+
+    /// <summary>6.5-m2: host-name resolution through the interface's own DNS server. Null: host names unavailable.</summary>
+    public IHostResolver? Resolver { get; init; }
+
+    /// <summary>6.5-m2: bounds of one upstream discovery run.</summary>
+    public UpstreamDiscoveryOptions Discovery { get; init; } = new();
 }
 
 /// <summary>Monitoring state of a Pulsator instance (explicit: nothing runs before Play).</summary>
@@ -67,6 +79,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     private PulsatorRunState _run = PulsatorRunState.Stopped;
     private string _historyChoice = "1 min";
     private bool _disposed;
+    private readonly PulsatorTargets _targets; // m2: gateway route, host names, upstream discovery
 
     public PulsatorViewModel(Guid instanceId, string? adapterId, PulsatorServices services, IEnumerable<PulsatorSlotConfig>? slots = null)
     {
@@ -75,6 +88,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         _clock = services.Pulse.Clock;
         _adapterId = adapterId;
         _interfaces = (services.Interfaces ?? new InterfaceContext(services.Adapters, null, _clock)).CreateSelection(adapterId);
+        _targets = new PulsatorTargets(services);
         var saved = (slots ?? []).ToDictionary(s => s.Kind);
         foreach (var kind in new[] { PulsatorSlotKind.Gateway, PulsatorSlotKind.Upstream, PulsatorSlotKind.Internet })
         {
@@ -85,6 +99,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         PlayCommand = new RelayCommand(Play, () => _run != PulsatorRunState.Running && _adapterId is not null);
         PauseCommand = new RelayCommand(Pause, () => _run == PulsatorRunState.Running);
         StopCommand = new RelayCommand(Stop, () => _run != PulsatorRunState.Stopped);
+        RediscoverCommand = new RelayCommand(Rediscover, () => _run == PulsatorRunState.Running);
         RefreshAdapters();
         LoadPresentation(floating: true, recalled: false, hidden: false, minimized: false); // default: its own window (dockable since r3)
     }
@@ -183,6 +198,18 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
     public RelayCommand StopCommand { get; }
 
+    /// <summary>6.5-m2: runs a new bounded upstream discovery now (while monitoring runs).</summary>
+    public RelayCommand RediscoverCommand { get; }
+
+    /// <summary>6.5-m2: the resolution / discovery state (diagnostics, tests).</summary>
+    public PulsatorTargets Targets => _targets;
+
+    /// <summary>6.5-m2: an alarm was raised or ended (opt-in alerts; the application may notify, restrained).</summary>
+    public event EventHandler<PulsatorAlertEventArgs>? AlertChanged;
+
+    internal void RaiseAlert(PulsatorSlotViewModel slot, PulsatorAlertTransition transition) =>
+        AlertChanged?.Invoke(this, new PulsatorAlertEventArgs(slot, transition));
+
     /// <summary>Chart history shown (6.5-m1: the existing 15 min RAM history; the full timeline arrives in m3).</summary>
     public IReadOnlyList<string> HistoryChoices { get; } = ["1 min", "5 min", "15 min"];
 
@@ -247,8 +274,19 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     public void Stop()
     {
         _run = PulsatorRunState.Stopped;
+        _targets.Reset(); // m2: resolution / discovery cancelled; the next Play starts again
         RaiseRun();
         SyncSlots();
+    }
+
+    /// <summary>6.5-m2: explicit new discovery of the upstream hop (only while monitoring runs).</summary>
+    public void Rediscover()
+    {
+        if (_run == PulsatorRunState.Running)
+        {
+            _targets.Rediscover();
+            SyncSlots();
+        }
     }
 
     private void RaiseRun()
@@ -258,6 +296,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         PlayCommand.RaiseCanExecuteChanged();
         PauseCommand.RaiseCanExecuteChanged();
         StopCommand.RaiseCanExecuteChanged();
+        RediscoverCommand.RaiseCanExecuteChanged();
     }
 
     // ----- Tick (application UI tick) -------------------------------------------------------------------------------
@@ -300,12 +339,28 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     private void SyncSlots()
     {
         var running = _run != PulsatorRunState.Stopped && _adapterId is not null;
+        var active = _run == PulsatorRunState.Running && _adapterId is not null; // only an active Pulsator resolves / discovers
         var source = _snapshot?.PrimaryAddress?.Address;
-        foreach (var slot in Slots)
-        {
-            slot.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, _adapter?.Name ?? _adapterId ?? string.Empty, source, _snapshot);
-        }
+        _targets.Collect();
+        var context = source is null || _adapterId is null ? null : new PulsatorContextKey(_adapterId, source.ToString(), _snapshot?.InterfaceIndex);
+        var internet = _targets.Resolve(Internet.Config, context, _snapshot, active, null, null);
+        var gateway = _targets.Resolve(Gateway.Config, context, _snapshot, active, internet, null);
+        var routeGateway = Gateway.Config.Protocol == ProbeProtocol.IcmpEcho
+            ? gateway
+            : _targets.Resolve(PulsatorSlotConfig.Default(PulsatorSlotKind.Gateway), context, _snapshot, active, internet, null);
+        var upstream = _targets.Resolve(Upstream.Config, context, _snapshot, active, internet, routeGateway);
+        var name = _adapter?.Name ?? _adapterId ?? string.Empty;
+        Gateway.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, gateway);
+        Upstream.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, upstream);
+        Internet.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, internet);
+        OnPropertyChanged(nameof(InternetLatencyText));
     }
+
+    /// <summary>
+    /// m2 data for the m3 Simple view: the single latency shown is the Internet probe's current RTT (never an average across
+    /// dissimilar targets); "—" when unavailable or stale.
+    /// </summary>
+    public string InternetLatencyText => Internet.CurrentText;
 
     internal void OnSlotConfigChanged(PulsatorSlotViewModel slot)
     {
@@ -408,6 +463,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         _disposed = true;
+        _targets.Dispose();
         foreach (var slot in Slots)
         {
             slot.Release();
@@ -415,4 +471,12 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
         _interfaces.Dispose();
     }
+}
+
+/// <summary>6.5-m2: an alarm raised or ended on one probe.</summary>
+public sealed class PulsatorAlertEventArgs(PulsatorSlotViewModel slot, PulsatorAlertTransition transition) : EventArgs
+{
+    public PulsatorSlotViewModel Slot { get; } = slot;
+
+    public PulsatorAlertTransition Transition { get; } = transition;
 }

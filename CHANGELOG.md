@@ -5,6 +5,48 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Phase 6.5-m2: Pulsator Intelligence
+- **Gateway from Windows' route.** The automatic Gateway probe uses the next hop of Windows' own route from the selected
+  interface's address towards the Internet target (`GetBestRoute2`, read-only), so several gateways / metrics follow
+  Windows' choice; without a route answer the interface's only gateway is used; several gateways and no route answer
+  → *Unavailable* (never an arbitrary first entry). No gateway → unavailable, not failed.
+- **Upstream discovery (bounded, interface-constrained).** While monitoring runs, the automatic Upstream probe sends
+  TTL-limited ICMP echoes from the interface's own address towards the Internet target: TTL 2…8, 2 attempts each,
+  1 s per answer — at most 14 requests and ~14 s per run. The first usable "time exceeded" sender after the gateway is
+  the *observed upstream hop* (labelled: not proof of the provider or of a physical neighbour). Ignored: this computer,
+  the gateway, the destination, loopback / link-local / multicast / broadcast / unspecified. Hidden hops are retried
+  then skipped; the destination answering first, a router's "unreachable" or the bounds → *Unavailable* (no hop, no
+  loss). The route towards the target is checked first: another interface / no route → nothing sent (Unsupported),
+  manual target still possible. Runs start only on Play, on a context change while running (debounced 2 s), or with
+  **Rediscover upstream hop** (More menu); never from opening, viewing, pausing or idle polling; Stop / context change /
+  close cancel a run and a late result never replaces the current target. "Time exceeded" answers are discovery
+  evidence only: no RTT, no loss, no history.
+- **Host-name targets** (all three probes; IPv4 only): resolved with one A query through the interface's own DNS
+  server (socket bound to the interface address, `IP_UNICAST_IF`), when monitoring starts or the context changes —
+  never the system resolver. Unresolved → *Unavailable*, never loss. DNS checks keep a genuine DNS transaction; the
+  resolver (target) and the query name stay distinct.
+- **Measured statistics.** *Current* = latest sample only when recent (≤ 3 cadences, at least 5 s, + timeout) and the
+  probe runs; "lost" when that attempt failed; "—" otherwise. *received / sent* for the last 60 s and since Play
+  (local errors apart). Jitter = mean |RTT(n) − RTT(n−1)| over consecutive answered samples of the last 60 s, in ms,
+  shown from 2 pairs (3 answers), "—" before. Min / avg / max and loss with denominator unchanged. 15-minute RAM
+  history and context segments unchanged; no new disk persistence.
+- **Alerts (opt-in per probe).** Off by default; settings: latency threshold (ms, optional), measured failures in a
+  row (default 3), slow answers in a row (3). States: *Degraded* (latency) and *Failing* (failures) distinct;
+  **Acknowledge**; *Recovered* after a healthy answer. Only measured samples of a running probe count: local errors,
+  cancelled attempts, stopped / paused / unavailable / discovering / route-refused states and sleep never alert and
+  end an alarm without a recovery claim. Notifications (sound, taskbar flash, toast, shake) are **deferred to m3**:
+  m2 delivers the state, the policy and an `AlertChanged` event, nothing inert in the UI.
+- **Sleep through Pulse Core.** The real suspend / resume signal now reaches Pulse Core for every consumer (Pulsator,
+  IP instances, Classic): nothing is sent while asleep (in-flight cancelled, never loss), every stream starts a new
+  context on resume, schedules restart from now (no catch-up burst). Pauses still apply.
+- **Classic: strict explicit adapter.** A Classic adapter chosen by the user is `InterfaceConstrained` (that interface
+  or nothing); automatic selection stays automatic.
+- **m3 data, no m3 layout:** per-probe `Health` (inactive / healthy / degraded / failed) and `InternetLatencyText` (the
+  Internet probe's current RTT, the single latency of the future Simple view). Minimal settings UI: target (address or
+  host name), alert fields, Acknowledge, Current and counts rows (Advanced).
+- Validation: `ProbeTargetText`, `PulsatorAlertSettings`; saved Pulsators migrate (no alerts key → off; manual targets
+  kept). Test expectation changed (authorized): `"abc"` is now a valid host-name target.
+
 ### Changed — Phase 6.5-r5.4.4: IP Navigator Configuration Overlay (Eva / Kura directive)
 - **Compact overlay instead of the review dialog** for the normal apply paths: DHCP switch (freeze / return), Simple and
   Advanced Apply, Return to DHCP, Restore previous. It shows the transition (e.g. `DHCP → Static`), a one-line target,

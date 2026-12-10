@@ -140,6 +140,59 @@ public static class DnsMessage
         return new(DnsParseStatus.Valid, rcode, truncated, answers);
     }
 
+    /// <summary>
+    /// 6.5-m2: the IPv4 addresses (A records, class IN) of a valid NOERROR answer to our query; empty for anything else
+    /// (other ID / question, error code, malformed, no A record). CNAME chains are followed only as far as the server
+    /// included the A records in the same answer.
+    /// </summary>
+    public static IReadOnlyList<System.Net.IPAddress> ReadIPv4Answers(ReadOnlySpan<byte> response, ushort expectedId, string expectedName)
+    {
+        var parsed = Parse(response, expectedId, expectedName);
+        if (parsed.Status != DnsParseStatus.Valid || parsed.ResponseCode != RcodeNoError || parsed.AnswerCount == 0)
+        {
+            return [];
+        }
+
+        var questions = BinaryPrimitives.ReadUInt16BigEndian(response[4..]);
+        var offset = HeaderLength;
+        for (var q = 0; q < questions; q++)
+        {
+            if (!TryReadName(response, ref offset, out _) || offset + 4 > response.Length)
+            {
+                return [];
+            }
+
+            offset += 4;
+        }
+
+        var addresses = new List<System.Net.IPAddress>();
+        for (var a = 0; a < parsed.AnswerCount; a++)
+        {
+            if (!TryReadName(response, ref offset, out _) || offset + 10 > response.Length)
+            {
+                break;
+            }
+
+            var type = BinaryPrimitives.ReadUInt16BigEndian(response[offset..]);
+            var klass = BinaryPrimitives.ReadUInt16BigEndian(response[(offset + 2)..]);
+            var length = BinaryPrimitives.ReadUInt16BigEndian(response[(offset + 8)..]);
+            offset += 10;
+            if (offset + length > response.Length)
+            {
+                break;
+            }
+
+            if (type == TypeA && klass == ClassIn && length == 4)
+            {
+                addresses.Add(new System.Net.IPAddress(response.Slice(offset, 4)));
+            }
+
+            offset += length;
+        }
+
+        return addresses;
+    }
+
     /// <summary>Reads a (possibly compressed) domain name. Returns false on any structural problem.</summary>
     internal static bool TryReadName(ReadOnlySpan<byte> message, ref int offset, out string name)
     {

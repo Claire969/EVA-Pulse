@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using EvaPulse.Core.Abstractions;
 using EvaPulse.Core.Models;
 using EvaPulse.Core.Monitoring;
+using EvaPulse.Core.Pulse;
 using EvaPulse.Platform.Windows.Native;
 
 namespace EvaPulse.Platform.Windows;
@@ -23,12 +24,13 @@ namespace EvaPulse.Platform.Windows;
 /// <item>Round-trip time comes from Windows with 1 ms resolution: 0 ms means "under 1 ms".</item>
 /// </list>
 /// </remarks>
-public sealed class IcmpProbe : IProbe, IDisposable
+public sealed class IcmpProbe : IProbe, IHopProbe, IDisposable
 {
     private const int RequestDataSize = 32;
     private const int ReplyBufferSize = 1024; // ≥ reply struct + data + 8 + IO_STATUS_BLOCK, with headroom
     private const int SockaddrIn6Size = 28;
     private const ushort AfInet6 = 23;
+    private const int OptionsSize = 16; // IP_OPTION_INFORMATION (x64: 4 bytes + padding + pointer)
 
     private static readonly byte[] Payload = BuildPayload();
 
@@ -77,6 +79,25 @@ public sealed class IcmpProbe : IProbe, IDisposable
         return IcmpStatus.ToResponse(raw.Status, raw.RoundTripMs);
     }
 
+    /// <summary>
+    /// 6.5-m2: one TTL-limited IPv4 echo from <see cref="HopRequest.Source"/> (same native API, same source binding, no
+    /// fallback). "Time exceeded" names the router that answered. Discovery evidence only — never an RTT sample.
+    /// </summary>
+    public async Task<HopReply> ProbeAsync(HopRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (request.Source.AddressFamily != AddressFamily.InterNetwork || request.Destination.AddressFamily != AddressFamily.InterNetwork
+            || request.Ttl is < 1 or > 255)
+        {
+            return new HopReply(HopStatus.LocalError, null);
+        }
+
+        var timeoutMs = (uint)Math.Clamp(request.Timeout.TotalMilliseconds, 1, 10_000);
+        var raw = await Start(request.Destination, request.Source, timeoutMs, (byte)request.Ttl).WaitAsync(cancellationToken).ConfigureAwait(false);
+        return IcmpStatus.ToHop(raw.Status, raw.Address);
+    }
+
     public void Dispose()
     {
         lock (_gate)
@@ -86,7 +107,7 @@ public sealed class IcmpProbe : IProbe, IDisposable
         }
     }
 
-    private Task<IcmpRawResult> Start(IPAddress destination, IPAddress? source, uint timeoutMs)
+    private Task<IcmpRawResult> Start(IPAddress destination, IPAddress? source, uint timeoutMs, byte? ttl = null)
     {
         var ipv6 = destination.AddressFamily == AddressFamily.InterNetworkV6;
         IntPtr handle;
@@ -102,7 +123,7 @@ public sealed class IcmpProbe : IProbe, IDisposable
             _pending++;
         }
 
-        var native = new NativeRequest(this, ipv6);
+        var native = new NativeRequest(this, ipv6, ttl);
         try
         {
             native.Write(destination, source);
@@ -111,7 +132,7 @@ public sealed class IcmpProbe : IProbe, IDisposable
                     native.Data, RequestDataSize, IntPtr.Zero, native.Reply, ReplyBufferSize, timeoutMs)
                 : NativeMethods.IcmpSendEcho2Ex(handle, native.EventHandle, IntPtr.Zero, IntPtr.Zero,
                     source is null ? 0u : ToIPv4(source), ToIPv4(destination),
-                    native.Data, RequestDataSize, IntPtr.Zero, native.Reply, ReplyBufferSize, timeoutMs);
+                    native.Data, RequestDataSize, native.Options, native.Reply, ReplyBufferSize, timeoutMs);
             var error = Marshal.GetLastPInvokeError();
 
             if (result == 0 && error == NativeMethods.ErrorIoPending)
@@ -188,7 +209,7 @@ public sealed class IcmpProbe : IProbe, IDisposable
         return payload;
     }
 
-    internal readonly record struct IcmpRawResult(uint Status, uint RoundTripMs);
+    internal readonly record struct IcmpRawResult(uint Status, uint RoundTripMs, uint Address = 0);
 
     /// <summary>One native request: unmanaged buffers, completion event and wait registration.</summary>
     private sealed class NativeRequest
@@ -200,10 +221,18 @@ public sealed class IcmpProbe : IProbe, IDisposable
         private RegisteredWaitHandle? _registration;
         private int _released;
 
-        public NativeRequest(IcmpProbe owner, bool ipv6)
+        public NativeRequest(IcmpProbe owner, bool ipv6, byte? ttl = null)
         {
             _owner = owner;
             _ipv6 = ipv6;
+            if (ttl is { } t)
+            {
+                // IP_OPTION_INFORMATION: Ttl, Tos, Flags, OptionsSize, OptionsData (pointer) — zeroed, TTL set
+                Options = Marshal.AllocHGlobal(OptionsSize);
+                Marshal.Copy(new byte[OptionsSize], 0, Options, OptionsSize);
+                Marshal.WriteByte(Options, t);
+            }
+
             Reply = Marshal.AllocHGlobal(ReplyBufferSize);
             Data = Marshal.AllocHGlobal(RequestDataSize);
             Marshal.Copy(Payload, 0, Data, RequestDataSize);
@@ -225,6 +254,9 @@ public sealed class IcmpProbe : IProbe, IDisposable
         public IntPtr Source { get; }
 
         public IntPtr Destination { get; }
+
+        /// <summary>m2: IP options with a TTL (hop discovery), or zero for a normal echo.</summary>
+        public IntPtr Options { get; }
 
         public void Write(IPAddress destination, IPAddress? source)
         {
@@ -264,7 +296,7 @@ public sealed class IcmpProbe : IProbe, IDisposable
                 {
                     var buffer = new byte[64];
                     Marshal.Copy(Reply, buffer, 0, buffer.Length);
-                    result = _ipv6 ? IcmpStatus.ParseIPv6Reply(buffer) : IcmpStatus.ParseIPv4Reply(buffer);
+                    result = _ipv6 ? IcmpStatus.ParseIPv6Reply(buffer) : IcmpStatus.ParseIPv4Reply(buffer) with { Address = IcmpStatus.ParseIPv4ReplyAddress(buffer) };
                 }
             }
             catch (Exception)
@@ -292,6 +324,11 @@ public sealed class IcmpProbe : IProbe, IDisposable
             _event.Dispose();
             Marshal.FreeHGlobal(Reply);
             Marshal.FreeHGlobal(Data);
+            if (Options != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(Options);
+            }
+
             if (_ipv6)
             {
                 Marshal.FreeHGlobal(Source);
@@ -360,6 +397,23 @@ public static class IcmpStatus
             ? ProbeResponse.NoResponse(ProbeOutcome.IcmpUnreachable)
             : ProbeResponse.NoResponse(ProbeOutcome.LocalError);
     }
+
+    /// <summary>6.5-m2: TTL-limited echo status → discovery evidence (never an RTT sample, never loss).</summary>
+    public static HopReply ToHop(uint status, uint address)
+    {
+        var from = address == 0 ? null : new IPAddress(address);
+        return status switch
+        {
+            Success => new HopReply(HopStatus.EchoReply, from),
+            11013 => new HopReply(HopStatus.TimeExceeded, from), // IP_TTL_EXPIRED_TRANSIT
+            RequestTimedOut => new HopReply(HopStatus.NoReply, null),
+            11002 or 11003 or 11004 or 11005 or 11018 => new HopReply(HopStatus.Unreachable, from),
+            _ => new HopReply(HopStatus.LocalError, null),
+        };
+    }
+
+    /// <summary>ICMP_ECHO_REPLY.Address: the answering address (network order, read as a native uint).</summary>
+    internal static uint ParseIPv4ReplyAddress(ReadOnlySpan<byte> reply) => BinaryPrimitives.ReadUInt32LittleEndian(reply);
 
     /// <summary>ICMP_ECHO_REPLY: Address (4), Status (4), RoundTripTime (4), ...</summary>
     internal static IcmpProbe.IcmpRawResult ParseIPv4Reply(ReadOnlySpan<byte> reply) =>

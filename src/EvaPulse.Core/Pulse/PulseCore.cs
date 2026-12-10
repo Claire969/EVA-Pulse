@@ -438,6 +438,74 @@ public sealed class PulseCore : IAsyncDisposable
         return true;
     }
 
+    // ----- 6.5-m2: operating-system sleep ---------------------------------------------------------------------
+
+    private bool _systemSuspended;
+
+    /// <summary>True between a real suspend signal and the following resume.</summary>
+    public bool IsSystemSuspended
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _systemSuspended;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The computer is about to sleep: every in-flight request is cancelled (recorded as cancelled, never loss) and
+    /// nothing is sent until <see cref="NotifySystemResumed"/>. Leases, pauses and histories are kept.
+    /// </summary>
+    public void NotifySystemSuspending()
+    {
+        lock (_gate)
+        {
+            if (_systemSuspended || _disposed)
+            {
+                return;
+            }
+
+            _systemSuspended = true;
+            foreach (var stream in _streams.Values)
+            {
+                stream.CancelInFlight();
+            }
+        }
+
+        Wake();
+        RaiseChanged();
+    }
+
+    /// <summary>
+    /// The computer resumed: every stream starts a new context (a gap, not a loss: what was measured before the sleep is
+    /// history) and its schedule restarts from now — no catch-up burst for the slots missed while asleep. Pauses (global,
+    /// stream, consumer) still apply. Also safe without a preceding suspend signal.
+    /// </summary>
+    public void NotifySystemResumed()
+    {
+        PulseStream[] streams;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _systemSuspended = false;
+            streams = [.. _streams.Values];
+        }
+
+        foreach (var stream in streams)
+        {
+            stream.RenewContext();
+        }
+
+        Wake();
+        RaiseChanged();
+    }
+
     // ----- Scheduling -------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -456,7 +524,7 @@ public sealed class PulseCore : IAsyncDisposable
             }
 
             streams = [.. _streams.Values];
-            paused = _paused;
+            paused = _paused || _systemSuspended; // m2: nothing is sent while the computer sleeps
         }
 
         var now = _clock.Elapsed;
@@ -649,7 +717,7 @@ public sealed class PulseCore : IAsyncDisposable
 
     private PulseStreamSnapshot SnapshotOf(PulseStream stream)
     {
-        var state = stream.StateFor(_paused);
+        var state = stream.StateFor(_paused || _systemSuspended);
         var statistics = stream.Statistics.GetSnapshot();
         var (outcome, at, rtt) = stream.Last;
         var route = stream.Route;
@@ -711,7 +779,7 @@ public sealed class PulseCore : IAsyncDisposable
         lock (_gate)
         {
             var stream = _streams.Values.FirstOrDefault(s => s.Views.Contains(view));
-            return stream is null ? PulseConsumerState.Released : StateOf(view, stream, stream.StateFor(_paused));
+            return stream is null ? PulseConsumerState.Released : StateOf(view, stream, stream.StateFor(_paused || _systemSuspended));
         }
     }
 

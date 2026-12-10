@@ -111,6 +111,8 @@ public partial class App : Application
             DnsFlusher = new EvaPulse.Platform.Windows.Ipv4.DnsCacheFlusher(),
             InstanceIcmp = _instanceIcmp, // Phase 6.4: the one ICMP transport of Pulse Core (Classic Gateway / Internet too)
             Routes = new WindowsRouteVerifier(), // Phase 6.4: read-only route verification before each send
+            HopProbe = _instanceIcmp, // 6.5-m2: TTL-limited echo (same native ICMP, same source binding) for upstream discovery
+            HostResolver = new DnsHostResolver(), // 6.5-m2: host names through the interface's own DNS server
             NetworkNotifier = _notifier,
             PlayApChangeSound = () => System.Media.SystemSounds.Asterisk.Play(),
             Confirm = message => MessageBox.Show(message, "EVA Pulse — Confirm", MessageBoxButton.YesNo,

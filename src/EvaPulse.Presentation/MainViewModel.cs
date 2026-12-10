@@ -95,6 +95,12 @@ public sealed record AppServices
 
     /// <summary>Phase 6.4: route verification for Pulse Core (null: routes reported as not checked).</summary>
     public IRouteVerifier? Routes { get; init; }
+
+    /// <summary>6.5-m2: TTL-limited ICMP echo for the Pulsator's bounded upstream discovery, or null.</summary>
+    public IHopProbe? HopProbe { get; init; }
+
+    /// <summary>6.5-m2: host-name resolution through an interface's own DNS server, or null.</summary>
+    public IHostResolver? HostResolver { get; init; }
 }
 
 /// <summary>
@@ -104,6 +110,9 @@ public sealed record AppServices
 /// </summary>
 public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 {
+    private readonly EventHandler<PowerEvent>? _powerForward;
+    private readonly IPowerEventSource? _power;
+
     public static readonly IReadOnlyList<TimeSpan> HistoryOptions =
         [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
 
@@ -187,6 +196,24 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         // Phase 6.4: one application-scoped Pulse Core for every recurring probe. Classic monitoring and the IP instances
         // use the same ICMP transport (when one is provided), so equivalent requests share one stream.
         Pulse = new PulseCore(new TimeProviderMonotonicClock(services.Time), services.Time, routes: services.Routes);
+        if (services.Power is { } power)
+        {
+            // 6.5-m2: the real suspend / resume signal reaches Pulse Core (every consumer: Pulsator, IP instances, Classic):
+            // nothing is sent while asleep, contexts renew on resume, no catch-up burst, no artificial failure.
+            _powerForward = (_, e) =>
+            {
+                if (e == PowerEvent.Suspending)
+                {
+                    Pulse.NotifySystemSuspending();
+                }
+                else
+                {
+                    Pulse.NotifySystemResumed();
+                }
+            };
+            power.PowerChanged += _powerForward;
+            _power = power;
+        }
         var transports = services.Probes.ToDictionary(p => p.Kind);
         if (services.InstanceIcmp is { } sharedIcmp)
         {
@@ -394,6 +421,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             Icmp = services.InstanceIcmp ?? services.Probes.FirstOrDefault(p => p.Kind == ProbeKind.Internet),
             Dns = services.Probes.FirstOrDefault(p => p.Kind == ProbeKind.Dns),
             Confirm = services.Confirm,
+            Routes = services.Routes, // m2: Windows' gateway choice and the discovery constraint (read-only)
+            Hops = services.HopProbe,
+            Resolver = services.HostResolver,
         };
         if (services.Settings.ReadSection(PulsatorsSection) is JsonArray savedPulsators)
         {
@@ -2357,6 +2387,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         foreach (var pulsator in Pulsators)
         {
             pulsator.Dispose(); // Phase 6.5: leases released (the layout is already saved)
+        }
+
+        if (_power is not null && _powerForward is not null)
+        {
+            _power.PowerChanged -= _powerForward;
         }
 
         await _engine.DisposeAsync().ConfigureAwait(false);

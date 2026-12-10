@@ -71,6 +71,19 @@ or **Force Apply** (your explicit acknowledgement; it never bypasses validation,
 prompt). Escape or × cancels without writing. The change itself is made by `EvaPulse.NetConfig.exe` (copied next to `EvaPulse.exe`). IPv6 is never changed. Test it on a
 spare interface first (see `docs/WINDOWS_VALIDATION.md` §14).
 
+### Pulsator (heartbeat of one interface)
+
+Add a Pulsator per interface from the MODULES toolbar. Nothing is sent before **Play**. Three probes, each editable in
+the Advanced view (label, target as IPv4 address or host name — empty for automatic —, ICMP or a genuine DNS check
+with its query name, timeout, cadence, opt-in alerts):
+- **Gateway** — the gateway Windows uses for this interface (default 200 ms);
+- **Upstream** — the first router that answers after the gateway, found by a short bounded discovery when monitoring
+  starts (default 1 s; an *observed hop*, not a statement about your provider; *Rediscover upstream hop* in the More
+  menu);
+- **Internet** — 1.1.1.1 by default (500 ms).
+Everything stays on the selected interface: when Windows would route elsewhere, nothing is sent and the reason is shown.
+Alerts (off by default) show *Degraded* / *ALARM* / *Recovered* on the probe with **Acknowledge**.
+
 ### Access point names (manufacturer database)
 
 At first start EVA Pulse offers to download the official IEEE MAC-prefix listings (banner **Download** /

@@ -1029,6 +1029,33 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 48. Phase 6.5-m2 — Pulsator Intelligence
+
+CI proves the rules on fakes only: real routing, ICMP TTL handling, DNS binding, power events and WPF rendering need
+these checks (authorized test machine; no customer data in screenshots).
+
+- [ ] Open a Pulsator, leave it stopped 2 min (Wireshark / Resource Monitor): no ICMP, no DNS from it. Switch Simple /
+      Advanced, change theme: still nothing.
+- [ ] Play on Ethernet: Gateway = the router; Upstream shows "discovering…" then an observed hop (TTL n, "not proof of
+      the provider"); Internet 1.1.1.1. Wireshark: ≤ 14 TTL-limited echoes to 1.1.1.1 from the Ethernet address, then
+      none until a context change / Rediscover.
+- [ ] Network whose first hops do not answer (filtered): Upstream *Unavailable* with the reason, no loss counted;
+      manual upstream target works.
+- [ ] Two NICs (Wi-Fi + Ethernet) and a VPN: a Pulsator on Wi-Fi never sends discovery / probes through Ethernet or
+      the VPN (route mismatch → nothing sent, reason shown); several gateways on one NIC → the one Windows uses.
+- [ ] Host name as Internet target (e.g. a public name): resolved through the interface's DNS (Wireshark: query from
+      that interface), "name → address" shown; an unknown name → *Unavailable*.
+- [ ] DNS check on Gateway (resolver = router) with a query name: genuine DNS queries, not pings.
+- [ ] Pause / Play, unplug / replug, change Wi-Fi network while running: discovery waits ~2 s after the change, runs
+      once, old hop dropped; paused → nothing new.
+- [ ] Alerts: enable on Internet with threshold 50 ms and failures 3; block 1.1.1.1 (firewall rule) → *ALARM* after 3
+      failures, Acknowledge, unblock → *Recovered*; Pause during the alarm → alarm cleared, no recovery claim.
+- [ ] Sleep / resume with a running Pulsator and IP Navigator: no burst after resume, a gap (new segment) instead of
+      loss, alerts not raised by the sleep.
+- [ ] Classic monitoring with an explicitly chosen adapter whose route goes elsewhere (VPN full tunnel): nothing sent,
+      route reason shown; automatic adapter unchanged.
+- [ ] Previous unconfirmed checks (§44–§47, overlay sizing) remain open.
+
 ## 47. Phase 6.5-r5.4.4 — IP Navigator Configuration Overlay
 
 CI proves the view-model rules only; everything below needs a real Windows check (use an authorized test interface).

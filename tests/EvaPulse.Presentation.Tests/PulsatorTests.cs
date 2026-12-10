@@ -227,7 +227,9 @@ public sealed class PulsatorTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("abc", "1000", "1000", false)]       // not an IPv4 address
+    [InlineData("abc def", "1000", "1000", false)]   // m2 (authorized): host names are valid now; this is neither address nor name
+    [InlineData("2001:db8::1", "1000", "1000", false)] // no IPv6 in m2
+    [InlineData("gw.example", "1000", "1000", true)]  // m2: a host name
     [InlineData("1.1.1", "1000", "1000", false)]     // incomplete address
     [InlineData("", "20", "1000", false)]            // timeout too short
     [InlineData("", "1000", "50", false)]            // cadence below the Pulse Core minimum

@@ -49,8 +49,10 @@ internal sealed class ProbeRunner
         TimeSpan timeout,
         TimeSpan statisticsWindow,
         IMonotonicClock clock,
-        Action<MonitoringEvent> raise)
+        Action<MonitoringEvent> raise,
+        bool explicitAdapter = false)
     {
+        _explicitAdapter = explicitAdapter;
         _core = core;
         _transport = transport;
         Kind = kind;
@@ -60,6 +62,9 @@ internal sealed class ProbeRunner
         _clock = clock;
         _raise = raise;
     }
+
+    /// <summary>6.5-m2: the user chose this adapter (not automatic): its requests use that interface or nothing.</summary>
+    private readonly bool _explicitAdapter;
 
     public ProbeKind Kind { get; }
 
@@ -148,7 +153,9 @@ internal sealed class ProbeRunner
         },
         Interval = _interval,
         StatisticsWindow = _statisticsWindow,
-        Route = PulseRouteRequirement.Automatic, // the selected adapter's monitoring follows the system route, labelled
+        // 6.5-m2: an explicitly chosen adapter is strict (route verified: that interface or nothing, never another NIC);
+        // automatic selection stays automatic (follows the system route, labelled with the route check).
+        Route = _explicitAdapter ? PulseRouteRequirement.InterfaceConstrained : PulseRouteRequirement.Automatic,
     };
 
     /// <summary>Releases the lease, waits until its stream (if it was the last consumer) has drained. Idempotent.</summary>
