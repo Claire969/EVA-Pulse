@@ -34,6 +34,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   scroll; it follows moves / resizes / DPI, re-anchors after dock / detach, hides with its owner, closes without
   writing if it cannot re-attach. One active overlay at a time; other instances keep their drafts. Takes no layout
   space. The DHCP switch keeps showing the actual mode and is outlined while a DHCP change is pending.
+- **Overlay grows instead of scrolling (Kura's test).** It was capped at its opening height, so the Check rows got a
+  scroll bar; it now grows downward in place and moves up only at the bottom of the screen (scrolls only if taller
+  than the screen).
 
 ### Added — Phase 6.5-r5.4.3: DHCP switch (IP Navigator, Kura's request)
 - **One-click DHCP on / off at the top right of IP Navigator** (beside the monitoring status). The switch shows the

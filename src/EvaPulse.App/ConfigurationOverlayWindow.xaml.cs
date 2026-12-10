@@ -100,6 +100,7 @@ internal static class ConfigurationOverlayHost
         overlay.CloseRequested += OnOverlayClosed;
         overlay.Completed += OnOverlayCompleted;
         _window = new ConfigurationOverlayWindow(overlay);
+        _window.SizeChanged += OnOverlaySizeChanged; // r5.4.4 (Kura): grows downward when content appears, no scroll bar
         Attach(anchor);
         return true;
     }
@@ -172,6 +173,15 @@ internal static class ConfigurationOverlayHost
     }
 
     private static void OnAnchorLayout(object? sender, EventArgs e) => Reposition(force: false);
+
+    // The window keeps its place and grows (SizeToContent); it only moves up if it would pass the bottom of the screen.
+    private static void OnOverlaySizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged)
+        {
+            Reposition(force: true);
+        }
+    }
 
     private static void OnOwnerMoved(object? sender, EventArgs e) => Reposition(force: true);
 
@@ -266,7 +276,9 @@ internal static class ConfigurationOverlayHost
             new WindowBounds(rect.Left, rect.Top, rect.Width, rect.Height), size.Width, size.Height,
             new WindowBounds(work.Left, work.Top, work.Width, work.Height));
         _window.Side = side;
-        _window.MaxHeight = bounds.Height; // taller than the work area: scrolls inside, actions reachable
+        // Never capped at its current height (that put a scroll bar on the Check rows): the window may grow to the whole
+        // work area height; only content taller than the screen itself scrolls inside.
+        _window.MaxHeight = work.Height;
         _window.Left = bounds.Left;
         _window.Top = bounds.Top;
     }

@@ -376,6 +376,22 @@ public sealed class ConfigurationOverlayTests
     }
 
     [Fact]
+    public void The_overlay_window_grows_with_its_content_instead_of_scrolling()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "release.json")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var host = File.ReadAllText(Path.Combine(dir.FullName, "src", "EvaPulse.App", "ConfigurationOverlayWindow.xaml.cs"));
+        Assert.DoesNotContain("MaxHeight = bounds.Height", host, StringComparison.Ordinal); // was capped at the opening height
+        Assert.Contains("_window.MaxHeight = work.Height;", host, StringComparison.Ordinal);
+        Assert.Contains("_window.SizeChanged += OnOverlaySizeChanged;", host, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Summary_needs_arp_and_icmp_silence_and_evidence_always_wins()
     {
         AvailabilityRow Arp(AvailabilityStatus s) => new(AvailabilityMethod.Arp, null, s, string.Empty);

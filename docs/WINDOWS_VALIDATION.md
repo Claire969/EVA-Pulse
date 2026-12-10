@@ -1042,6 +1042,8 @@ CI proves the view-model rules only; everything below needs a real Windows check
       address → "No conflict detected (not a guarantee)" and Apply. Off-subnet address → checks skipped, nothing sent
       (optional: Wireshark on the interface during Check, and nothing during Force Apply).
 - [ ] ARP qualifiers: an address just pinged (in the neighbour cache) → "ambiguous"; behind proxy ARP if available.
+- [ ] Check on an open overlay: the window grows downward in place (no scroll bar); it moves up only at the
+      bottom of the screen.
 - [ ] Force Apply during a running Check: no further probe, the write happens once; Cancel / Escape / × never write.
 - [ ] Placement: docked and detached IP Navigator near each screen edge (right, left, bottom), second monitor with
       another DPI, small screen → overlay stays on screen, scrolls inside, actions reachable; no Workspace shift.
