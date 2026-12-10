@@ -59,6 +59,9 @@ public sealed record IpInstanceServices
 
     public IAddressConflictProbe? Arp { get; init; }
 
+    /// <summary>r5.4.4: the optional availability check of the Configuration Overlay (ARP, ICMP, TCP), or null.</summary>
+    public AddressAvailabilityChecker? Availability { get; init; }
+
     public INetworkChangeNotifier? Notifier { get; init; }
 
     public Func<string, bool> Confirm { get; init; } = _ => false;
@@ -184,8 +187,8 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
         CopyFieldCommand = new RelayCommand<DraftField>(f => CopyRequested?.Invoke(this, TextOf(f)), f => TextOf(f).Length > 0);
         RenewCommand = new AsyncRelayCommand(() => RenewAsync(releaseFirst: false), () => CanRenew);
         ReleaseRenewCommand = new AsyncRelayCommand(() => RenewAsync(releaseFirst: true), () => CanRenew);
-        ReturnToDhcpCommand = new RelayCommand(() => OpenEditor(Ipv4EditorKind.ReturnToDhcp, null, startAtReview: false), () => CanWrite);
-        ToggleDhcpCommand = new RelayCommand(() => ToggleDhcp(), () => CanWrite && IsDhcpKnown);
+        ReturnToDhcpCommand = new RelayCommand(() => OpenOverlay(ConfigurationOverlayKind.ReturnToDhcp, Ipv4Target.Automatic), () => CanWrite);
+        ToggleDhcpCommand = new RelayCommand(ToggleDhcp, () => CanWrite && IsDhcpKnown);
         RestorePreviousCommand = new RelayCommand(RestorePrevious, () => CanWrite && PreviousText is not null);
         FlushDnsCommand = new AsyncRelayCommand(FlushDnsAsync, () => _s.DnsFlush is { IsRunning: false });
         SaveConfigCommand = new RelayCommand(() => OpenProfiles());
@@ -442,6 +445,11 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
     private void Bind(NetworkAdapterInfo adapter, bool announce = true)
     {
         var now = _s.Clock.Elapsed;
+        if (_overlay is { } open && !Same(open.AdapterId, adapter.Id))
+        {
+            open.MarkStale("This IP Navigator now shows another interface. Nothing was changed — close and try again.");
+        }
+
         _adapter = adapter;
         AdapterId = adapter.Id;
         _interfaces.Select(adapter.Id); // this instance only (never the global selection)
@@ -613,6 +621,12 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
         _link = link;
         _addressState = state;
         _snapshot = snapshot;
+        if (_overlay is { IsApplying: false, IsDone: false } open && !_reconfiguring
+            && !string.Equals(open.Base.Fingerprint(), snapshot?.Fingerprint(), StringComparison.Ordinal))
+        {
+            open.MarkStale("The interface configuration changed. Nothing was changed — close and try again.");
+        }
+
         LastDhcpText = state != AddressState.Dhcp && _lastDhcpSeen is { } seen
             ? $"Last DHCP lease observed: {seen.Address} at {Format.LocalTime(seen.At)} — history, not the current configuration."
             : null;
@@ -1265,8 +1279,8 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
 
     public string DhcpSwitchToolTip => _snapshot?.AddressMode switch
     {
-        Ipv4Mode.Automatic => "DHCP is on. Click to switch to a fixed IP that keeps the address, mask, gateway and DNS received from DHCP (review and confirmation first).",
-        Ipv4Mode.Static => "DHCP is off (fixed IP). Click to switch back to DHCP (review and confirmation first).",
+        Ipv4Mode.Automatic => "DHCP is on. Click to switch to a fixed IP that keeps the address, mask, gateway and DNS received from DHCP.",
+        Ipv4Mode.Static => "DHCP is off (fixed IP). Click to switch back to DHCP.",
         _ => "The IPv4 mode of this interface is not known yet.",
     };
 
@@ -1275,25 +1289,115 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
     /// DNS; a self-assigned or missing address is never copied — the editor then opens on the draft to complete it).
     /// Fixed → opens the review of "Return to DHCP". Nothing is written without the usual confirmation.
     /// </summary>
-    public Ipv4EditViewModel? ToggleDhcp()
+    public void ToggleDhcp()
     {
         if (_snapshot is not { } current || !CanWrite)
         {
-            return null;
+            return;
         }
 
         if (current.AddressMode == Ipv4Mode.Static)
         {
-            return OpenEditor(Ipv4EditorKind.ReturnToDhcp, null, startAtReview: true);
+            OpenOverlay(ConfigurationOverlayKind.ReturnToDhcp, Ipv4Target.Automatic);
+            return;
         }
 
         if (current.AddressMode != Ipv4Mode.Automatic)
         {
+            return;
+        }
+
+        // r5.4.4: only a current, usable lease is frozen (never 169.254, missing or stale values); otherwise the editor
+        // opens on the draft so the address can be entered.
+        var fresh = _s.Reader?.Read(AdapterId!) ?? current;
+        var draft = Ipv4Target.StaticDraftFrom(fresh, out _);
+        if (Ipv4Status.CurrentLease(fresh) is null || draft.Address is null)
+        {
+            OpenEditor(Ipv4EditorKind.Edit, draft, startAtReview: false);
+            return;
+        }
+
+        OpenOverlay(ConfigurationOverlayKind.Freeze, draft);
+    }
+
+    // ----- r5.4.4: Configuration Overlay -------------------------------------------------------------------------
+
+    private ConfigurationOverlayViewModel? _overlay;
+
+    /// <summary>The open overlay of this instance (one at a time per instance), or null.</summary>
+    public ConfigurationOverlayViewModel? Overlay
+    {
+        get => _overlay;
+        private set
+        {
+            if (SetProperty(ref _overlay, value))
+            {
+                OnPropertyChanged(nameof(IsDhcpPending));
+            }
+        }
+    }
+
+    /// <summary>A DHCP on / off change is pending in the overlay: the switch still shows the actual mode, marked pending.</summary>
+    public bool IsDhcpPending => _overlay is { Kind: ConfigurationOverlayKind.Freeze or ConfigurationOverlayKind.ReturnToDhcp, IsDone: false };
+
+    /// <summary>A view of this instance shows the overlay anchored to itself (and sets Handled).</summary>
+    public event EventHandler<OverlayRequestEventArgs>? OverlayRequested;
+
+    /// <summary>Opens the concise overlay for a validated change of this instance's interface (fresh read).</summary>
+    public ConfigurationOverlayViewModel? OpenOverlay(ConfigurationOverlayKind kind, Ipv4Target target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (_adapter is not { } adapter || AdapterId is not { } adapterId || _s.Writer is null)
+        {
             return null;
         }
 
-        var draft = Ipv4Target.StaticDraftFrom(_s.Reader?.Read(AdapterId!) ?? current, out _);
-        return OpenEditor(Ipv4EditorKind.Edit, draft, startAtReview: draft.Address is not null);
+        var current = _s.Reader?.Read(adapterId) ?? _snapshot;
+        if (current is null)
+        {
+            StatusText = "The current configuration could not be read: nothing can be changed.";
+            return null;
+        }
+
+        _overlay?.Cancel();
+        var reader = _s.Reader;
+        var overlay = new ConfigurationOverlayViewModel(adapter, current, kind, target, ApplyChangeAsync,
+            () => reader is null ? _snapshot : reader.Read(adapterId), _s.Availability);
+        overlay.CloseRequested += OnOverlayClosed;
+        overlay.Completed += OnOverlayCompleted;
+        Overlay = overlay;
+        var request = new OverlayRequestEventArgs(overlay);
+        OverlayRequested?.Invoke(this, request);
+        if (!request.Handled && OverlayRequested is not null)
+        {
+            overlay.Dismiss(); // no visible view of this instance: nothing is opened elsewhere
+            StatusText = "Show this IP Navigator to change its configuration.";
+            return null;
+        }
+
+        return overlay;
+    }
+
+    private void OnOverlayClosed(object? sender, EventArgs e)
+    {
+        if (sender is ConfigurationOverlayViewModel closed)
+        {
+            closed.CloseRequested -= OnOverlayClosed;
+            closed.Completed -= OnOverlayCompleted;
+            if (ReferenceEquals(_overlay, closed))
+            {
+                Overlay = null;
+            }
+        }
+    }
+
+    private void OnOverlayCompleted(object? sender, bool applied)
+    {
+        if (sender is ConfigurationOverlayViewModel done && applied)
+        {
+            StatusText = $"{Format.LocalTime(_s.Time.GetUtcNow())} — ✔ {done.SuccessText}";
+            OnOverlayClosed(done, EventArgs.Empty);
+        }
     }
 
     public RelayCommand ToggleDhcpCommand { get; }
@@ -1316,7 +1420,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
             return;
         }
 
-        OpenEditor(Ipv4EditorKind.Edit, target, startAtReview: true);
+        OpenOverlay(ConfigurationOverlayKind.Change, target); // r5.4.4: the concise overlay, not the review dialog
     }
 
     private void RestorePrevious()
@@ -1327,7 +1431,7 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
             return;
         }
 
-        OpenEditor(Ipv4EditorKind.Restore, target, startAtReview: true);
+        OpenOverlay(ConfigurationOverlayKind.Restore, target);
     }
 
     /// <summary>Opens the review / editor on this instance's interface (fresh read; the target is fixed for the dialog).</summary>
@@ -1859,4 +1963,12 @@ public sealed partial class IpInstanceViewModel : HostedModule, IDisposable
             _s.DnsFlush.Completed -= OnFlushCompleted;
         }
     }
+}
+
+/// <summary>r5.4.4: asks a visible view of the instance to show the overlay anchored to itself.</summary>
+public sealed class OverlayRequestEventArgs(ConfigurationOverlayViewModel overlay) : EventArgs
+{
+    public ConfigurationOverlayViewModel Overlay { get; } = overlay;
+
+    public bool Handled { get; set; }
 }

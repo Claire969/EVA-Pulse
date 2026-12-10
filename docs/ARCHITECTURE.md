@@ -1437,6 +1437,27 @@ MainViewModel (composition / binding facade)
   border). This is the r5.4.1 option (a) measured in isolation; a product version would still need: per-theme opt-in
   keys (schema 2), re-hosting on change, and a decision on which modules may use it given the composition cost.
 
+## Phase 6.5-r5.4.4 — Configuration Overlay
+
+- **Presentation / `IpConfig/ConfigurationOverlay.cs`**: `ConfigurationOverlayViewModel` (kind, base snapshot, target,
+  validation through `Ipv4Validator`, notices, changed rows, optional check state, Apply / Force Apply, stale / error /
+  success), `AddressAvailabilityChecker` (precheck with `ConflictRules.BeforeProbe` — no traffic — then ARP, ICMP and
+  TCP with bounded timeouts, progressive rows on the caller's context, cancellation), `OverlayPlacement` (pure).
+- **Core / `Ipv4/AddressAvailability.cs`**: row / status / summary types, classification rules, `ITcpReachabilityProbe`.
+  `AddressCheckOutcome.Ambiguous` added; `ConflictRules.AfterProbe` treats it as *unable to verify* (old editor path).
+- **Platform**: `TcpReachabilityProbe` (bound to the source address, `IP_UNICAST_IF`, linger 0, no data);
+  `ArpAddressConflictProbe` reads the IPv4 neighbour table (`GetIpNetTable`, read-only) before `SendARP` to qualify
+  cached and gateway-MAC (proxy) answers.
+- **App**: `ConfigurationOverlayWindow` + `ConfigurationOverlayHost` (one active overlay, owned window, placement from
+  the anchor's screen rect and the monitor work area in the anchor's DIPs, follow / hide / re-anchor / orphan close).
+  `IpInstanceView` answers `OverlayRequested` only when visible (`Handled`), and re-anchors on visibility / load.
+- **Write path unchanged**: `IpInstanceViewModel.ApplyChangeAsync` (gate, instance-adapter match, reconfiguration
+  pause, previous configuration, log) and the elevated helper (fingerprint, allowlisted netsh, rollback, read-back).
+  The overlay re-reads the interface before writing and refuses on a changed fingerprint or a missing interface.
+- **Limits**: placement uses the anchor's DPI (a window spanning two monitors of different DPI may be off by the scale
+  difference until the next move); SendARP may still answer from a neighbour entry created between the table read and
+  the request; TCP "unreachable" on-link means the address did not resolve; port numbers do not identify services.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

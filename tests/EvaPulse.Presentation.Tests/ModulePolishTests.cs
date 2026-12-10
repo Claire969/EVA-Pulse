@@ -70,12 +70,14 @@ public sealed class ModulePolishTests
         vm.PresentationMode = ModulePresentationMode.Simple;
         Assert.Empty(world.Writer.Requests);
 
-        vm.ApplyCommand.Execute(null); // Simple's "Review & apply…" is the existing Apply
-        Assert.NotNull(editor);
-        Assert.True(editor.IsReviewing);
-        Assert.Equal(Eth, editor.TargetGuid);
-        editor.CloseCommand.Execute(null);
+        vm.ApplyCommand.Execute(null); // Simple's "Review & apply…" is the existing Apply → r5.4.4: the Configuration Overlay
+        Assert.Null(editor); // no review dialog any more
+        Assert.NotNull(vm.Overlay);
+        Assert.Equal(Eth, vm.Overlay.AdapterId);
+        Assert.Contains(vm.Overlay.Changes, c => c.Field == "IPv4 address" && c.After == "192.168.77.80");
+        vm.Overlay.CancelCommand.Execute(null);
         Assert.Empty(world.Writer.Requests); // nothing written without confirmation
+        Assert.Equal("192.168.77.80", vm.AddressText); // the draft is kept
     }
 
     [Fact]

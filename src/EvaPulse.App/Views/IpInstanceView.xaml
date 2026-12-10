@@ -203,6 +203,11 @@
                                     <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                                     <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextBrush}" />
                                 </DataTrigger>
+                                <!-- r5.4.4: a DHCP change is pending in the overlay — the switch still shows the actual mode -->
+                                <DataTrigger Binding="{Binding IsDhcpPending}" Value="True">
+                                    <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+                                    <Setter TargetName="Pill" Property="BorderThickness" Value="1.5" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsDhcpKnown}" Value="False">
                                     <Setter TargetName="Pill" Property="Opacity" Value="0.5" />
                                 </DataTrigger>

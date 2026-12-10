@@ -204,7 +204,7 @@ public sealed class ArpAddressConflictProbe : IAddressConflictProbe
     {
         if (result == NativeMethods.ErrorSuccess && length > 0)
         {
-            var text = string.Join('-', mac.Take((int)Math.Min(length, (uint)mac.Length)).Select(b => b.ToString("X2", System.Globalization.CultureInfo.InvariantCulture)));
+            var text = MacText(mac, length);
             return new AddressCheck(AddressCheckOutcome.InUse, $"{candidate} answered (MAC {text}): the address is in use on this link.");
         }
 
@@ -231,6 +231,11 @@ public sealed class ArpAddressConflictProbe : IAddressConflictProbe
             return new AddressCheck(AddressCheckOutcome.NotChecked, $"Not checked: {candidate} is not on the interface's current subnet ({source}).");
         }
 
+        // r5.4.4: what the neighbour cache already held (read-only), to qualify the answer below
+        var neighbours = NeighbourCache.Read(current.InterfaceIndex);
+        var cachedBefore = neighbours.TryGetValue(candidate, out var cached) ? cached : null;
+        var gatewayMac = current.Gateway is { } gateway && !gateway.Equals(candidate) && neighbours.TryGetValue(gateway, out var g) ? g : null;
+
         var mac = new byte[8];
         uint length = (uint)mac.Length;
         var result = NativeMethods.SendARP(
@@ -238,6 +243,83 @@ public sealed class ArpAddressConflictProbe : IAddressConflictProbe
             BitConverter.ToUInt32(source.Address.GetAddressBytes(), 0),
             mac,
             ref length);
-        return Interpret(result, mac, length, candidate);
+        return Qualify(Interpret(result, mac, length, candidate), MacText(mac, length), cachedBefore, gatewayMac, candidate);
+    }
+
+    internal static string MacText(byte[] mac, uint length) =>
+        string.Join('-', mac.Take((int)Math.Min(length, (uint)mac.Length)).Select(b => b.ToString("X2", System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <summary>
+    /// r5.4.4: an ARP "answer" is only evidence when it is not the gateway's MAC (proxy ARP) and the address was not
+    /// already in Windows' neighbour cache (SendARP may answer from the cache without a fresh reply). Pure, unit-tested.
+    /// </summary>
+    internal static AddressCheck Qualify(AddressCheck check, string mac, string? cachedBefore, string? gatewayMac, IPAddress candidate)
+    {
+        if (check.Outcome != AddressCheckOutcome.InUse)
+        {
+            return check;
+        }
+
+        if (gatewayMac is not null && string.Equals(mac, gatewayMac, StringComparison.OrdinalIgnoreCase))
+        {
+            return new AddressCheck(AddressCheckOutcome.Ambiguous, $"{candidate} answered with the gateway's MAC ({mac}): proxy ARP, not proof of a device.");
+        }
+
+        return cachedBefore is not null
+            ? new AddressCheck(AddressCheckOutcome.Ambiguous, $"{candidate} was already in Windows' neighbour cache (MAC {mac}): seen recently, may be stale.")
+            : check;
+    }
+}
+
+/// <summary>r5.4.4: read-only view of the IPv4 neighbour cache of one interface (address → MAC text).</summary>
+internal static class NeighbourCache
+{
+    private const int RowSize = 24; // MIB_IPNETROW: index, physLen, phys[8], addr, type
+
+    public static Dictionary<IPAddress, string> Read(int? interfaceIndex)
+    {
+        var result = new Dictionary<IPAddress, string>();
+        if (interfaceIndex is not { } index)
+        {
+            return result;
+        }
+
+        var size = 0;
+        if (NativeMethods.GetIpNetTable(IntPtr.Zero, ref size, false) != NativeMethods.ErrorInsufficientBuffer || size <= 0)
+        {
+            return result;
+        }
+
+        var buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal(size);
+        try
+        {
+            if (NativeMethods.GetIpNetTable(buffer, ref size, false) != NativeMethods.ErrorSuccess)
+            {
+                return result;
+            }
+
+            var count = System.Runtime.InteropServices.Marshal.ReadInt32(buffer);
+            for (var i = 0; i < count; i++)
+            {
+                var row = buffer + 4 + (i * RowSize);
+                var type = System.Runtime.InteropServices.Marshal.ReadInt32(row, 20);
+                var length = System.Runtime.InteropServices.Marshal.ReadInt32(row, 4);
+                if (System.Runtime.InteropServices.Marshal.ReadInt32(row) != index || type is not (3 or 4) || length is <= 0 or > 8)
+                {
+                    continue; // other interface, invalid entry, or no MAC
+                }
+
+                var mac = new byte[8];
+                System.Runtime.InteropServices.Marshal.Copy(row + 8, mac, 0, 8);
+                var address = new IPAddress(BitConverter.GetBytes(System.Runtime.InteropServices.Marshal.ReadInt32(row, 16)));
+                result[address] = ArpAddressConflictProbe.MacText(mac, (uint)length);
+            }
+        }
+        finally
+        {
+            System.Runtime.InteropServices.Marshal.FreeHGlobal(buffer);
+        }
+
+        return result;
     }
 }

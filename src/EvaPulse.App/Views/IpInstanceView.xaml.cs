@@ -18,6 +18,25 @@ public partial class IpInstanceView : UserControl
         InitializeComponent();
         WidgetMetricsProbe.Attach(this); // Phase 6.3.1: content-aware zone minimums and Auto Fit
         DataContextChanged += OnDataContextChanged;
+        IsVisibleChanged += (_, _) => FollowOverlay(); // r5.4.4: dock / detach / shown again: the open overlay follows
+        Loaded += (_, _) => FollowOverlay();
+    }
+
+    /// <summary>r5.4.4: the visible view of the instance shows its Configuration Overlay anchored to itself.</summary>
+    private void OnOverlayRequested(object? sender, OverlayRequestEventArgs e)
+    {
+        if (!e.Handled && IsVisible && EvaPulse.App.ConfigurationOverlayHost.Show(this, e.Overlay))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void FollowOverlay()
+    {
+        if (IsVisible && _viewModel?.Overlay is { } overlay)
+        {
+            EvaPulse.App.ConfigurationOverlayHost.Reanchor(this, overlay);
+        }
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -27,6 +46,7 @@ public partial class IpInstanceView : UserControl
             _viewModel.FocusLastOctetRequested -= OnFocusLastOctet;
             _viewModel.AttentionRequested -= OnAttention;
             _viewModel.CopyRequested -= OnCopyRequested;
+            _viewModel.OverlayRequested -= OnOverlayRequested;
         }
 
         _viewModel = e.NewValue as IpInstanceViewModel;
@@ -35,6 +55,7 @@ public partial class IpInstanceView : UserControl
             _viewModel.FocusLastOctetRequested += OnFocusLastOctet;
             _viewModel.AttentionRequested += OnAttention;
             _viewModel.CopyRequested += OnCopyRequested;
+            _viewModel.OverlayRequested += OnOverlayRequested;
         }
     }
 

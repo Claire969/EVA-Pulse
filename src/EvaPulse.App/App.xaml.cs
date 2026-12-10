@@ -106,6 +106,7 @@ public partial class App : Application
             Ipv4Reader = ipv4Reader,
             Ipv4Writer = ipv4Writer,
             AddressProbe = new EvaPulse.Platform.Windows.Ipv4.ArpAddressConflictProbe(ipv4Reader),
+            TcpProbe = new EvaPulse.Platform.Windows.Ipv4.TcpReachabilityProbe(), // r5.4.4: explicit overlay Check only
             Dhcp = new EvaPulse.Platform.Windows.Ipv4.DhcpLeaseControl(ipv4Reader, new EvaPulse.Platform.Windows.Ipv4.DhcpLeaseNative(), ipv4Writer),
             DnsFlusher = new EvaPulse.Platform.Windows.Ipv4.DnsCacheFlusher(),
             InstanceIcmp = _instanceIcmp, // Phase 6.4: the one ICMP transport of Pulse Core (Classic Gateway / Internet too)

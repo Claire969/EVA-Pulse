@@ -14,7 +14,7 @@ public sealed class DhcpSwitchTests
     private const string Eth = Adapters.EthernetId;
 
     [Fact]
-    public async Task Dhcp_on_reviews_a_fixed_ip_that_keeps_what_dhcp_gave()
+    public async Task Dhcp_on_opens_the_overlay_on_a_fixed_ip_that_keeps_what_dhcp_gave()
     {
         var world = new IpWorld();
         world.Reader.Set(Eth, Snap4.Dhcp(Eth));
@@ -23,25 +23,29 @@ public sealed class DhcpSwitchTests
         Assert.True(vm.IsDhcp);
         Assert.True(vm.ToggleDhcpCommand.CanExecute(null));
 
-        Ipv4EditViewModel? editor = null;
-        vm.EditorRequested += (_, e) => editor = e;
         vm.ToggleDhcpCommand.Execute(null);
 
-        Assert.NotNull(editor);
-        Assert.True(editor.IsReviewing);
-        var target = editor.Target!;
+        // r5.4.4 (authorized change): the concise Configuration Overlay replaces the review dialog
+        var overlay = vm.Overlay;
+        Assert.NotNull(overlay);
+        Assert.Equal(ConfigurationOverlayKind.Freeze, overlay.Kind);
+        Assert.True(vm.IsDhcpPending);
+        Assert.True(vm.IsDhcp); // the switch still shows the actual mode
+        var target = overlay.Target;
         Assert.Equal(Ipv4Mode.Static, target.AddressMode);
         Assert.Equal(IPAddress.Parse("192.168.77.37"), target.Address);
         Assert.Equal(24, target.PrefixLength);
         Assert.Equal(IPAddress.Parse("192.168.77.1"), target.Gateway);
         Assert.Equal(Ipv4Mode.Static, target.DnsMode);
         Assert.Equal(new[] { IPAddress.Parse("192.168.77.1"), IPAddress.Parse("1.1.1.1") }, target.DnsServers);
-        editor.CloseCommand.Execute(null);
-        Assert.Empty(world.Writer.Requests); // nothing written without confirmation
+        overlay.CancelCommand.Execute(null);
+        Assert.Null(vm.Overlay);
+        Assert.False(vm.IsDhcpPending);
+        Assert.Empty(world.Writer.Requests); // nothing written without an explicit apply
     }
 
     [Fact]
-    public async Task Fixed_ip_reviews_the_return_to_dhcp()
+    public async Task Fixed_ip_opens_the_return_to_dhcp_overlay()
     {
         var world = new IpWorld();
         world.Reader.Set(Eth, Snap4.Dhcp(Eth) with { AddressMode = Ipv4Mode.Static, DnsMode = Ipv4Mode.Static, DhcpServer = null });
@@ -50,13 +54,12 @@ public sealed class DhcpSwitchTests
         Assert.False(vm.IsDhcp);
         Assert.True(vm.IsDhcpKnown);
 
-        Ipv4EditViewModel? editor = null;
-        vm.EditorRequested += (_, e) => editor = e;
         vm.ToggleDhcpCommand.Execute(null);
 
-        Assert.NotNull(editor);
-        Assert.Equal(Ipv4EditorKind.ReturnToDhcp, editor.Kind);
-        Assert.True(editor.AddressAutomatic);
+        Assert.NotNull(vm.Overlay);
+        Assert.Equal(ConfigurationOverlayKind.ReturnToDhcp, vm.Overlay.Kind);
+        Assert.Equal(Ipv4Mode.Automatic, vm.Overlay.Target.AddressMode);
+        Assert.Equal(Ipv4Mode.Automatic, vm.Overlay.Target.DnsMode);
         Assert.Empty(world.Writer.Requests);
     }
 
@@ -72,6 +75,7 @@ public sealed class DhcpSwitchTests
         vm.EditorRequested += (_, e) => editor = e;
         vm.ToggleDhcpCommand.Execute(null);
 
+        Assert.Null(vm.Overlay); // no usable lease: no overlay that would freeze it
         Assert.NotNull(editor);
         Assert.False(editor.IsReviewing); // stays on the draft: the address must be entered
         Assert.Null(editor.Target?.Address);

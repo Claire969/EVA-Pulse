@@ -190,6 +190,11 @@ public static class ConflictRules
             return new ConflictVerdict(ConflictOutcome.InUse, arp.Message + " The change is blocked.");
         }
 
+        if (arp?.Outcome == AddressCheckOutcome.Ambiguous)
+        {
+            return new ConflictVerdict(ConflictOutcome.UnableToVerify, "Unable to verify: " + arp.Message);
+        }
+
         if (icmpReplied == true)
         {
             return new ConflictVerdict(ConflictOutcome.InUse, $"{candidate} answered a ping on this link: the address is in use. The change is blocked.");

@@ -370,51 +370,59 @@ public sealed class IpInstanceWriteTests
     private const string Eth = Adapters.EthernetId;
     private const string Wifi = Adapters.WifiId;
 
+    // r5.4.4 (authorized behaviour change): Apply opens the Configuration Overlay; the address check is optional
+    // (Check), a positive or unverifiable result keeps only an explicit Force Apply, a local duplicate still blocks.
+
     [Fact]
-    public async Task Apply_opens_the_review_and_nothing_is_written_without_confirmation()
+    public async Task Apply_opens_the_overlay_and_nothing_is_written_without_confirmation()
     {
         var world = new IpWorld();
         world.Reader.Set(Eth, Snap4.Dhcp(Eth));
         var vm = world.Create(Eth);
         await world.Pump(vm, () => vm.CanWrite);
-        Ipv4EditViewModel? editor = null;
-        vm.EditorRequested += (_, e) => editor = e;
 
         vm.AddressText = "192.168.77.80";
         vm.ApplyCommand.Execute(null);
 
-        Assert.NotNull(editor);
-        Assert.True(editor.IsReviewing);
-        Assert.Equal(Eth, editor.TargetGuid);
-        editor.CloseCommand.Execute(null); // cancel
+        var overlay = vm.Overlay;
+        Assert.NotNull(overlay);
+        Assert.Equal(ConfigurationOverlayKind.Change, overlay.Kind);
+        Assert.Equal(Eth, overlay.AdapterId);
+        Assert.False(overlay.ApplyCommand.CanExecute(null)); // a new address: no green Apply before a clear check
+        overlay.CancelCommand.Execute(null);
         Assert.Empty(world.Writer.Requests);
+        Assert.Equal(0, world.PingCalls); // the check is optional: nothing was sent
     }
 
     [Fact]
-    public async Task Positive_conflict_blocks_and_unverifiable_needs_confirmation()
+    public async Task Positive_conflict_keeps_only_force_and_unverifiable_is_inconclusive()
     {
         var world = new IpWorld();
         world.Reader.Set(Eth, Snap4.Dhcp(Eth));
         var vm = world.Create(Eth);
         await world.Pump(vm, () => vm.CanWrite);
-        Ipv4EditViewModel? editor = null;
-        vm.EditorRequested += (_, e) => editor = e;
 
         world.PingReplies = true; // the candidate answers on the link
         vm.AddressText = "192.168.77.80";
         vm.ApplyCommand.Execute(null);
-        await WaitFor(() => editor?.Conflict is not null);
-        Assert.Equal(ConflictOutcome.InUse, editor!.Conflict!.Outcome);
-        Assert.False(editor.ApplyCommand.CanExecute(null));
+        var overlay = vm.Overlay!;
+        await overlay.CheckCommand.ExecuteAsync();
+        Assert.Equal(AvailabilitySummary.ConflictEvidence, overlay.Summary);
+        Assert.False(overlay.ApplyCommand.CanExecute(null));
+        Assert.True(overlay.ShowsForce);
+        Assert.True(overlay.ForceApplyCommand.CanExecute(null));
+        overlay.CancelCommand.Execute(null);
 
         vm.AddressText = "172.31.0.5"; // off-link: cannot be verified from this interface
         vm.GatewayText = string.Empty;
         vm.ApplyCommand.Execute(null);
-        await WaitFor(() => editor?.Conflict?.Outcome == ConflictOutcome.UnableToVerify);
-        editor!.RouteAck = true;
-        Assert.False(editor.ApplyCommand.CanExecute(null));
-        editor.ConflictAck = true;
-        Assert.True(editor.ApplyCommand.CanExecute(null));
+        overlay = vm.Overlay!;
+        var pings = world.PingCalls;
+        await overlay.CheckCommand.ExecuteAsync();
+        Assert.Equal(AvailabilitySummary.Inconclusive, overlay.Summary);
+        Assert.Equal(pings, world.PingCalls); // nothing sent through a router or another interface
+        Assert.False(overlay.ApplyCommand.CanExecute(null));
+        Assert.True(overlay.ForceApplyCommand.CanExecute(null));
     }
 
     [Fact]
@@ -425,14 +433,16 @@ public sealed class IpInstanceWriteTests
         world.Reader.Set(Eth, Snap4.Dhcp(Eth));
         var vm = world.Create(Eth);
         await world.Pump(vm, () => vm.CanWrite);
-        Ipv4EditViewModel? editor = null;
-        vm.EditorRequested += (_, e) => editor = e;
 
         vm.AddressText = "192.168.77.80";
         vm.ApplyCommand.Execute(null);
-        await WaitFor(() => editor?.Conflict is not null);
+        var overlay = vm.Overlay!;
 
-        Assert.Equal(ConflictOutcome.LocalDuplicate, editor!.Conflict!.Outcome);
+        Assert.True(overlay.IsBlocked);
+        Assert.False(overlay.ForceApplyCommand.CanExecute(null)); // cannot be forced
+        Assert.False(overlay.ApplyCommand.CanExecute(null));
+        Assert.False(overlay.CheckCommand.CanExecute(null));
+        Assert.Contains(overlay.Notices, n => n.IsError);
         Assert.Equal(0, world.PingCalls); // decided locally, nothing sent
     }
 
