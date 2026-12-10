@@ -20,8 +20,11 @@ public enum PulsatorSlotState
     /// <summary>This Pulsator is paused (its consumers only; other consumers of shared streams continue).</summary>
     Paused,
 
-    /// <summary>No target: automatic target unknown (no gateway) or upstream discovery not available yet.</summary>
+    /// <summary>No target: automatic target unknown (no gateway), nothing discovered, name not resolved…</summary>
     Unavailable,
+
+    /// <summary>6.5-m2: resolving a host name or discovering the upstream hop (nothing measured yet, never a loss).</summary>
+    Discovering,
 
     /// <summary>The route leaves through another interface, or no route: nothing sent, nothing counted.</summary>
     RouteRefused,
@@ -40,6 +43,13 @@ public sealed class PulsatorSlotViewModel : ObservableObject
     private PulsatorSlotState _state = PulsatorSlotState.Stopped;
     private string _stateText = "Stopped";
     private string? _effectiveTarget;
+    private PulsatorTarget? _target;
+    private readonly PulsatorAlertTracker _alerts = new();
+
+    // m2 alert editor fields
+    private bool _editAlerts;
+    private string _editLatency = string.Empty;
+    private string _editFailures = string.Empty;
     private Core.Statistics.StatisticsSnapshot? _stats;
     private bool _isEditing;
 
@@ -61,6 +71,7 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         ApplyEditCommand = new RelayCommand(() => ApplyEdit());
         CancelEditCommand = new RelayCommand(() => IsEditing = false);
         RestoreDefaultCommand = new RelayCommand(RestoreDefault);
+        AcknowledgeCommand = new RelayCommand(Acknowledge, () => _alerts.Level != PulsatorAlertLevel.None || _alerts.Recovered);
     }
 
     public PulsatorSlotKind Kind => _config.Kind;
@@ -75,8 +86,8 @@ public sealed class PulsatorSlotViewModel : ObservableObject
     public string Method => _config.Protocol == ProbeProtocol.Dns ? $"DNS check · query {_config.DnsQueryName}" : "ICMP ping";
 
     public string TargetText => _effectiveTarget is { } target
-        ? target + (_config.IsAutomaticTarget ? " (auto)" : string.Empty)
-        : _config.Kind == PulsatorSlotKind.Upstream && _config.IsAutomaticTarget ? "manual target required" : "—";
+        ? target + (_target?.Note is { Length: > 0 } note && note != "manual" ? $" ({note})" : string.Empty)
+        : _target?.Note ?? "—";
 
     public string CadenceText
     {
@@ -100,11 +111,109 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         ? ProbeText.Result(latest.Outcome, latest.RoundTripTime)
         : "—";
 
+    /// <summary>
+    /// 6.5-m2: the current RTT — the latest sample when it is recent (≤ 3 cadences, at least 5 s) and the probe runs;
+    /// "lost" when the latest measured attempt failed; "—" otherwise (never a stale value shown as current).
+    /// </summary>
+    public string CurrentText
+    {
+        get
+        {
+            if (_state != PulsatorSlotState.Running || _stats?.Latest is not { } latest)
+            {
+                return "—";
+            }
+
+            var limit = TimeSpan.FromTicks(Math.Max(_config.Interval.Ticks * 3, TimeSpan.FromSeconds(5).Ticks));
+            if (_owner.Services.Pulse.Clock.Elapsed - latest.SentAt > limit + _config.Timeout)
+            {
+                return "—";
+            }
+
+            return latest.Outcome.IsSuccess() && latest.RoundTripTime is { } rtt
+                ? string.Create(CultureInfo.InvariantCulture, $"{rtt.TotalMilliseconds:0} ms")
+                : latest.Outcome == ProbeOutcome.LocalError ? "—" : "lost";
+        }
+    }
+
+    /// <summary>6.5-m2: received / sent network attempts over the last 60 s and since Play (local errors apart).</summary>
+    public string CountsText
+    {
+        get
+        {
+            static string Of(Core.Statistics.ProbeStatistics? p) => p is null || p.NetworkAttempts == 0
+                ? "0 / 0"
+                : string.Create(CultureInfo.InvariantCulture, $"{p.NetworkAttempts - (p.Failed - p.LocalErrors)} / {p.NetworkAttempts}");
+            return $"received / sent: {Of(_stats?.Rolling)} (60 s) · {Of(_stats?.Session)} (since Play)";
+        }
+    }
+
+    /// <summary>6.5-m2: health for the lights (m3): inactive, healthy, degraded (alert / threshold), failed (latest measured attempt).</summary>
+    public PulsatorHealth Health
+    {
+        get
+        {
+            if (_state != PulsatorSlotState.Running || _stats?.Latest is not { } latest || CurrentText == "—")
+            {
+                return PulsatorHealth.Inactive;
+            }
+
+            if (_alerts.Level == PulsatorAlertLevel.Failing || !latest.Outcome.IsSuccess())
+            {
+                return PulsatorHealth.Failed;
+            }
+
+            return _alerts.Level == PulsatorAlertLevel.Degraded
+                   || (_config.Alerts.LatencyThresholdMs is { } limit && latest.RoundTripTime?.TotalMilliseconds >= limit)
+                ? PulsatorHealth.Degraded
+                : PulsatorHealth.Healthy;
+        }
+    }
+
     public string MinAvgMax => _stats?.Rolling.Latency is { } l
         ? string.Create(CultureInfo.InvariantCulture, $"{l.MinimumMs:0.0} / {l.AverageMs:0.0} / {l.MaximumMs:0.0} ms")
         : "—";
 
-    public string Jitter => _stats?.Rolling.Latency?.JitterMs is { } j ? string.Create(CultureInfo.InvariantCulture, $"{j:0.0} ms") : "—";
+    /// <summary>
+    /// Jitter: mean |RTT(n) − RTT(n−1)| over consecutive answered samples of the last 60 s, in ms; shown from
+    /// <see cref="MinimumJitterPairs"/> pairs (3 answers) — fewer is "—", never a fabricated 0.
+    /// </summary>
+    public string Jitter => _stats?.Rolling.Latency is { JitterMs: { } j, JitterPairCount: >= MinimumJitterPairs }
+        ? string.Create(CultureInfo.InvariantCulture, $"{j:0.0} ms")
+        : "—";
+
+    public const int MinimumJitterPairs = 2;
+
+    // ----- m2 alerts ------------------------------------------------------------------------------------------------
+
+    public PulsatorAlertLevel AlertLevel => _alerts.Level;
+
+    public bool AlertAcknowledged => _alerts.Acknowledged;
+
+    public bool AlertRecovered => _alerts.Recovered;
+
+    public bool HasAlert => _alerts.Level != PulsatorAlertLevel.None || _alerts.Recovered;
+
+    public string AlertText => _alerts.Text(_config.Alerts);
+
+    public RelayCommand AcknowledgeCommand { get; }
+
+    private void Acknowledge()
+    {
+        _alerts.Acknowledge();
+        Raise();
+    }
+
+    /// <summary>Alert tracker (tests).</summary>
+    internal PulsatorAlertTracker Alerts => _alerts;
+
+    public bool EditAlerts { get => _editAlerts; set => SetProperty(ref _editAlerts, value); }
+
+    /// <summary>Latency threshold in ms; empty = latency not alerted.</summary>
+    public string EditLatency { get => _editLatency; set => SetProperty(ref _editLatency, value ?? string.Empty); }
+
+    /// <summary>Consecutive measured failures that raise the alarm (default 3).</summary>
+    public string EditFailures { get => _editFailures; set => SetProperty(ref _editFailures, value ?? string.Empty); }
 
     /// <summary>Loss with its denominator and period: no answer among network attempts (local errors apart).</summary>
     public string RollingLoss => LossText(_stats?.Rolling, _stats is { } s ? $"last {s.RollingWindow.TotalSeconds:0} s" : "last 60 s");
@@ -181,6 +290,9 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         EditQuery = _config.DnsQueryName;
         EditTimeout = ((int)_config.Timeout.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
         EditInterval = ((int)_config.Interval.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+        EditAlerts = _config.Alerts.Enabled;
+        EditLatency = _config.Alerts.LatencyThresholdMs?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        EditFailures = _config.Alerts.ConsecutiveFailures.ToString(CultureInfo.InvariantCulture);
         EditError = null;
         IsEditing = true;
     }
@@ -195,8 +307,27 @@ public sealed class PulsatorSlotViewModel : ObservableObject
             return false;
         }
 
+        int? latency = null;
+        if (!string.IsNullOrWhiteSpace(EditLatency))
+        {
+            if (!int.TryParse(EditLatency, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ms))
+            {
+                EditError = "The latency threshold is a whole number of milliseconds (or empty).";
+                return false;
+            }
+
+            latency = ms;
+        }
+
+        if (!int.TryParse(string.IsNullOrWhiteSpace(EditFailures) ? "3" : EditFailures, NumberStyles.Integer, CultureInfo.InvariantCulture, out var failures))
+        {
+            EditError = "The failure count is a whole number.";
+            return false;
+        }
+
         var next = _config with
         {
+            Alerts = _config.Alerts with { Enabled = EditAlerts, LatencyThresholdMs = latency, ConsecutiveFailures = failures },
             Label = EditLabel.Trim(),
             Target = string.IsNullOrWhiteSpace(EditTarget) ? null : EditTarget.Trim(),
             Protocol = EditDns ? ProbeProtocol.Dns : ProbeProtocol.IcmpEcho,
@@ -235,32 +366,16 @@ public sealed class PulsatorSlotViewModel : ObservableObject
 
     // ----- Lease and readings (driven by the Pulsator's tick) -------------------------------------------------------
 
-    /// <summary>The automatic or manual target for the current interface context; null when unknown.</summary>
-    internal string? ResolveTarget(Core.Ipv4.Ipv4Snapshot? snapshot)
-    {
-        if (_config.Target is { } manual)
-        {
-            return manual;
-        }
-
-        return _config.Kind switch
-        {
-            PulsatorSlotKind.Gateway => _config.Protocol == ProbeProtocol.Dns
-                ? snapshot?.DnsServers.FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString()
-                : snapshot?.Gateway?.ToString(),
-            PulsatorSlotKind.Internet => PulsatorSlotConfig.DefaultInternetTarget,
-            _ => null, // upstream route discovery: 6.5-m2
-        };
-    }
-
     /// <summary>
-    /// Keeps the lease in step with the Pulsator: running + address + target → subscribed (updated when anything
-    /// changes; a different measurement is a new series); otherwise released (nothing sent, no fabricated loss).
+    /// Keeps the lease in step with the Pulsator: running + address + known target → subscribed (updated when anything
+    /// changes; a different measurement is a new series); otherwise released (nothing sent, no fabricated loss). m2: the
+    /// target comes from <see cref="PulsatorTargets"/> (route gateway, resolved name, discovered hop).
     /// </summary>
-    internal void Sync(bool running, bool paused, string adapterId, string adapterName, IPAddress? source, Core.Ipv4.Ipv4Snapshot? snapshot)
+    internal void Sync(bool running, bool paused, string adapterId, string adapterName, IPAddress? source, PulsatorTarget resolved)
     {
-        var target = running ? ResolveTarget(snapshot) : null;
-        _effectiveTarget = ResolveTarget(snapshot);
+        _target = resolved;
+        _effectiveTarget = resolved.Address;
+        var target = running ? resolved.Address : null;
         var transport = _config.Protocol == ProbeProtocol.Dns ? _owner.Services.Dns : _owner.Services.Icmp;
         if (!running)
         {
@@ -270,9 +385,14 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         else if (target is null)
         {
             Release();
-            SetState(PulsatorSlotState.Unavailable, _config.Kind == PulsatorSlotKind.Upstream
-                ? "Unavailable — upstream route discovery arrives in 6.5-m2; set a manual target to monitor it"
-                : "Unavailable — no gateway on this interface (set a manual target)");
+            if (resolved.Status is PulsatorTargetStatus.Resolving or PulsatorTargetStatus.Discovering)
+            {
+                SetState(PulsatorSlotState.Discovering, char.ToUpperInvariant(resolved.Note[0]) + resolved.Note[1..]);
+            }
+            else
+            {
+                SetState(PulsatorSlotState.Unavailable, "Unavailable — " + resolved.Note);
+            }
         }
         else if (source is null)
         {
@@ -333,6 +453,23 @@ public sealed class PulsatorSlotViewModel : ObservableObject
             Series.Append(read.ContextId, read.Samples); // a new measurement or context starts a new chart segment
         }
 
+        // m2 alerts: a new measurement / context restarts counting; only measured samples of a running probe count
+        if (read.NewMeasurement || read.NewContext || paused)
+        {
+            _alerts.Reset();
+        }
+
+        if (!paused)
+        {
+            foreach (var sample in read.Samples)
+            {
+                if (_alerts.Observe(sample, _config.Alerts) is { } transition)
+                {
+                    _owner.RaiseAlert(this, transition);
+                }
+            }
+        }
+
         _stats = _consumer.Statistics();
         var state = _consumer.State;
         (PulsatorSlotState kind, string text) next = state switch
@@ -352,6 +489,10 @@ public sealed class PulsatorSlotViewModel : ObservableObject
     {
         _state = state;
         _stateText = text;
+        if (state is not (PulsatorSlotState.Running or PulsatorSlotState.Waiting))
+        {
+            _alerts.Reset(); // stopped / paused / unavailable / discovering / route refused: no alert, no recovery claim
+        }
     }
 
     /// <summary>Releases the lease (Stop, interface lost, close). The chart keeps what it has; the next Play starts a new segment.</summary>
@@ -363,5 +504,24 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         }
     }
 
-    private void Raise() => OnPropertyChanged(string.Empty);
+    private void Raise()
+    {
+        OnPropertyChanged(string.Empty);
+        AcknowledgeCommand?.RaiseCanExecuteChanged();
+    }
+}
+
+/// <summary>6.5-m2: health of one probe for the lights (text and tooltip always say it too; colour never alone).</summary>
+public enum PulsatorHealth
+{
+    /// <summary>Stopped, paused, unavailable, discovering, waiting, or no recent sample (grey).</summary>
+    Inactive,
+
+    Healthy,
+
+    /// <summary>Answers at or above the latency threshold, or a degradation alarm.</summary>
+    Degraded,
+
+    /// <summary>The latest measured attempt failed, or a failure alarm.</summary>
+    Failed,
 }

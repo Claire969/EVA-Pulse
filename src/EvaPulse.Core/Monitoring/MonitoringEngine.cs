@@ -168,7 +168,7 @@ public sealed class MonitoringEngine : IAsyncDisposable
                     var interval = kind == ProbeKind.Dns ? settings.DnsInterval : settings.IcmpInterval;
                     session.Runners[kind] = new ProbeRunner(
                         _core, _probes[kind], kind, interval, settings.ProbeTimeout, settings.StatisticsWindow,
-                        _clock, e => Raise([e]));
+                        _clock, e => Raise([e]), explicitAdapter: settings.SelectedAdapterId is not null);
                 }
             }
 

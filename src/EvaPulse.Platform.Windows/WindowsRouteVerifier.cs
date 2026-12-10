@@ -30,6 +30,7 @@ public sealed class WindowsRouteVerifier : IRouteVerifier
     private const int SockaddrInetSize = 28;
     private const int ForwardRowSize = 128; // MIB_IPFORWARD_ROW2 is 104 bytes; headroom
     private const int ForwardRowInterfaceIndexOffset = 8; // after NET_LUID
+    private const int ForwardRowNextHopOffset = 44; // LUID 8 + index 4 + IP_ADDRESS_PREFIX (SOCKADDR_INET 28 + length, padded to 32)
     private const ushort AfInet = 2;
     private const ushort AfInet6 = 23;
 
@@ -80,9 +81,12 @@ public sealed class WindowsRouteVerifier : IRouteVerifier
             }
 
             var actual = Marshal.ReadInt32(row, ForwardRowInterfaceIndexOffset);
+            var nextHop = new byte[SockaddrInetSize];
+            Marshal.Copy(row + ForwardRowNextHopOffset, nextHop, 0, SockaddrInetSize);
+            var hop = NextHopOf(nextHop);
             return actual == intended
-                ? new RouteCheck(RouteVerdict.Matched, intended, actual, "Windows' route for these requests names this interface (route check).")
-                : new RouteCheck(RouteVerdict.Mismatch, intended, actual, $"Windows would route these requests through interface #{actual}, not #{intended}.");
+                ? new RouteCheck(RouteVerdict.Matched, intended, actual, "Windows' route for these requests names this interface (route check).") { NextHop = hop }
+                : new RouteCheck(RouteVerdict.Mismatch, intended, actual, $"Windows would route these requests through interface #{actual}, not #{intended}.") { NextHop = hop };
         }
         finally
         {
@@ -91,6 +95,18 @@ public sealed class WindowsRouteVerifier : IRouteVerifier
             Marshal.FreeHGlobal(row);
             Marshal.FreeHGlobal(bestSource);
         }
+    }
+
+    /// <summary>6.5-m2: the route's IPv4 next hop from a SOCKADDR_INET; null when on-link (0.0.0.0) or not IPv4. Pure.</summary>
+    internal static IPAddress? NextHopOf(ReadOnlySpan<byte> sockaddr)
+    {
+        if (sockaddr.Length < 8 || BitConverter.ToUInt16(sockaddr) != AfInet)
+        {
+            return null;
+        }
+
+        var address = new IPAddress(sockaddr.Slice(4, 4));
+        return address.Equals(IPAddress.Any) ? null : address;
     }
 
     /// <summary>SOCKADDR_INET: SOCKADDR_IN (family, port, address) or SOCKADDR_IN6 (family, port, flow, address, scope).</summary>

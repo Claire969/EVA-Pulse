@@ -55,8 +55,13 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                     </Grid.RowDefinitions>
+                    <!-- m2: current RTT (recent sample only) and received / sent counts -->
+                    <TextBlock Grid.Row="5" Style="{StaticResource Small}" Margin="0,0,8,0" Text="Current" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" FontSize="11" Text="{Binding CurrentText}" Foreground="{DynamicResource TextBrush}"
+                               ToolTip="Latest sample when recent; — when unavailable or stale" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Small}" Text="{Binding CountsText}" TextWrapping="Wrap" />
                     <TextBlock Style="{StaticResource Small}" Margin="0,0,8,0" Text="Last" />
                     <TextBlock Grid.Column="1" FontSize="14" FontWeight="SemiBold" Text="{Binding LastText}" Foreground="{DynamicResource TextBrush}" />
                     <TextBlock Grid.Row="1" Style="{StaticResource Small}" Margin="0,0,8,0" Text="Min / avg / max" />
@@ -70,6 +75,14 @@
                 <TextBlock Style="{StaticResource Small}" Text="{Binding RouteText}"
                            Visibility="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
 
+                <!-- m2 alerts (opt-in): state line and explicit acknowledgement; shown in both views when there is one -->
+                <DockPanel Margin="0,4,0,0" Visibility="{Binding HasAlert, Converter={StaticResource VisibleWhen}}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ChromeButton}" Content="Acknowledge" Command="{Binding AcknowledgeCommand}"
+                            AutomationProperties.Name="Acknowledge the alert" />
+                    <TextBlock x:Name="AlertLine" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Text="{Binding AlertText}"
+                               TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" AutomationProperties.LiveSetting="Assertive" />
+                </DockPanel>
+
                 <!-- Editor (Advanced view; an open edit is kept while the Simple view is shown) -->
                 <Grid Style="{StaticResource AdvancedOnly}">
                 <Border Margin="0,6,0,0" Padding="8" BorderBrush="{DynamicResource PulseBorder}" BorderThickness="1" CornerRadius="5"
@@ -82,13 +95,14 @@
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                <RowDefinition /><RowDefinition /><RowDefinition />
                             </Grid.RowDefinitions>
                             <TextBlock Style="{StaticResource Small}" Margin="0,4,8,0" Text="Label" />
                             <TextBox Grid.Column="1" Margin="0,2" Text="{Binding EditLabel, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Probe label" />
-                            <TextBlock Grid.Row="1" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Target (IPv4)" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Target" />
                             <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2" Text="{Binding EditTarget, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTip="Empty = automatic (gateway of this interface; Internet: 1.1.1.1). For a DNS check: the resolver."
-                                     AutomationProperties.Name="Target address, empty for automatic" />
+                                     ToolTip="IPv4 address or host name; empty = automatic (gateway of Windows' route; upstream: discovered hop; Internet: 1.1.1.1). For a DNS check: the resolver."
+                                     AutomationProperties.Name="Target address or host name, empty for automatic" />
                             <TextBlock Grid.Row="2" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Protocol" />
                             <CheckBox Grid.Row="2" Grid.Column="1" Margin="0,4" IsChecked="{Binding EditDns}"
                                       Content="DNS check (a real DNS query to the target as resolver — not a ping)" Foreground="{DynamicResource TextBrush}" />
@@ -99,6 +113,16 @@
                             <TextBox Grid.Row="4" Grid.Column="1" Margin="0,2" Text="{Binding EditTimeout, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Timeout in milliseconds" />
                             <TextBlock Grid.Row="5" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Cadence (ms)" />
                             <TextBox Grid.Row="5" Grid.Column="1" Margin="0,2" Text="{Binding EditInterval, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Cadence in milliseconds" />
+                            <!-- m2 alerts (opt-in) -->
+                            <TextBlock Grid.Row="6" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Alerts" />
+                            <CheckBox Grid.Row="6" Grid.Column="1" Margin="0,4" IsChecked="{Binding EditAlerts}" Content="Alert on failures / high latency"
+                                      Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Grid.Row="7" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Latency ≥ (ms)" />
+                            <TextBox Grid.Row="7" Grid.Column="1" Margin="0,2" Text="{Binding EditLatency, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding EditAlerts}"
+                                     ToolTip="Empty: latency is not alerted" AutomationProperties.Name="Latency alert threshold in milliseconds" />
+                            <TextBlock Grid.Row="8" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Failures in a row" />
+                            <TextBox Grid.Row="8" Grid.Column="1" Margin="0,2" Text="{Binding EditFailures, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding EditAlerts}"
+                                     AutomationProperties.Name="Consecutive measured failures that raise the alarm" />
                         </Grid>
                         <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Text="{Binding EditError}"
                                    Visibility="{Binding EditError, Converter={StaticResource VisibleWhen}}" />
@@ -130,6 +154,9 @@
                         <MenuItem Header="_Play" Command="{Binding PlayCommand}" />
                         <MenuItem Header="P_ause" Command="{Binding PauseCommand}" />
                         <MenuItem Header="_Stop" Command="{Binding StopCommand}" />
+                        <Separator />
+                        <MenuItem Header="_Rediscover upstream hop" Command="{Binding RediscoverCommand}"
+                                  ToolTip="A new bounded route discovery towards the Internet target (while monitoring runs)" />
                     </ContextMenu>
                 </views:ModuleShellHeader.ModuleMenu>
             </views:ModuleShellHeader>

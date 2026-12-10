@@ -178,6 +178,12 @@ public sealed record RouteCheck(RouteVerdict Verdict, int? IntendedInterfaceInde
 {
     public static RouteCheck NotChecked { get; } = new(RouteVerdict.NotChecked, null, null, null);
 
+    /// <summary>
+    /// 6.5-m2: the next hop (gateway) of the route Windows selected, when the check found one; null for an on-link
+    /// destination or when unknown. This is Windows' own route selection among several gateways / metrics.
+    /// </summary>
+    public IPAddress? NextHop { get; init; }
+
     /// <summary>True for a mismatch or an unavailable route (constrained consumers get no sample).</summary>
     public bool Refuses => Verdict is RouteVerdict.Mismatch or RouteVerdict.Unavailable;
 }

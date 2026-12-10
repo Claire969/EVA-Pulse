@@ -13,8 +13,9 @@ public enum PulsatorSlotKind
     Gateway,
 
     /// <summary>
-    /// Amber: the first responding hop after the gateway towards the Internet target. Route discovery arrives in 6.5-m2;
-    /// until then it needs a manual target (Unavailable otherwise — never a fake loss). Never claimed to be the ISP.
+    /// Amber: the first usable hop that answers after the gateway towards the Internet target — found by bounded route
+    /// discovery (6.5-m2) while monitoring runs, or a manual target. An observed hop, never claimed to be the provider or
+    /// a physical neighbour; unavailable when nothing answers (never a fake loss).
     /// </summary>
     Upstream,
 
@@ -23,8 +24,9 @@ public enum PulsatorSlotKind
 }
 
 /// <summary>
-/// Phase 6.5 — configuration of one Pulsator probe. <see cref="Target"/> null means automatic (gateway: the interface's
-/// gateway, or its first DNS server for a DNS check; internet: 1.1.1.1; upstream: route discovery, m2).
+/// Phase 6.5 — configuration of one Pulsator probe. <see cref="Target"/> null means automatic (gateway: the gateway of
+/// Windows' route from this interface, or its first DNS server for a DNS check; internet: 1.1.1.1; upstream: the first
+/// hop observed after the gateway by bounded route discovery, m2).
 /// <see cref="ProbeProtocol.IcmpEcho"/> is a ping; <see cref="ProbeProtocol.Dns"/> is a genuine DNS query (service check)
 /// sent to the target as resolver — not a ping to a DNS server.
 /// </summary>
@@ -37,8 +39,17 @@ public sealed record PulsatorSlotConfig
 
     public required string Label { get; init; }
 
-    /// <summary>IPv4 address of the target (ping) or resolver (DNS check); null = automatic.</summary>
+    /// <summary>
+    /// IPv4 address or host name of the target (ping) or resolver (DNS check); null = automatic. m2: a host name is
+    /// resolved through the selected interface's own DNS server when monitoring starts or the context changes.
+    /// </summary>
     public string? Target { get; init; }
+
+    /// <summary>6.5-m2: alert settings of this probe (off by default).</summary>
+    public PulsatorAlertSettings Alerts { get; init; } = PulsatorAlertSettings.Off;
+
+    /// <summary>The manual target is a host name (needs resolution through the interface).</summary>
+    public bool IsHostNameTarget => Target is { } t && !IsIpv4(t);
 
     public ProbeProtocol Protocol { get; init; } = ProbeProtocol.IcmpEcho;
 
@@ -71,9 +82,14 @@ public sealed record PulsatorSlotConfig
             return "The label must have 1 to 40 characters.";
         }
 
-        if (Target is not null && !IsIpv4(Target))
+        if (Target is not null && !IsIpv4(Target) && !EvaPulse.Core.Pulse.ProbeTargetText.IsHostName(Target))
         {
-            return "The target must be an IPv4 address (host names arrive in a later milestone), or empty for automatic.";
+            return "The target must be an IPv4 address or a host name (no IPv6 in this version), or empty for automatic.";
+        }
+
+        if (Alerts.Validate() is { } alertError)
+        {
+            return alertError;
         }
 
         if (Protocol == ProbeProtocol.Dns && (string.IsNullOrWhiteSpace(DnsQueryName) || DnsQueryName.Length > 253 || DnsQueryName.Contains(' ', StringComparison.Ordinal)))
@@ -100,9 +116,7 @@ public sealed record PulsatorSlotConfig
         return null;
     }
 
-    internal static bool IsIpv4(string text) =>
-        IPAddress.TryParse(text.Trim(), out var address) && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
-                                                        && text.Trim().Count(c => c == '.') == 3;
+    internal static bool IsIpv4(string text) => EvaPulse.Core.Pulse.ProbeTargetText.IsIpv4(text);
 
     public JsonObject ToJson() => new()
     {
@@ -113,6 +127,7 @@ public sealed record PulsatorSlotConfig
         ["query"] = DnsQueryName,
         ["timeoutMs"] = (int)Timeout.TotalMilliseconds,
         ["intervalMs"] = (int)Interval.TotalMilliseconds,
+        ["alerts"] = Alerts.ToJson(),
     };
 
     /// <summary>Reads a saved slot; anything missing or invalid falls back to the slot's default (never throws).</summary>
@@ -136,6 +151,7 @@ public sealed record PulsatorSlotConfig
             DnsQueryName = Text(o, "query") is { Length: > 0 } query ? query.Trim() : DefaultQueryName,
             Timeout = Int(o, "timeoutMs") is { } t ? TimeSpan.FromMilliseconds(t) : fallback.Timeout,
             Interval = Int(o, "intervalMs") is { } i ? TimeSpan.FromMilliseconds(i) : DefaultInterval(kind, protocol),
+            Alerts = PulsatorAlertSettings.FromJson(o["alerts"]), // m2: absent in earlier saves → off
         };
         return candidate.Validate() is null ? candidate : fallback;
     }
