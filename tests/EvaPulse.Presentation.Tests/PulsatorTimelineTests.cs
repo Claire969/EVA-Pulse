@@ -263,7 +263,8 @@ public sealed class PulsatorTimelineTests : IAsyncLifetime
 
         var all = pulsator.Events.Between(TimeSpan.Zero, TimeSpan.MaxValue);
         Assert.Equal(3, all.Count(e => e.Kind == ChartEventKind.UserAction)); // start, pause, resume
-        Assert.Single(all, e => e.Kind == ChartEventKind.ContextChange);
+        // m3.1: the address change is now a typed configuration event from the interface observation (m3: generic context change)
+        Assert.Single(all, e => e.Kind == ChartEventKind.ConfigChange && e.Text == "IPv4 address changed");
         Assert.Equal(2, all.Count(e => e.Kind == ChartEventKind.Sleep));
         Assert.DoesNotContain(all, e => e.Kind is ChartEventKind.Failure or ChartEventKind.Recovery); // nothing failed
     }

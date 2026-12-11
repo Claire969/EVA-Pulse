@@ -179,6 +179,24 @@ public sealed class PulsatorSlotViewModel : ObservableObject
     }
 
     private bool _isDetailsOpen;
+    private bool _isPlotted = true;
+    private int _failRun;
+
+    /// <summary>
+    /// m3.1: this probe's curve is drawn on the Advanced timeline (presentation filter only — the probe keeps
+    /// monitoring, its samples, statistics, health, alerts and events are unchanged).
+    /// </summary>
+    public bool IsPlotted
+    {
+        get => _isPlotted;
+        set
+        {
+            if (SetProperty(ref _isPlotted, value))
+            {
+                _owner.RaisePlotted();
+            }
+        }
+    }
 
     /// <summary>m3 (Advanced): the row's details & settings disclosure is open (presentation only).</summary>
     public bool IsDetailsOpen { get => _isDetailsOpen; set => SetProperty(ref _isDetailsOpen, value); }
@@ -505,6 +523,7 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         {
             _alerts.Reset();
             _lastMeasuredOk = null; // a new series: no failure / recovery across it
+            _failRun = 0;
         }
 
         if (!paused)
@@ -515,12 +534,19 @@ public sealed class PulsatorSlotViewModel : ObservableObject
                 if (sample.Outcome is not (ProbeOutcome.Cancelled or ProbeOutcome.LocalError))
                 {
                     var ok = sample.Outcome.IsSuccess();
+                    var protocol = _config.Protocol == ProbeProtocol.Dns ? "DNS" : "ICMP";
+                    var evidence = _config.Protocol == ProbeProtocol.Dns ? "measured DNS query" : "measured ICMP echo";
                     if (_lastMeasuredOk is { } previous && previous != ok)
                     {
-                        _owner.RecordEvent(ok ? ChartEventKind.Recovery : ChartEventKind.Failure,
-                            ok ? $"{Label}: answering again" : $"{Label}: measured failure", sample.SentAt);
+                        _owner.RecordEvent(ok
+                            ? new ChartEvent(sample.SentAt, ChartEventKind.Recovery, $"{Label}: answering again", Label,
+                                string.Create(CultureInfo.InvariantCulture, $"after {_failRun} failed attempt{(_failRun == 1 ? string.Empty : "s")}"), evidence, _owner.AdapterName, protocol, _failRun)
+                            : new ChartEvent(sample.SentAt, ChartEventKind.Failure,
+                                _config.Protocol == ProbeProtocol.Dns ? $"{Label}: DNS query failed" : $"{Label}: no answer", Label,
+                                $"{_effectiveTarget} · {sample.Outcome}", evidence, _owner.AdapterName, protocol));
                     }
 
+                    _failRun = ok ? 0 : _failRun + 1;
                     _lastMeasuredOk = ok;
                 }
 
@@ -548,6 +574,12 @@ public sealed class PulsatorSlotViewModel : ObservableObject
 
     private void SetState(PulsatorSlotState state, string text)
     {
+        // m3.1: a running probe that can no longer run (no target, route elsewhere) is an event — not a loss
+        if (_state == PulsatorSlotState.Running && state is PulsatorSlotState.RouteRefused or PulsatorSlotState.Unavailable)
+        {
+            _owner.RecordEvent(new ChartEvent(_owner.Services.Pulse.Clock.Elapsed, ChartEventKind.ProbeUnavailable, $"{Label}: cannot run", Label, text, "probe state"));
+        }
+
         _state = state;
         _stateText = text;
         if (state is not (PulsatorSlotState.Running or PulsatorSlotState.Waiting))

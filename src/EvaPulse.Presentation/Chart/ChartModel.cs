@@ -54,6 +54,9 @@ public sealed class ChartSeries
 
     public int Count => _points.Count;
 
+    /// <summary>m3.1: send time of the oldest point kept (null when empty).</summary>
+    public TimeSpan? FirstTime => _points.Count > 0 ? _points[0].Time : null;
+
     /// <summary>Increases whenever points are added; the chart redraws only when it changes.</summary>
     public long Version { get; private set; }
 
@@ -139,7 +142,8 @@ public enum ChartMarkerKind
 /// <summary>A marker at a column.</summary>
 /// <param name="X">Column index.</param>
 /// <param name="Kind">What it marks.</param>
-public readonly record struct ChartMarker(int X, ChartMarkerKind Kind);
+/// <param name="Count">m3.1: attempts of this kind aggregated in the column (one mark, with the count on hover).</param>
+public readonly record struct ChartMarker(int X, ChartMarkerKind Kind, int Count = 1);
 
 /// <summary>Decimated series, ready to draw.</summary>
 /// <param name="Columns">Plotted columns, left to right.</param>
@@ -158,7 +162,8 @@ public static class ChartDecimator
     {
         ArgumentNullException.ThrowIfNull(points);
         var columns = new List<ChartColumn>();
-        var markers = new HashSet<ChartMarker>();
+        var markers = new Dictionary<(int X, ChartMarkerKind Kind), int>();
+        void Mark(int at, ChartMarkerKind kind) => markers[(at, kind)] = markers.GetValueOrDefault((at, kind)) + 1;
         if (width <= 0 || end <= start)
         {
             return new DecimatedSeries(columns, [], 0);
@@ -204,7 +209,7 @@ public static class ChartDecimator
 
             if (lastContext is { } previousContext && previousContext != point.ContextId)
             {
-                markers.Add(new ChartMarker(x, ChartMarkerKind.ContextStart));
+                Mark(x, ChartMarkerKind.ContextStart);
                 broken = true;
             }
 
@@ -213,15 +218,15 @@ public static class ChartDecimator
             switch (point.Kind)
             {
                 case ChartPointKind.Loss:
-                    markers.Add(new ChartMarker(x, ChartMarkerKind.Loss));
+                    Mark(x, ChartMarkerKind.Loss);
                     broken = true;
                     continue;
                 case ChartPointKind.LocalError:
-                    markers.Add(new ChartMarker(x, ChartMarkerKind.LocalError));
+                    Mark(x, ChartMarkerKind.LocalError);
                     broken = true;
                     continue;
                 case ChartPointKind.ResponseError:
-                    markers.Add(new ChartMarker(x, ChartMarkerKind.ResponseError));
+                    Mark(x, ChartMarkerKind.ResponseError);
                     break;
             }
 
@@ -258,7 +263,7 @@ public static class ChartDecimator
         }
 
         Flush();
-        return new DecimatedSeries(columns, markers.OrderBy(m => m.X).ThenBy(m => m.Kind).ToArray(), maximum);
+        return new DecimatedSeries(columns, markers.Select(m => new ChartMarker(m.Key.X, m.Key.Kind, m.Value)).OrderBy(m => m.X).ThenBy(m => m.Kind).ToArray(), maximum);
     }
 }
 

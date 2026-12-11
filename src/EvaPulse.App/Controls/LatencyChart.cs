@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using EvaPulse.Presentation.Chart;
 
@@ -53,6 +55,44 @@ public sealed class LatencyChart : FrameworkElement
     public static readonly DependencyProperty EventsProperty = Register(nameof(Events), typeof(ChartEventLog), null);
     public static readonly DependencyProperty LifelineProperty = Register(nameof(Lifeline), typeof(bool), false);
 
+    // 6.5-m3.1: readable scale (robust Auto / Full range), series names and local time for hover details.
+    public static readonly DependencyProperty FullScaleProperty = Register(nameof(FullScale), typeof(bool), false);
+    public static readonly DependencyProperty GatewayLabelProperty = Register(nameof(GatewayLabel), typeof(string), "Gateway");
+    public static readonly DependencyProperty InternetLabelProperty = Register(nameof(InternetLabel), typeof(string), "Internet");
+    public static readonly DependencyProperty DnsLabelProperty = Register(nameof(DnsLabel), typeof(string), "DNS");
+    public static readonly DependencyProperty TimeFormatterProperty = Register(nameof(TimeFormatter), typeof(Func<TimeSpan, string>), null);
+    public static readonly DependencyProperty HiddenTextProperty = Register(nameof(HiddenText), typeof(string), "All series are hidden — tick a probe to show it");
+
+    /// <summary>False (default): robust Auto scale, a rare spike is clipped and flagged. True: the scale holds the highest value.</summary>
+    public bool FullScale { get => (bool)GetValue(FullScaleProperty); set => SetValue(FullScaleProperty, value); }
+
+    public string GatewayLabel { get => (string)GetValue(GatewayLabelProperty); set => SetValue(GatewayLabelProperty, value); }
+
+    public string InternetLabel { get => (string)GetValue(InternetLabelProperty); set => SetValue(InternetLabelProperty, value); }
+
+    public string DnsLabel { get => (string)GetValue(DnsLabelProperty); set => SetValue(DnsLabelProperty, value); }
+
+    public Func<TimeSpan, string>? TimeFormatter { get => (Func<TimeSpan, string>?)GetValue(TimeFormatterProperty); set => SetValue(TimeFormatterProperty, value); }
+
+    public string HiddenText { get => (string)GetValue(HiddenTextProperty); set => SetValue(HiddenTextProperty, value); }
+
+    /// <summary>m3.1: tooltip when the pointer is not on a mark (the chart's own tooltip shows mark details).</summary>
+    public static readonly DependencyProperty HintProperty = DependencyProperty.Register(nameof(Hint), typeof(string), typeof(LatencyChart),
+        new PropertyMetadata(null, (d, e) =>
+        {
+            var tip = ((LatencyChart)d)._tip;
+            if (tip.Content is null || Equals(tip.Content, e.OldValue))
+            {
+                tip.Content = e.NewValue;
+            }
+        }));
+
+    public string? Hint { get => (string?)GetValue(HintProperty); set => SetValue(HintProperty, value); }
+
+    private readonly ScaleSmoother _smoother = new();
+    private readonly List<(Rect Area, string Text)> _hits = []; // hover details of the last drawing
+    private readonly ToolTip _tip = new() { Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse };
+
     public TimeSpan? RangeStart { get => (TimeSpan?)GetValue(RangeStartProperty); set => SetValue(RangeStartProperty, value); }
 
     public TimeSpan? RangeEnd { get => (TimeSpan?)GetValue(RangeEndProperty); set => SetValue(RangeEndProperty, value); }
@@ -99,7 +139,37 @@ public sealed class LatencyChart : FrameworkElement
             Redraw();
         };
         Unloaded += (_, _) => Palette.Changed -= OnThemeChanged;
+
+        // m3.1: hover / focus details (failed attempts with counts, events, clipped peaks) from the last drawing.
+        ToolTipService.SetInitialShowDelay(this, 150);
+        ToolTipService.SetShowDuration(this, 60_000);
+        ToolTip = _tip;
+        MouseMove += (_, e) => ShowHit(e.GetPosition(this));
+        MouseLeave += (_, _) => _tip.Content = Hint;
+        ToolTipOpening += (_, e) =>
+        {
+            if (_tip.Content is null)
+            {
+                e.Handled = true;
+            }
+        };
     }
+
+    private void ShowHit(Point at)
+    {
+        var texts = _hits.Where(h => h.Area.Contains(at)).Select(h => h.Text).Distinct().ToArray();
+        var content = texts.Length == 0 ? Hint : string.Join("\n", texts.Take(6)) + (texts.Length > 6 ? $"\n+{texts.Length - 6} more" : string.Empty);
+        if (!Equals(_tip.Content, content))
+        {
+            _tip.Content = content;
+            if (content is null)
+            {
+                _tip.IsOpen = false;
+            }
+        }
+    }
+
+    private string When(TimeSpan time) => TimeFormatter?.Invoke(time) ?? Label(time);
 
     public ChartSeries? Gateway { get => (ChartSeries?)GetValue(GatewayProperty); set => SetValue(GatewayProperty, value); }
 
@@ -136,6 +206,7 @@ public sealed class LatencyChart : FrameworkElement
                 if (e.Property.Name is not (nameof(Now) or nameof(RangeStart) or nameof(RangeEnd)))
                 {
                     chart._drawn = null;
+                    chart._smoother.Reset(); // m3.1: other series / metric / mode → the scale fits the visible series again
                 }
 
                 chart.Redraw();
@@ -196,14 +267,21 @@ public sealed class LatencyChart : FrameworkElement
         var span = end - start;
         var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
-        var series = new List<(DecimatedSeries Data, Brush Brush)>();
-        Add(series, ShowGateway, Gateway, GatewayBrush ?? Palette.Cyan, GatewayInterval ?? IcmpInterval, start, end, columns, Metric);
-        Add(series, ShowInternet, Internet, InternetBrush ?? Palette.Green, InternetInterval ?? IcmpInterval, start, end, columns, Metric);
-        Add(series, ShowDns, Dns, DnsBrush ?? Palette.Purple, DnsInterval, start, end, columns, Metric);
+        var series = new List<(DecimatedSeries Data, Brush Brush, string Name)>();
+        Add(series, ShowGateway, Gateway, GatewayBrush ?? Palette.Cyan, GatewayLabel, GatewayInterval ?? IcmpInterval, start, end, columns, Metric);
+        Add(series, ShowInternet, Internet, InternetBrush ?? Palette.Green, InternetLabel, InternetInterval ?? IcmpInterval, start, end, columns, Metric);
+        Add(series, ShowDns, Dns, DnsBrush ?? Palette.Purple, DnsLabel, DnsInterval, start, end, columns, Metric);
+        _hits.Clear();
 
+        // m3.1: loss is always 0–100 %; latency / jitter use a robust ceiling of the visible series (a rare spike is clipped
+        // and flagged with its real value) unless Full range is chosen; the highest value is never altered, only clipped.
+        var highest = series.Count == 0 ? 0 : series.Max(s => s.Data.MaximumMs);
         var scale = Metric == ChartMetric.Loss
             ? new ChartScale(100, [0, 25, 50, 75, 100])
-            : ChartScale.For(series.Count == 0 ? 0 : series.Max(s => s.Data.MaximumMs));
+            : FullScale
+                ? ChartScale.For(highest)
+                : ChartScale.For(Math.Min(highest, _smoother.Next(ChartScale.For(ChartScalePolicy.RobustCeiling(
+                    series.SelectMany(s => s.Data.Columns.Select(c => c.Maximum)).ToArray())).MaximumMs, Now)));
         string Tick(double value) => Metric == ChartMetric.Loss ? value.ToString("0", CultureInfo.InvariantCulture) + " %" : ChartScale.Label(value);
 
         // Background and horizontal grid with labels (milliseconds, or % for loss). The lifeline is quiet: no axes.
@@ -228,7 +306,8 @@ public sealed class LatencyChart : FrameworkElement
         {
             if (!Lifeline)
             {
-                DrawText(dc, Now == TimeSpan.Zero ? EmptyText : "No data in this range",
+                var hidden = !ShowGateway && !ShowInternet && !ShowDns;
+                DrawText(dc, hidden ? HiddenText : Now == TimeSpan.Zero ? EmptyText : "No data in this range",
                     new Point(plot.Left + (plot.Width / 2) - 80, plot.Top + (plot.Height / 2) - 8), Palette.TextSecondary, 12, dip);
             }
 
@@ -237,14 +316,21 @@ public sealed class LatencyChart : FrameworkElement
         }
 
         dc.PushClip(new RectangleGeometry(new Rect(plot.Left - 1, plot.Top - 1, plot.Width + 2, plot.Height + 2)));
-        foreach (var (data, brush) in series)
+        foreach (var (data, brush, name) in series)
         {
-            DrawSeries(dc, data, brush, scale, plot);
+            DrawSeries(dc, data, brush, name, scale, plot, start, end);
         }
 
         DrawEvents(dc, start, end, plot);
         dc.Pop();
+        if (!Lifeline && !FullScale && Metric != ChartMetric.Loss && highest > scale.MaximumMs)
+        {
+            DrawText(dc, "▲ " + ChartScale.Label(highest) + " clipped", new Point(plot.Right - 92, plot.Top + 1), Palette.TextSecondary, 9.5, dip);
+        }
     }
+
+    private TimeSpan ColumnTime(int x, TimeSpan start, TimeSpan end, Rect plot) =>
+        start + TimeSpan.FromTicks((long)((end - start).Ticks * ((x + 0.5) / Math.Max(1, plot.Width))));
 
     /// <summary>m3: event ticks at the top — amber context change, gray user action / sleep, red failure, green recovery.</summary>
     private void DrawEvents(DrawingContext dc, TimeSpan start, TimeSpan end, Rect plot)
@@ -254,22 +340,49 @@ public sealed class LatencyChart : FrameworkElement
             return;
         }
 
-        foreach (var item in log.Between(start, end))
+        // m3.1: events closer than 4 px share one mark (the most serious colour, larger when grouped); hover lists them.
+        var groups = new List<List<ChartEvent>>();
+        double lastX = double.NegativeInfinity;
+        foreach (var item in log.Between(start, end).OrderBy(e => e.Time))
         {
             var x = plot.Left + ((item.Time - start).Ticks * plot.Width / (end - start).Ticks);
-            var brush = item.Kind switch
+            if (x - lastX < 4 && groups.Count > 0)
             {
-                ChartEventKind.ContextChange => Palette.Warning,
-                ChartEventKind.Failure => Palette.Error,
-                ChartEventKind.Recovery => Palette.Green,
-                _ => Palette.Stale,
-            };
-            dc.DrawRectangle(brush, null, new Rect(x - 1, plot.Top - 2, 2, 9));
-            dc.DrawEllipse(brush, null, new Point(x, plot.Top - 3), 2.5, 2.5);
+                groups[^1].Add(item);
+            }
+            else
+            {
+                groups.Add([item]);
+                lastX = x;
+            }
         }
+
+        foreach (var group in groups)
+        {
+            var x = plot.Left + ((group[0].Time - start).Ticks * plot.Width / (end - start).Ticks);
+            var worst = group.OrderByDescending(Severity).First();
+            var brush = EventBrush(worst.Kind);
+            var radius = group.Count > 1 ? 3.5 : 2.5;
+            dc.DrawRectangle(brush, null, new Rect(x - 1, plot.Top - 2, 2, 9));
+            dc.DrawEllipse(brush, null, new Point(x, plot.Top - 3), radius, radius);
+            foreach (var item in group)
+            {
+                _hits.Add((new Rect(x - 6, plot.Top - 8, 12, 18), $"{When(item.Time)} · {item.Describe()}"));
+            }
+        }
+
+        static int Severity(ChartEvent e) => e.IsProblem ? 3 : e.Kind is ChartEventKind.ConfigChange or ChartEventKind.WifiChange or ChartEventKind.ContextChange ? 2 : e.IsNeutral ? 0 : 1;
     }
 
-    private static void Add(List<(DecimatedSeries, Brush)> target, bool visible, ChartSeries? source, Brush brush, TimeSpan interval, TimeSpan start, TimeSpan end, int columns, ChartMetric metric)
+    private static Brush EventBrush(ChartEventKind kind) => kind switch
+    {
+        ChartEventKind.ContextChange or ChartEventKind.ConfigChange or ChartEventKind.WifiChange => Palette.Warning,
+        ChartEventKind.Failure or ChartEventKind.LinkDown or ChartEventKind.AdapterGone or ChartEventKind.WifiDisconnected => Palette.Error,
+        ChartEventKind.Recovery or ChartEventKind.LinkUp or ChartEventKind.AdapterBack or ChartEventKind.WifiConnected => Palette.Green,
+        _ => Palette.Stale,
+    };
+
+    private static void Add(List<(DecimatedSeries, Brush, string)> target, bool visible, ChartSeries? source, Brush brush, string name, TimeSpan interval, TimeSpan start, TimeSpan end, int columns, ChartMetric metric)
     {
         if (!visible || source is null)
         {
@@ -280,7 +393,7 @@ public sealed class LatencyChart : FrameworkElement
         var maximumGap = TimeSpan.FromTicks((long)(interval.Ticks * 2.5)) + TimeSpan.FromMilliseconds(50);
         if (metric == ChartMetric.Latency)
         {
-            target.Add((ChartDecimator.Decimate(source.Since(start), start, end, columns, maximumGap), brush));
+            target.Add((ChartDecimator.Decimate(source.Since(start), start, end, columns, maximumGap), brush, name));
             return;
         }
 
@@ -289,10 +402,10 @@ public sealed class LatencyChart : FrameworkElement
         var points = source.Since(start - ChartMetrics.LossWindow);
         var derived = ChartDecimator.Decimate(ChartMetrics.Derive(points, metric, maximumGap), start, end, columns, maximumGap);
         var marks = ChartDecimator.Decimate(points, start, end, columns, maximumGap).Markers;
-        target.Add((derived with { Markers = marks }, brush));
+        target.Add((derived with { Markers = marks }, brush, name));
     }
 
-    private void DrawSeries(DrawingContext dc, DecimatedSeries data, Brush brush, ChartScale scale, Rect plot)
+    private void DrawSeries(DrawingContext dc, DecimatedSeries data, Brush brush, string name, ChartScale scale, Rect plot, TimeSpan start, TimeSpan end)
     {
         var pen = new Pen(brush, Lifeline ? 1.2 : 1.6) { LineJoin = PenLineJoin.Round };
         pen.Freeze();
@@ -329,6 +442,25 @@ public sealed class LatencyChart : FrameworkElement
         geometry.Freeze();
         dc.DrawGeometry(null, pen, geometry);
 
+        // m3.1: clipped values (beyond the readable scale) — a small up-arrow in the series colour, real peak on hover.
+        var unit = Metric == ChartMetric.Loss ? " %" : " ms";
+        foreach (var column in data.Columns.Where(c => c.Maximum > scale.MaximumMs))
+        {
+            var x = plot.Left + column.X + 0.5;
+            var arrow = new StreamGeometry();
+            using (var g = arrow.Open())
+            {
+                g.BeginFigure(new Point(x, plot.Top), true, true);
+                g.LineTo(new Point(x - 3, plot.Top + 4), true, false);
+                g.LineTo(new Point(x + 3, plot.Top + 4), true, false);
+            }
+
+            arrow.Freeze();
+            dc.DrawGeometry(brush, null, arrow);
+            _hits.Add((new Rect(x - 4, plot.Top - 2, 8, 10),
+                $"{name} · {When(ColumnTime(column.X, start, end, plot))} · peak {column.Maximum.ToString("0.#", CultureInfo.InvariantCulture)}{unit} (beyond the scale)"));
+        }
+
         foreach (var marker in data.Markers)
         {
             if (Lifeline && marker.Kind != ChartMarkerKind.Loss)
@@ -337,6 +469,21 @@ public sealed class LatencyChart : FrameworkElement
             }
 
             var x = plot.Left + marker.X + 0.5;
+            var count = marker.Count > 1 ? $" ×{marker.Count}" : string.Empty;
+            var at = When(ColumnTime(marker.X, start, end, plot));
+            var what = marker.Kind switch
+            {
+                ChartMarkerKind.Loss => $"{name} · {at} · failed attempt{count} (no answer)",
+                ChartMarkerKind.ResponseError => $"{name} · {at} · error answer{count}",
+                ChartMarkerKind.LocalError => $"{name} · {at} · local error{count} (not counted as loss)",
+                _ => $"{name} · {at} · new context (interface / target changed)",
+            };
+            _hits.Add((new Rect(x - 3, plot.Top - 2, 6, plot.Height + 4), what));
+            if (marker.Count > 1 && marker.Kind == ChartMarkerKind.Loss && !Lifeline)
+            {
+                dc.DrawRectangle(Palette.Error, null, new Rect(x - 2, plot.Top, 4, 9)); // grouped failures: a wider mark
+            }
+
             switch (marker.Kind)
             {
                 case ChartMarkerKind.Loss:

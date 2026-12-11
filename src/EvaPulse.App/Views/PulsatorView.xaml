@@ -30,6 +30,44 @@
             <Setter Property="Visibility" Value="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
         </Style>
 
+        <!-- m3.1: themed thin scroll bar for the local disclosures (never the default white native bar) -->
+        <Style x:Key="ThinScrollBar" TargetType="ScrollBar">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="MinWidth" Value="6" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border x:Name="Bar" CornerRadius="3" Background="{DynamicResource BorderBrush}" />
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bar" Property="Background" Value="{DynamicResource CyanBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="LocalScroll" TargetType="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="MaxHeight" Value="220" />
+            <Style.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
+            </Style.Resources>
+        </Style>
+
         <!-- One probe card; the colour bar is set by the container below (Gateway / Upstream / Internet). -->
         <DataTemplate x:Key="SlotCard">
             <StackPanel>
@@ -143,21 +181,21 @@
                 <Grid.RenderTransform>
                     <TranslateTransform />
                 </Grid.RenderTransform>
-                <Rectangle Height="1" Margin="12,0,12,8" VerticalAlignment="Center" Fill="{DynamicResource BorderBrush}" />
-                <StackPanel Orientation="Horizontal">
-                    <StackPanel Margin="4,0" ToolTip="{Binding Gateway.HealthText}" AutomationProperties.Name="{Binding Gateway.HealthText}">
+                <Rectangle Height="1" Margin="18,0,18,8" VerticalAlignment="Center" Fill="{DynamicResource BorderBrush}" />
+                <UniformGrid Columns="3" Width="114">
+                    <StackPanel ToolTip="{Binding Gateway.HealthText}" AutomationProperties.Name="{Binding Gateway.HealthText}">
                         <controls:HealthLight DotSize="9" Health="{Binding Gateway.Health}" HorizontalAlignment="Center" />
                         <TextBlock FontSize="9" HorizontalAlignment="Center" Text="GW" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
-                    <StackPanel Margin="10,0" ToolTip="{Binding Upstream.HealthText}" AutomationProperties.Name="{Binding Upstream.HealthText}">
+                    <StackPanel ToolTip="{Binding Upstream.HealthText}" AutomationProperties.Name="{Binding Upstream.HealthText}">
                         <controls:HealthLight DotSize="9" Health="{Binding Upstream.Health}" HorizontalAlignment="Center" />
                         <TextBlock FontSize="9" HorizontalAlignment="Center" Text="UP" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
-                    <StackPanel Margin="4,0" ToolTip="{Binding Internet.HealthText}" AutomationProperties.Name="{Binding Internet.HealthText}">
+                    <StackPanel ToolTip="{Binding Internet.HealthText}" AutomationProperties.Name="{Binding Internet.HealthText}">
                         <controls:HealthLight DotSize="9" Health="{Binding Internet.Health}" HorizontalAlignment="Center" />
                         <TextBlock FontSize="9" HorizontalAlignment="Center" Text="NET" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
-                </StackPanel>
+                </UniformGrid>
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="LightsLarge">
@@ -186,6 +224,12 @@
         <!-- m3: one compact row per destination (series accent from the container's Tag); click for details & settings -->
         <DataTemplate x:Key="ProbeRow">
             <StackPanel Margin="0,2,0,0">
+                <DockPanel>
+                <!-- m3.1: show / hide this probe's curve on the chart (presentation only; monitoring is unchanged) -->
+                <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,4,0" IsChecked="{Binding IsPlotted}"
+                          shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                          ToolTip="Show this probe on the chart (hiding it does not stop or change monitoring)"
+                          AutomationProperties.Name="{Binding Label, StringFormat=Show {0} on the chart}" />
                 <ToggleButton IsChecked="{Binding IsDetailsOpen}" Cursor="Hand" Focusable="True" shell:WindowChrome.IsHitTestVisibleInChrome="True"
                               Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
                               AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding StateText}" ToolTip="{Binding StateText}">
@@ -228,6 +272,7 @@
                         </ControlTemplate>
                     </ToggleButton.Template>
                 </ToggleButton>
+                </DockPanel>
                 <!-- alarm line stays visible on the row even when the details are closed -->
                 <DockPanel Margin="11,2,0,0" Visibility="{Binding HasAlert, Converter={StaticResource VisibleWhen}}">
                     <Button DockPanel.Dock="Right" Style="{StaticResource ChromeButton}" Padding="6,0" Content="Acknowledge" Command="{Binding AcknowledgeCommand}"
@@ -235,9 +280,12 @@
                     <TextBlock VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Text="{Binding AlertText}" TextWrapping="Wrap"
                                Foreground="{DynamicResource WarningBrush}" AutomationProperties.LiveSetting="Assertive" />
                 </DockPanel>
-                <Border Margin="11,2,0,2" Padding="8,6" Background="{DynamicResource PulseTile}" CornerRadius="4"
+                <!-- m3.1: details scroll locally (themed thin bar) — the window never grows a main scroll bar for them -->
+                <Border Margin="11,2,0,2" Padding="8,6,2,6" Background="{DynamicResource PulseTile}" CornerRadius="4"
                         Visibility="{Binding IsDetailsOpen, Converter={StaticResource VisibleWhen}}">
-                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SlotCard}" />
+                    <ScrollViewer Style="{StaticResource LocalScroll}">
+                        <ContentPresenter Margin="0,0,6,0" Content="{Binding}" ContentTemplate="{StaticResource SlotCard}" />
+                    </ScrollViewer>
                 </Border>
             </StackPanel>
         </DataTemplate>
@@ -308,12 +356,13 @@
                     </StackPanel>
                 </Grid>
                 <!-- lifeline: the three measured series, last 60 s, no axes; gaps and failures kept -->
-                <controls:LatencyChart Height="26" Margin="0,4,0,0" Lifeline="True"
+                <Rectangle Height="1" Margin="0,5,0,0" Fill="{DynamicResource BorderBrush}" Opacity="0.6" />
+                <controls:LatencyChart Height="26" Margin="0,2,0,0" Lifeline="True" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
                                        Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
                                        GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
                                        GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
                                        InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}" History="{Binding LifelineSpan}"
-                                       ToolTip="Last 60 s: gateway, upstream, Internet (measured round-trip times)" AutomationProperties.Name="Pulsator lifeline" />
+                                       Hint="Last 60 s: gateway, upstream, Internet (measured round-trip times; ▲ = beyond the readable scale)" AutomationProperties.Name="Pulsator lifeline" />
             </StackPanel>
 
             <!-- ===================== ADVANCED ===================== -->
@@ -370,17 +419,48 @@
                     <Button Style="{StaticResource ChromeButton}" Margin="0,0,2,2" Padding="8,1" Content="Live" Command="{Binding LiveCommand}" ToolTip="Follow the newest data again"
                             Visibility="{Binding IsFrozen, Converter={StaticResource VisibleWhen}}" />
                     <TextBlock VerticalAlignment="Center" Margin="6,0,0,2" Style="{StaticResource Small}" Text="{Binding RangeText}" />
+                    <!-- m3.1: available range as a discreet info mark (session started later / older than the 15 min kept) -->
+                    <TextBlock VerticalAlignment="Center" Margin="4,0,0,2" FontSize="12" Text="ⓘ" Foreground="{DynamicResource WarningBrush}" Focusable="True"
+                               ToolTip="{Binding AvailableRangeText}" AutomationProperties.Name="{Binding AvailableRangeText}"
+                               Visibility="{Binding AvailableRangeText, Converter={StaticResource VisibleWhen}}" />
+                    <CheckBox VerticalAlignment="Center" Margin="10,0,6,2" Content="Full range" IsChecked="{Binding FullScale}" Foreground="{DynamicResource TextSecondaryBrush}"
+                              shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                              ToolTip="Scale to the highest value. Off: a readable automatic scale — rare spikes beyond it are marked ▲ with their real value (loss is always 0–100 %)" />
+                    <ToggleButton Margin="0,0,0,2" Padding="8,1" Content="{Binding IncidentsHeader}" IsChecked="{Binding ShowIncidents}"
+                                  shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="{Binding IncidentsHeader}"
+                                  ToolTip="Incidents observed in this Pulsator's history: time, affected probes, facts, possible meaning" />
                 </WrapPanel>
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Small}" Foreground="{DynamicResource WarningBrush}" Text="{Binding RetentionNote}"
-                           Visibility="{Binding RetentionNote, Converter={StaticResource VisibleWhen}}" />
-                <controls:LatencyChart MinHeight="150" Metric="{Binding Metric}" Events="{Binding Events}"
+                <!-- m3.1: incidents (keyboard list; observed facts first, possible meaning qualified) -->
+                <Border DockPanel.Dock="Top" Margin="0,2,0,2" Padding="6,4,2,4" Background="{DynamicResource PulseTile}" CornerRadius="4"
+                        Visibility="{Binding ShowIncidents, Converter={StaticResource VisibleWhen}}">
+                    <Grid>
+                        <TextBlock Style="{StaticResource Small}" Text="No incident observed in the history kept."
+                                   Visibility="{Binding HasIncidents, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                        <ListBox ItemsSource="{Binding IncidentLines}" MaxHeight="160" Background="Transparent" BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Incidents"
+                                 KeyboardNavigation.TabNavigation="Once">
+                            <ListBox.Resources>
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
+                            </ListBox.Resources>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock FontSize="11" Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" Margin="0,2" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+                <!-- m3.1: the chart is what shrinks first (MinHeight 60); details and incidents scroll locally -->
+                <controls:LatencyChart MinHeight="60" Metric="{Binding Metric}" Events="{Binding Events}"
+                                       ShowGateway="{Binding PlotGateway}" ShowDns="{Binding PlotUpstream}" ShowInternet="{Binding PlotInternet}"
+                                       FullScale="{Binding FullScale}" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
                                        Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
                                        GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
                                        GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
                                        InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}"
                                        RangeStart="{Binding RangeStart}" RangeEnd="{Binding RangeEnd}"
                                        EmptyText="Press Play to start this Pulsator" AutomationProperties.Name="Pulsator timeline"
-                                       ToolTip="{Binding MetricDefinition}" />
+                                       Hint="{Binding MetricDefinition}" />
             </DockPanel>
         </DockPanel>
     </Border>
