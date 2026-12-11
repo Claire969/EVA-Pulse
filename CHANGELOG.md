@@ -5,6 +5,44 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-m3.1: Pulsator readability & incident timeline
+- **Readable scale:** latency / jitter use a robust **Auto** ceiling of the *visible* series (95th percentile of the
+  per-column maxima, ×1.25 headroom, minimum 5 ms) with hysteresis (grows at once, shrinks after the lower level held
+  3 s). A rare spike no longer flattens normal variation: it is clipped, marked **▲** in the series colour with its
+  real peak on hover, and the chart says "▲ N ms clipped". Sustained elevation (> 5 % of columns) makes the scale
+  follow. **Full range** checkbox holds the highest value. Loss stays 0–100 %. Data are never altered. The Simple
+  lifeline uses the same robust scale and overflow marks.
+- **Series filter (Advanced):** a checkbox at the left of each probe row shows / hides that probe's curve on the
+  timeline — keyboard accessible, with tooltip, independent of the row's details disclosure, all shown by default,
+  saved per Pulsator (`"plotted"` in its state; absent = all shown). Presentation only: leases, samples, statistics,
+  health, alerts, events and dispatches are unchanged. With all three hidden the chart says so; events stay.
+- **No main scroll bar:** the timeline shrinks first (min 60 DIP); a probe's details and the incident list scroll
+  locally (max ≈ 220 / 160 DIP) with a themed thin scroll bar.
+- **Range text:** the retention prose became a discreet **ⓘ** with its tooltip — "Data from 2 min only: monitoring
+  started later." vs. the 15 min memory note (decided from the first sample ever kept, not the oldest kept).
+- **Network black box:** every measured failed attempt is marked at its time; several in one pixel column are one
+  wider mark with "×N" on hover (local time, probe, kind). Overlapping event ticks are grouped (larger dot, all listed
+  on hover). Failure events carry probe, target, outcome, protocol (ICMP / DNS) and evidence ("measured ICMP echo" /
+  "measured DNS query"); recoveries carry the number of failed attempts.
+- **Interface events (passive, from the reads already made — no new timer or probe):** Ethernet / Wi-Fi link down /
+  up (operational status), adapter no longer listed / listed again (removed, disabled or driver reset — not
+  distinguished), Wi-Fi disconnected (last observed RSSI, "reason not reported") / connected, access point changed
+  (roam, same SSID), Wi-Fi network changed, channel changed; addressing mode, IPv4 address / prefix, default gateway
+  and DNS server changes; "DHCP lease renewed" only when Windows' recorded lease time changes for the same address.
+  Each says *detected by a ~N s read (occurred up to that long before)*. A probe that can no longer run (route
+  refused, no target) is a neutral "cannot run" event — never a loss. Pause, sleep and user actions stay neutral.
+  The m3 generic "interface context changed" event is replaced by these typed events (user interface switch kept).
+- **Incidents:** problem events (failure, link down, adapter gone, Wi-Fi disconnected) open an incident; it closes when
+  every failed probe answers again and the link / Wi-Fi / adapter is back (Stop leaves it "end not observed").
+  Changes up to 15 s before are listed as *correlated, not necessarily the cause*. Each incident: local start – end,
+  duration, affected probes, **Observed** facts, **Possibly** a qualified reading from fixed rules (Wi-Fi reason
+  unknown; Ethernet link loss not necessarily a cable; all three failed with link up → local path / gateway
+  possible; gateway OK but upstream + Internet failing → upstream path possible, not a provider outage; only upstream
+  → the hop may filter pings; only Internet → that target / path; DNS transaction failure → DNS possible; one attempt
+  → transient) or *Cause unknown from the available evidence*. **Incidents (N)** toggle in the toolbar opens a
+  keyboard list (no permanent table).
+- **Simple polish:** three evenly spaced lights, a fine baseline above the lifeline.
+
 ### Changed — Phase 6.5-m3: Pulsator visual refit & timeline
 - **Simple (small and light):** ≈ 232–280 DIP wide, content-fit height (≈ 125–165 DIP with the header). A compact
   Play / Pause control (its tooltip says Running / Paused / Stopped), three small health lights (GW · UP · NET) linked

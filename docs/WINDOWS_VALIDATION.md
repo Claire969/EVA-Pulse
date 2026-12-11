@@ -1029,6 +1029,25 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 50. Phase 6.5-m3.1 — Pulsator readability & incident timeline
+
+1. Advanced, Play on Ethernet. Untick **Upstream**: its curve disappears, its row keeps updating, alerts unchanged;
+   untick all three → "All series are hidden…", event ticks remain. Restart the app: the choice is kept.
+2. Add a spike (e.g. a large download): Auto keeps the normal curve readable, ▲ at the spike with its peak on hover,
+   "▲ N ms clipped"; **Full range** shows it whole. Loss metric stays 0–100 %. Freeze / Live, period, mode keep the
+   choice.
+3. Open a probe's details in a small window: no main scroll bar; the chart shrinks, details scroll with the thin
+   themed bar (no white native bar).
+4. 1h period right after Play: ⓘ says "monitoring started later"; after > 15 min: the memory note.
+5. Unplug the cable 5 s: red marks (hover ×N), "Ethernet link down / up" (detected by a 1 s read), **Incidents (1)**:
+   "Observed local Ethernet link loss (not necessarily an unplugged cable)", duration, recovery.
+6. Wi-Fi Pulsator: roam between two APs of one SSID → "Access point changed (roam)"; switch SSID; disconnect →
+   "reason not reported", last RSSI. With location privacy denied: no Wi-Fi event (not a fake disconnection).
+7. Switch the adapter DHCP ↔ static (IP Navigator) while monitoring: addressing / address / gateway / DNS events,
+   correlated (not causal) in a following incident.
+8. Block 1.1.1.1 only (firewall): incident "Only the Internet target failed…"; a single lost ping: "Transient".
+9. Keyboard: Tab to a row checkbox (Space toggles), to **Incidents**, arrow keys in the list. Narrator reads them.
+
 ## 49. Phase 6.5-m3 — Pulsator visual refit & timeline
 
 - [ ] Simple, detached: about 232–280 DIP wide, natural height (no blank area under the lifeline), header usable;

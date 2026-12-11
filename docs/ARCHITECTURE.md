@@ -1520,6 +1520,30 @@ App: PulsatorView (Simple / Advanced templates), HealthLight + BreathingClock (o
   tooltips (the text is in the log, not yet hit-testable); one shared breathing phase (lights breathe in sync);
   WPF rendering, DPI, reduced motion, sounds and taskbar flash are Windows checks (§49).
 
+## Phase 6.5-m3.1 — Pulsator readability & incident timeline
+
+```
+Pulsator read (existing ReadInterval task): Ipv4Reader.Read(id) + IWirelessInformationService.GetWifiInfo(id) (Wi-Fi
+  adapter, monitoring only; a failed WLAN read = no observation) + adapter listed (ApplyAdapters)
+  → InterfaceObservation → InterfaceObserver.Diff(before, after) → ChartEvent(kind, text, probe, detail, evidence,
+    interface, protocol, count) → ChartEventLog
+Slots: measured failure / recovery (probe, protocol, outcome, failed-attempt count), ProbeUnavailable (neutral)
+IncidentBuilder.Build(events, probes) → NetworkIncident(start, end, events, affected, observed, interpretation)
+Chart: ChartDecimator markers (X, kind, count) · ChartScalePolicy.RobustCeiling + ScaleSmoother (Auto) | Full
+       LatencyChart hit list (marks, overflow ▲, grouped events) → one ToolTip, local time via TimeFormatter
+```
+
+- **Polling, stated:** interface events are differences between two passive reads, so their time is the detection
+  time (≤ one read interval after the occurrence) and every event says so. No OS notification subscription was
+  added (no shared platform change); a link flap shorter than the read interval can be missed — the probes' measured
+  failures still show it.
+- **Kept distinct:** a probe that cannot run (route refused, no target, discovery unavailable) is a neutral event and
+  never a loss; pause, stop and sleep are neutral; DNS failures come only from a real DNS transaction.
+- **Interpretation:** pure rules over the observed pattern (`IncidentBuilder.Interpret`); every sentence is qualified
+  ("possible", "not proven", "correlated, not necessarily the cause") and falls back to "Cause unknown".
+- **Limits:** Wi-Fi disconnection reasons and adapter removed vs. disabled are not exposed by the reads used (stated
+  as unknown); marks are hover-only (keyboard access is the incident list); one tooltip for the whole chart.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

@@ -169,6 +169,13 @@ latency of the Simple view), `RediscoverCommand`, `AlertChanged`. The same insta
 state is reset by switching. New probe transports go through Pulse Core leases; discovery-style traffic stays out of
 streams and histories.
 
+## Evidence events and incidents (m3.1)
+
+A module that observes the network records `ChartEvent`s with their evidence (`Evidence`: what measured or read it,
+and whether the time is the occurrence or the detection). Interface differences come from `InterfaceObserver.Diff`
+over reads the module already makes — never a new timer or probe. `IncidentBuilder` groups them; interpretations stay
+qualified. Presentation filters (e.g. Pulsator `IsPlotted`) never touch leases, statistics, alerts or dispatch.
+
 ## Per-mode sizing and shared animation (m3)
 
 A module may return a different `Sizing` per presentation mode (e.g. Pulsator: Simple content-fit with

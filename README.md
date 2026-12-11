@@ -91,6 +91,14 @@ and settings) and the timeline: Latency / Jitter / Loss, 1 min to 1 h (memory ke
 Live** (freezing the view never pauses monitoring), with markers for pauses, sleep, network changes, failures and
 recoveries.
 
+Reading the timeline (m3.1): untick a probe at the left of its row to hide its curve (monitoring continues). The scale
+stays readable — a rare spike is clipped and marked **▲** (hover for its real value); tick **Full range** to see
+everything at once. Every failed attempt is a red mark (hover: time, probe, how many). Link, adapter, Wi-Fi (roam,
+network, channel) and address / gateway / DNS changes are marked too, detected by the Pulsator's ~1 s read.
+**Incidents (N)** lists what happened — times, duration, affected probes, the observed facts and a cautious "possibly"
+(or "cause unknown"). The ⓘ next to the range explains when the period shows less (monitoring started later, or older
+than the 15 min kept).
+
 ### Access point names (manufacturer database)
 
 At first start EVA Pulse offers to download the official IEEE MAC-prefix listings (banner **Download** /
