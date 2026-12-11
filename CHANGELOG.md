@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
 ### Changed — Phase 6.5-m3.2: Pulsator signature instrument & outage visibility
+- **Fix (Kura's Windows test): no graph in the workspace.** Docked, the workspace sizes a module to its content, so
+  the Advanced timeline got its 60 DIP minimum — below the chart's drawing threshold once the m3.2 status lane was
+  added (30 DIP on top) — and drew nothing. Docked it now has a fixed 270 DIP (the tile grows to it); detached it stays
+  the stretch child and never goes below 120 DIP. The timeline sits in a rounded framed panel.
 - **Observed outages are unmissable.** While monitoring runs (Play), an interface the Pulsator's own reads show down is
   an **outage span**: *Link down* (operational status down), *Wi-Fi disconnected* (no association) or *Adapter
   unavailable* (listed earlier in this observation, now absent — removed, disabled or driver reset, not

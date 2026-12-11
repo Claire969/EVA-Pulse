@@ -568,18 +568,33 @@
                         </ListBox>
                     </Grid>
                 </Border>
-                <!-- m3.1: the chart is what shrinks first (MinHeight 60); details and incidents scroll locally.
-                     m3.2: it is the stretch child on both axes, with the outage / failure status lane on top. -->
-                <controls:LatencyChart MinHeight="60" Metric="{Binding Metric}" Events="{Binding Events}" Outages="{Binding Outages}"
-                                       ShowGateway="{Binding PlotGateway}" ShowDns="{Binding PlotUpstream}" ShowInternet="{Binding PlotInternet}"
-                                       FullScale="{Binding FullScale}" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
-                                       Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
-                                       GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
-                                       GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
-                                       InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}"
-                                       RangeStart="{Binding RangeStart}" RangeEnd="{Binding RangeEnd}"
-                                       EmptyText="Press Play to start this Pulsator" AutomationProperties.Name="Pulsator timeline"
-                                       Hint="{Binding MetricDefinition}" />
+                <!-- m3.3: the graph is the main element. Docked in the workspace it has a fixed 270 DIP (the tile grows to it;
+                     m3.2 left it at its 60 DIP minimum, below the 70 DIP drawing threshold → no graph). Detached it is the
+                     stretch child (window opens ≈ 660 × 460) and shrinks first, never below 120 DIP. Framed panel. -->
+                <Border Margin="0,4,0,0" Padding="8,6,8,4" CornerRadius="8" Background="{DynamicResource PulseTile}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+    <controls:LatencyChart MinHeight="120" Metric="{Binding Metric}" Events="{Binding Events}" Outages="{Binding Outages}"
+                                           ShowGateway="{Binding PlotGateway}" ShowDns="{Binding PlotUpstream}" ShowInternet="{Binding PlotInternet}"
+                                           FullScale="{Binding FullScale}" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
+                                           Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
+                                           GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
+                                           GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
+                                           InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}"
+                                           RangeStart="{Binding RangeStart}" RangeEnd="{Binding RangeEnd}"
+                                           EmptyText="Press Play to start this Pulsator" AutomationProperties.Name="Pulsator timeline"
+                                           Hint="{Binding MetricDefinition}">
+                            <controls:LatencyChart.Style>
+                                <Style TargetType="controls:LatencyChart">
+                                    <Style.Triggers>
+                                        <!-- docked in the workspace the tile is sized to its content: give the graph a real height -->
+                                        <DataTrigger Binding="{Binding IsDetached}" Value="False">
+                                            <Setter Property="Height" Value="270" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </controls:LatencyChart.Style>
+                        </controls:LatencyChart>
+                </Border>
             </DockPanel>
         </DockPanel>
     </Border>

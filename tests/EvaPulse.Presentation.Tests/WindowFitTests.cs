@@ -151,7 +151,9 @@ public sealed class WindowFitTests : IAsyncLifetime
         // under a fine baseline (margin 2 instead of 4).
         // m3.2 (authorized: lifeline 40–55 DIP): 26 → 46 DIP, with the outage / failure lane on top.
         Assert.Contains("<controls:LatencyChart Height=\"46\" Margin=\"0,2,0,0\" Lifeline=\"True\"", view, StringComparison.Ordinal);
-        Assert.Contains("<controls:LatencyChart MinHeight=\"60\" Metric=", view, StringComparison.Ordinal);
+        // m3.3 (Kura: no graph in the workspace): never below 120 DIP; docked it gets a fixed 270 DIP via the IsDetached trigger.
+        Assert.Contains("<controls:LatencyChart MinHeight=\"120\" Metric=", view, StringComparison.Ordinal);
+        Assert.Contains("<Setter Property=\"Height\" Value=\"270\" />", view, StringComparison.Ordinal);
         Assert.Contains("LastChildFill=\"True\"", view, StringComparison.Ordinal);
         Assert.Contains("<WrapPanel DockPanel.Dock=\"Top\"", view, StringComparison.Ordinal); // controls wrap when narrow
         Assert.Contains("SelectedItem=\"{Binding SelectedAdapterChoice}\"", view, StringComparison.Ordinal);
