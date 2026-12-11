@@ -356,7 +356,7 @@
 
                 <!-- timeline toolbar: metric, period, previous / next, zoom, Freeze / Live (never changes monitoring) -->
                 <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,2">
-                    <ComboBox Width="82" Margin="0,0,6,2" ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric}" ToolTip="{Binding MetricDefinition}"
+                    <ComboBox Width="82" Margin="0,0,6,2" ItemsSource="{Binding MetricChoices}" SelectedItem="{Binding Metric}" ToolTip="{Binding MetricDefinition}"
                               shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Chart metric" />
                     <ComboBox Width="58" Margin="0,0,6,2" ItemsSource="{Binding PeriodChoices}" SelectedItem="{Binding PeriodChoice}"
                               shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Chart period" ToolTip="Displayed period (monitoring is unchanged)" />

@@ -161,7 +161,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
     }
 
-    public IReadOnlyList<ChartMetric> Metrics { get; } = [ChartMetric.Latency, ChartMetric.Jitter, ChartMetric.Loss];
+    public IReadOnlyList<ChartMetric> MetricChoices { get; } = [ChartMetric.Latency, ChartMetric.Jitter, ChartMetric.Loss];
 
     public string MetricDefinition => ChartMetrics.Definition(_metric);
 
