@@ -121,9 +121,9 @@ public sealed class PulsatorTimelineTests : IAsyncLifetime
         pulsator.Play();
         var run = pulsator.RunState;
 
-        h.ViewModel.SetAllAdvancedCommand.Execute(null);
+        h.ViewModel.SetAllModes(ModulePresentationMode.Advanced); // the Dock's global switch (its command is enabled by the UI tick)
         Assert.True(pulsator.IsAdvanced);
-        h.ViewModel.SetAllSimpleCommand.Execute(null);
+        h.ViewModel.SetAllModes(ModulePresentationMode.Simple);
         Assert.True(pulsator.IsSimple);
         Assert.Equal(run, pulsator.RunState);
     }
