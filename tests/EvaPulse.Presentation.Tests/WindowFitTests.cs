@@ -146,12 +146,14 @@ public sealed class WindowFitTests : IAsyncLifetime
         Assert.Contains("DetachedWindowFit.Restore(", code, StringComparison.Ordinal);
 
         var view = App(Path.Combine("Views", "PulsatorView.xaml"));
-        Assert.DoesNotContain("LatencyChart Height=", view, StringComparison.Ordinal); // no fixed chart height
+        // m3 (authorized redesign): only the Simple lifeline has a fixed (thin) height; the Advanced timeline fills
+        Assert.Contains("<controls:LatencyChart Height=\"26\" Margin=\"0,4,0,0\" Lifeline=\"True\"", view, StringComparison.Ordinal);
+        Assert.Contains("<controls:LatencyChart MinHeight=\"150\" Metric=", view, StringComparison.Ordinal);
         Assert.Contains("LastChildFill=\"True\"", view, StringComparison.Ordinal);
         Assert.Contains("<WrapPanel DockPanel.Dock=\"Top\"", view, StringComparison.Ordinal); // controls wrap when narrow
         Assert.Contains("SelectedItem=\"{Binding SelectedAdapterChoice}\"", view, StringComparison.Ordinal);
         Assert.DoesNotContain("SelectedValuePath=\"Id\"", view, StringComparison.Ordinal);
-        var chart = view.IndexOf("<controls:LatencyChart", StringComparison.Ordinal);
+        var chart = view.LastIndexOf("<controls:LatencyChart", StringComparison.Ordinal);
         Assert.True(chart > view.LastIndexOf("DockPanel.Dock=\"Top\"", StringComparison.Ordinal), "the chart is the last, filling child");
     }
 

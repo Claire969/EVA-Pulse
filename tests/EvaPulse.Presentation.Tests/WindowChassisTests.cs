@@ -33,7 +33,11 @@ public sealed class WindowChassisTests
         Assert.Equal(new ModuleSizing(MaxContentWidth: 420), ip.Sizing); // IP Navigator: content-fit height, width only
         Assert.False(vm.AccessPoint.Sizing.StretchHeight); // WiFi Comms: content-fit height
         Assert.True(vm.ProbeLauncher.Sizing.StretchHeight); // Probe Launcher: both axes
-        Assert.True(vm.AddPulsator(null).Sizing.StretchHeight); // Pulsator: both axes
+        var pulsator = vm.AddPulsator(null);
+        Assert.False(pulsator.Sizing.StretchHeight); // m3 (authorized): Simple Pulsator is content-fit and compact
+        Assert.Equal(280, pulsator.Sizing.MaxContentWidth);
+        pulsator.PresentationMode = ModulePresentationMode.Advanced;
+        Assert.True(pulsator.Sizing.StretchHeight); // Advanced Pulsator: both axes
         vm.ToggleThemeGalleryCommand.Execute(null);
         Assert.False(vm.ModuleKit.OpenModules.OfType<ThemeGalleryViewModel>().Single().Sizing.StretchHeight); // Gallery unchanged
         var shipyard = (HostedModule)vm.ModuleKit.Open(ThemeEditorViewModel.ModuleTypeId);

@@ -41,7 +41,7 @@ public sealed record WidgetMetrics(double MinWidth, double MinHeight, double Pre
 /// </summary>
 /// <param name="StretchHeight">The content fills extra height usefully.</param>
 /// <param name="MaxContentWidth">Widest useful content (DIPs), or null for no maximum.</param>
-public sealed record ModuleSizing(bool StretchHeight = false, double? MaxContentWidth = null)
+public sealed record ModuleSizing(bool StretchHeight = false, double? MaxContentWidth = null, double? MinWindowWidth = null)
 {
     /// <summary>Fit-content height, free width.</summary>
     public static ModuleSizing Default { get; } = new();
@@ -480,6 +480,13 @@ public abstract class HostedModule : ObservableObject, IWorkspaceModule
 
     /// <summary>Raised when the measured content size changes (the workspace updates its zone minimums).</summary>
     public event EventHandler? MetricsChanged;
+
+    /// <summary>6.5-m3: the declared metrics changed (e.g. another presentation mode): measured heights are forgotten.</summary>
+    protected void ResetMetrics()
+    {
+        _metrics = null;
+        MetricsChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Phase 6.3.1: the view reports the content height at the minimum and preferred widths (DIPs). Changes under 1 DIP

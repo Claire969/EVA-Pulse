@@ -22,10 +22,10 @@ namespace EvaPulse.App.Controls;
 /// </remarks>
 public sealed class LatencyChart : FrameworkElement
 {
-    private const double LeftMargin = 52;
-    private const double RightMargin = 10;
-    private const double TopMargin = 10;
-    private const double BottomMargin = 20;
+    private double LeftMargin => Lifeline ? 0 : 52;
+    private double RightMargin => Lifeline ? 0 : 10;
+    private double TopMargin => Lifeline ? 2 : 10;
+    private double BottomMargin => Lifeline ? 2 : 20;
 
     public static readonly DependencyProperty GatewayProperty = Register(nameof(Gateway), typeof(ChartSeries), null);
     public static readonly DependencyProperty InternetProperty = Register(nameof(Internet), typeof(ChartSeries), null);
@@ -45,6 +45,26 @@ public sealed class LatencyChart : FrameworkElement
     public static readonly DependencyProperty GatewayIntervalProperty = Register(nameof(GatewayInterval), typeof(TimeSpan?), null);
     public static readonly DependencyProperty InternetIntervalProperty = Register(nameof(InternetInterval), typeof(TimeSpan?), null);
     public static readonly DependencyProperty EmptyTextProperty = Register(nameof(EmptyText), typeof(string), "Press Start to begin monitoring");
+
+    // 6.5-m3 (Pulsator timeline): explicit range (Live / frozen / panned), metric, events, quiet lifeline mode.
+    public static readonly DependencyProperty RangeStartProperty = Register(nameof(RangeStart), typeof(TimeSpan?), null);
+    public static readonly DependencyProperty RangeEndProperty = Register(nameof(RangeEnd), typeof(TimeSpan?), null);
+    public static readonly DependencyProperty MetricProperty = Register(nameof(Metric), typeof(ChartMetric), ChartMetric.Latency);
+    public static readonly DependencyProperty EventsProperty = Register(nameof(Events), typeof(ChartEventLog), null);
+    public static readonly DependencyProperty LifelineProperty = Register(nameof(Lifeline), typeof(bool), false);
+
+    public TimeSpan? RangeStart { get => (TimeSpan?)GetValue(RangeStartProperty); set => SetValue(RangeStartProperty, value); }
+
+    public TimeSpan? RangeEnd { get => (TimeSpan?)GetValue(RangeEndProperty); set => SetValue(RangeEndProperty, value); }
+
+    public ChartMetric Metric { get => (ChartMetric)GetValue(MetricProperty); set => SetValue(MetricProperty, value); }
+
+    public ChartEventLog? Events { get => (ChartEventLog?)GetValue(EventsProperty); set => SetValue(EventsProperty, value); }
+
+    /// <summary>Thin quiet lifeline (Simple view): no axes, labels or hint; same measured series, gaps and failure marks.</summary>
+    public bool Lifeline { get => (bool)GetValue(LifelineProperty); set => SetValue(LifelineProperty, value); }
+
+    private (TimeSpan, TimeSpan, long, long, long, long, double, double, int, ChartMetric)? _drawn; // nothing changed: no redraw
 
     public Brush? GatewayBrush { get => (Brush?)GetValue(GatewayBrushProperty); set => SetValue(GatewayBrushProperty, value); }
 
@@ -67,7 +87,12 @@ public sealed class LatencyChart : FrameworkElement
     public LatencyChart()
     {
         AddVisualChild(_visual);
-        SizeChanged += (_, _) => Redraw();
+        IsVisibleChanged += (_, _) => Redraw();
+        SizeChanged += (_, _) =>
+        {
+            _drawn = null;
+            Redraw();
+        };
         Loaded += (_, _) =>
         {
             Palette.Changed += OnThemeChanged; // r5.3: redraw in the new theme (subscribed only while loaded)
@@ -101,11 +126,26 @@ public sealed class LatencyChart : FrameworkElement
     protected override Visual GetVisualChild(int index) =>
         index == 0 ? _visual : throw new ArgumentOutOfRangeException(nameof(index));
 
+    // Time properties (Now, range) redraw only when the drawn range really changes; every other property (series,
+    // brushes, toggles, cadences, metric, mode) forces a redraw.
     private static DependencyProperty Register(string name, Type type, object? defaultValue) =>
         DependencyProperty.Register(name, type, typeof(LatencyChart),
-            new PropertyMetadata(defaultValue, (d, _) => ((LatencyChart)d).Redraw()));
+            new PropertyMetadata(defaultValue, (d, e) =>
+            {
+                var chart = (LatencyChart)d;
+                if (e.Property.Name is not (nameof(Now) or nameof(RangeStart) or nameof(RangeEnd)))
+                {
+                    chart._drawn = null;
+                }
 
-    private void OnThemeChanged(object? sender, EventArgs e) => Redraw();
+                chart.Redraw();
+            }));
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        _drawn = null;
+        Redraw();
+    }
 
     /// <summary>Pens in the active theme (rebuilt only when the theme changes).</summary>
     private void EnsurePens()
@@ -127,6 +167,22 @@ public sealed class LatencyChart : FrameworkElement
         EnsurePens();
         var width = ActualWidth;
         var height = ActualHeight;
+        if (!IsVisible)
+        {
+            _drawn = null; // m3: a hidden chart (other mode, hidden zone) does no work; it redraws when shown
+            return;
+        }
+
+        var (rangeStart, rangeEnd) = RangeEnd is { } explicitEnd ? (RangeStart ?? explicitEnd - History, explicitEnd) : (Now - History, Now);
+
+        // m3: bounded work — a frozen range with unchanged data, size, theme and metric is not redrawn on every tick.
+        var key = (rangeStart, rangeEnd, Gateway?.Version ?? -1, Internet?.Version ?? -1, Dns?.Version ?? -1, Events?.Version ?? -1, width, height, Palette.Version, Metric);
+        if (_drawn == key)
+        {
+            return;
+        }
+
+        _drawn = key;
         using var dc = _visual.RenderOpen();
         if (width < LeftMargin + RightMargin + 20 || height < TopMargin + BottomMargin + 20)
         {
@@ -135,35 +191,48 @@ public sealed class LatencyChart : FrameworkElement
 
         var plot = new Rect(LeftMargin, TopMargin, width - LeftMargin - RightMargin, height - TopMargin - BottomMargin);
         var columns = Math.Max(1, (int)plot.Width);
-        var end = Now;
-        var start = end - History;
+        var end = rangeEnd;
+        var start = rangeStart;
+        var span = end - start;
         var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         var series = new List<(DecimatedSeries Data, Brush Brush)>();
-        Add(series, ShowGateway, Gateway, GatewayBrush ?? Palette.Cyan, GatewayInterval ?? IcmpInterval, start, end, columns);
-        Add(series, ShowInternet, Internet, InternetBrush ?? Palette.Green, InternetInterval ?? IcmpInterval, start, end, columns);
-        Add(series, ShowDns, Dns, DnsBrush ?? Palette.Purple, DnsInterval, start, end, columns);
+        Add(series, ShowGateway, Gateway, GatewayBrush ?? Palette.Cyan, GatewayInterval ?? IcmpInterval, start, end, columns, Metric);
+        Add(series, ShowInternet, Internet, InternetBrush ?? Palette.Green, InternetInterval ?? IcmpInterval, start, end, columns, Metric);
+        Add(series, ShowDns, Dns, DnsBrush ?? Palette.Purple, DnsInterval, start, end, columns, Metric);
 
-        var scale = ChartScale.For(series.Count == 0 ? 0 : series.Max(s => s.Data.MaximumMs));
+        var scale = Metric == ChartMetric.Loss
+            ? new ChartScale(100, [0, 25, 50, 75, 100])
+            : ChartScale.For(series.Count == 0 ? 0 : series.Max(s => s.Data.MaximumMs));
+        string Tick(double value) => Metric == ChartMetric.Loss ? value.ToString("0", CultureInfo.InvariantCulture) + " %" : ChartScale.Label(value);
 
-        // Background and horizontal grid with labels (milliseconds).
-        dc.DrawRectangle(Palette.Panel, null, new Rect(0, 0, width, height));
-        foreach (var tick in scale.Ticks)
+        // Background and horizontal grid with labels (milliseconds, or % for loss). The lifeline is quiet: no axes.
+        dc.DrawRectangle(Lifeline ? Brushes.Transparent : Palette.Panel, null, new Rect(0, 0, width, height));
+        if (!Lifeline)
         {
-            var y = Y(tick, scale, plot);
-            dc.DrawLine(_gridPen, new Point(plot.Left, y), new Point(plot.Right, y));
-            DrawText(dc, ChartScale.Label(tick), new Point(4, y - 7), Palette.TextSecondary, 10, dip);
-        }
+            foreach (var tick in scale.Ticks)
+            {
+                var y = Y(tick, scale, plot);
+                dc.DrawLine(_gridPen, new Point(plot.Left, y), new Point(plot.Right, y));
+                DrawText(dc, Tick(tick), new Point(4, y - 7), Palette.TextSecondary, 10, dip);
+            }
 
-        // Time labels: -history ... now.
-        DrawText(dc, "-" + Label(History), new Point(plot.Left, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
-        DrawText(dc, "-" + Label(History / 2), new Point(plot.Left + (plot.Width / 2) - 12, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
-        DrawText(dc, "now", new Point(plot.Right - 22, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
+            // Time labels relative to the end of the range ("now" only when it is now).
+            var live = RangeEnd is null || RangeEnd >= Now - TimeSpan.FromMilliseconds(500);
+            DrawText(dc, "-" + Label(span), new Point(plot.Left, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
+            DrawText(dc, "-" + Label(span / 2), new Point(plot.Left + (plot.Width / 2) - 12, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
+            DrawText(dc, live ? "now" : "end", new Point(plot.Right - 22, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
+        }
 
         if (series.All(s => s.Data.Columns.Count == 0 && s.Data.Markers.Count == 0))
         {
-            DrawText(dc, Now == TimeSpan.Zero ? EmptyText : "Waiting for data…",
-                new Point(plot.Left + (plot.Width / 2) - 80, plot.Top + (plot.Height / 2) - 8), Palette.TextSecondary, 12, dip);
+            if (!Lifeline)
+            {
+                DrawText(dc, Now == TimeSpan.Zero ? EmptyText : "No data in this range",
+                    new Point(plot.Left + (plot.Width / 2) - 80, plot.Top + (plot.Height / 2) - 8), Palette.TextSecondary, 12, dip);
+            }
+
+            DrawEvents(dc, start, end, plot);
             return;
         }
 
@@ -173,10 +242,34 @@ public sealed class LatencyChart : FrameworkElement
             DrawSeries(dc, data, brush, scale, plot);
         }
 
+        DrawEvents(dc, start, end, plot);
         dc.Pop();
     }
 
-    private static void Add(List<(DecimatedSeries, Brush)> target, bool visible, ChartSeries? source, Brush brush, TimeSpan interval, TimeSpan start, TimeSpan end, int columns)
+    /// <summary>m3: event ticks at the top — amber context change, gray user action / sleep, red failure, green recovery.</summary>
+    private void DrawEvents(DrawingContext dc, TimeSpan start, TimeSpan end, Rect plot)
+    {
+        if (Events is not { } log || Lifeline || end <= start)
+        {
+            return;
+        }
+
+        foreach (var item in log.Between(start, end))
+        {
+            var x = plot.Left + ((item.Time - start).Ticks * plot.Width / (end - start).Ticks);
+            var brush = item.Kind switch
+            {
+                ChartEventKind.ContextChange => Palette.Warning,
+                ChartEventKind.Failure => Palette.Error,
+                ChartEventKind.Recovery => Palette.Green,
+                _ => Palette.Stale,
+            };
+            dc.DrawRectangle(brush, null, new Rect(x - 1, plot.Top - 2, 2, 9));
+            dc.DrawEllipse(brush, null, new Point(x, plot.Top - 3), 2.5, 2.5);
+        }
+    }
+
+    private static void Add(List<(DecimatedSeries, Brush)> target, bool visible, ChartSeries? source, Brush brush, TimeSpan interval, TimeSpan start, TimeSpan end, int columns, ChartMetric metric)
     {
         if (!visible || source is null)
         {
@@ -185,12 +278,23 @@ public sealed class LatencyChart : FrameworkElement
 
         // A gap longer than 2.5 sampling intervals is missing data: the line is broken there.
         var maximumGap = TimeSpan.FromTicks((long)(interval.Ticks * 2.5)) + TimeSpan.FromMilliseconds(50);
-        target.Add((ChartDecimator.Decimate(source.Since(start), start, end, columns, maximumGap), brush));
+        if (metric == ChartMetric.Latency)
+        {
+            target.Add((ChartDecimator.Decimate(source.Since(start), start, end, columns, maximumGap), brush));
+            return;
+        }
+
+        // m3: jitter / loss derived from the measured points of the range (loss needs its 10 s window before it); the
+        // failure marks of the measured points stay visible.
+        var points = source.Since(start - ChartMetrics.LossWindow);
+        var derived = ChartDecimator.Decimate(ChartMetrics.Derive(points, metric, maximumGap), start, end, columns, maximumGap);
+        var marks = ChartDecimator.Decimate(points, start, end, columns, maximumGap).Markers;
+        target.Add((derived with { Markers = marks }, brush));
     }
 
     private void DrawSeries(DrawingContext dc, DecimatedSeries data, Brush brush, ChartScale scale, Rect plot)
     {
-        var pen = new Pen(brush, 1.6) { LineJoin = PenLineJoin.Round };
+        var pen = new Pen(brush, Lifeline ? 1.2 : 1.6) { LineJoin = PenLineJoin.Round };
         pen.Freeze();
 
         var geometry = new StreamGeometry();
@@ -227,6 +331,11 @@ public sealed class LatencyChart : FrameworkElement
 
         foreach (var marker in data.Markers)
         {
+            if (Lifeline && marker.Kind != ChartMarkerKind.Loss)
+            {
+                continue; // quiet lifeline: only measured failures are marked
+            }
+
             var x = plot.Left + marker.X + 0.5;
             switch (marker.Kind)
             {
@@ -257,5 +366,5 @@ public sealed class LatencyChart : FrameworkElement
 
     private static string Label(TimeSpan span) => span.TotalSeconds < 60
         ? $"{span.TotalSeconds:0} s"
-        : $"{span.TotalMinutes:0.#} min";
+        : span.TotalMinutes < 60 ? $"{span.TotalMinutes:0.#} min" : $"{span.TotalHours:0.#} h";
 }

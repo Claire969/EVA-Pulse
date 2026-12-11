@@ -5,6 +5,7 @@ using EvaPulse.Core.Abstractions;
 using EvaPulse.Core.Ipv4;
 using EvaPulse.Core.Models;
 using EvaPulse.Core.Pulse;
+using EvaPulse.Presentation.Chart;
 using EvaPulse.Presentation.Interfaces;
 using EvaPulse.Presentation.IpConfig;
 using EvaPulse.Presentation.Workspace;
@@ -77,7 +78,6 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     private Task<Ipv4Snapshot?>? _reading;
     private TimeSpan? _lastRead;
     private PulsatorRunState _run = PulsatorRunState.Stopped;
-    private string _historyChoice = "1 min";
     private bool _disposed;
     private readonly PulsatorTargets _targets; // m2: gateway route, host names, upstream discovery
 
@@ -89,6 +89,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         _adapterId = adapterId;
         _interfaces = (services.Interfaces ?? new InterfaceContext(services.Adapters, null, _clock)).CreateSelection(adapterId);
         _targets = new PulsatorTargets(services);
+        services.Pulse.SystemPowerChanged += OnPowerChanged; // m3: real sleep / resume markers (no polling)
+        PropertyChanged += OnOwnPropertyChanged;
         var saved = (slots ?? []).ToDictionary(s => s.Kind);
         foreach (var kind in new[] { PulsatorSlotKind.Gateway, PulsatorSlotKind.Upstream, PulsatorSlotKind.Internet })
         {
@@ -100,6 +102,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         PauseCommand = new RelayCommand(Pause, () => _run == PulsatorRunState.Running);
         StopCommand = new RelayCommand(Stop, () => _run != PulsatorRunState.Stopped);
         RediscoverCommand = new RelayCommand(Rediscover, () => _run == PulsatorRunState.Running);
+        TogglePlayCommand = new RelayCommand(() => { if (_run == PulsatorRunState.Running) { Pause(); } else { Play(); } }, () => _adapterId is not null);
+        SelectAdapterCommand = new RelayCommand<NetworkAdapterInfo>(a => { if (a is not null) { SelectedAdapterChoice = a; } });
         RefreshAdapters();
         LoadPresentation(floating: true, recalled: false, hidden: false, minimized: false); // default: its own window (dockable since r3)
     }
@@ -120,16 +124,152 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         set => _zone = value;
     }
 
-    protected override WidgetMetrics DeclaredMetrics => new(360, 300, 520, 520);
+    /// <summary>6.5-m3: Simple is a small instrument (≈ 240 × 150); Advanced a diagnostic one (rows + full chart).</summary>
+    protected override WidgetMetrics DeclaredMetrics => IsAdvanced ? new(420, 360, 560, 560) : new(230, 125, 260, 150);
 
     /// <summary>
-    /// r5.2: Simple (heartbeat: the three readings, controls and chart) / Advanced (plus per-probe statistics and
-    /// settings). Interim: the full Simple V1 design is m3.
+    /// 6.5-m3: Simple (three lights, the Internet latency, a 60 s lifeline) / Advanced (lights, three compact rows, the
+    /// full timeline). Same live instance: switching changes only the presentation.
     /// </summary>
     public override bool SupportsPresentationModes => true;
 
-    /// <summary>r5.1 (UX-02): the chart uses extra height; the width is free.</summary>
-    public override ModuleSizing Sizing { get; } = new(StretchHeight: true);
+    /// <summary>6.5-m3: Advanced stretches on both axes (the chart takes the room); Simple fits its content, compact width.</summary>
+    public override ModuleSizing Sizing => IsAdvanced ? AdvancedSizing : SimpleSizing;
+
+    private static readonly ModuleSizing AdvancedSizing = new(StretchHeight: true, MinWindowWidth: 420);
+    private static readonly ModuleSizing SimpleSizing = new(StretchHeight: false, MaxContentWidth: 280, MinWindowWidth: 232);
+
+    // ----- 6.5-m3 timeline ------------------------------------------------------------------------------------------
+
+    private readonly ChartViewport _viewport = new();
+    private ChartMetric _metric = ChartMetric.Latency;
+    private readonly ChartEventLog _events = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<ChartEvent> _pendingEvents = new();
+    private string? _lastContextKey;
+
+    /// <summary>The chart's metric (Latency / Jitter / Loss).</summary>
+    public ChartMetric Metric
+    {
+        get => _metric;
+        set
+        {
+            if (SetProperty(ref _metric, value))
+            {
+                OnPropertyChanged(nameof(MetricDefinition));
+                OnPropertyChanged(nameof(MetricUnit));
+            }
+        }
+    }
+
+    public IReadOnlyList<ChartMetric> Metrics { get; } = [ChartMetric.Latency, ChartMetric.Jitter, ChartMetric.Loss];
+
+    public string MetricDefinition => ChartMetrics.Definition(_metric);
+
+    public string MetricUnit => ChartMetrics.Unit(_metric);
+
+    /// <summary>Displayed range (Live / frozen, presets, previous / next). Never changes monitoring.</summary>
+    public ChartViewport Viewport => _viewport;
+
+    public IReadOnlyList<string> PeriodChoices { get; } = ["1m", "5m", "10m", "1h"];
+
+    public string PeriodChoice
+    {
+        get => _viewport.Period.TotalMinutes switch { >= 60 => "1h", >= 10 => "10m", >= 5 => "5m", _ => "1m" };
+        set
+        {
+            var period = value switch { "5m" => TimeSpan.FromMinutes(5), "10m" => TimeSpan.FromMinutes(10), "1h" => TimeSpan.FromHours(1), _ => TimeSpan.FromMinutes(1) };
+            _viewport.SetPeriod(period);
+            RaiseTimeline();
+        }
+    }
+
+    public bool IsLive => _viewport.IsLive;
+
+    public bool IsFrozen => !_viewport.IsLive;
+
+    public TimeSpan RangeStart => _viewport.Range(_clock.Elapsed).Start;
+
+    public TimeSpan RangeEnd => _viewport.Range(_clock.Elapsed).End;
+
+    public TimeSpan Period => _viewport.Period;
+
+    /// <summary>"Live · last 5 min" / "Frozen · 14:02:10 – 14:07:10" (local time of the computer).</summary>
+    public string RangeText
+    {
+        get
+        {
+            var (start, end) = _viewport.Range(_clock.Elapsed);
+            return _viewport.IsLive
+                ? $"Live · last {ChartViewport.ViewLabel(_viewport.Period)}"
+                : $"Frozen · {LocalTime(start)} – {LocalTime(end)}";
+        }
+    }
+
+    /// <summary>Honest note when the range reaches before the 15 min kept in memory (e.g. 1 h view).</summary>
+    public string? RetentionNote => _viewport.RetentionNote(_clock.Elapsed);
+
+    /// <summary>The bounded event log (context changes, user actions, sleep, measured failure / recovery).</summary>
+    public ChartEventLog Events => _events;
+
+    public RelayCommand FreezeCommand => _freeze ??= new RelayCommand(() => { _viewport.Freeze(_clock.Elapsed); RaiseTimeline(); }, () => _viewport.IsLive);
+
+    public RelayCommand LiveCommand => _live ??= new RelayCommand(() => { _viewport.Live(); RaiseTimeline(); }, () => !_viewport.IsLive);
+
+    public RelayCommand PreviousCommand => _previous ??= new RelayCommand(() => { _viewport.Previous(_clock.Elapsed); RaiseTimeline(); });
+
+    public RelayCommand NextCommand => _next ??= new RelayCommand(() => { _viewport.Next(_clock.Elapsed); RaiseTimeline(); }, () => !_viewport.IsLive);
+
+    public RelayCommand ZoomInCommand => _zoomIn ??= new RelayCommand(() => { _viewport.ZoomIn(); RaiseTimeline(); });
+
+    public RelayCommand ZoomOutCommand => _zoomOut ??= new RelayCommand(() => { _viewport.ZoomOut(); RaiseTimeline(); });
+
+    private RelayCommand? _freeze, _live, _previous, _next, _zoomIn, _zoomOut;
+
+    /// <summary>Local wall-clock time of a monotonic instant (display only; series stay monotonic, see ARCHITECTURE).</summary>
+    public string LocalTime(TimeSpan monotonic)
+    {
+        var utc = Services.Pulse.Time.GetUtcNow() - (_clock.Elapsed - monotonic);
+        return utc.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Adds an event observed by this Pulsator (any thread: applied on the next tick).</summary>
+    internal void RecordEvent(ChartEventKind kind, string text, TimeSpan? at = null) =>
+        _pendingEvents.Enqueue(new ChartEvent(at ?? _clock.Elapsed, kind, text));
+
+    private void FlushEvents()
+    {
+        while (_pendingEvents.TryDequeue(out var item))
+        {
+            _events.Add(item);
+        }
+    }
+
+    private void RaiseTimeline()
+    {
+        OnPropertyChanged(nameof(PeriodChoice));
+        OnPropertyChanged(nameof(Period));
+        OnPropertyChanged(nameof(IsLive));
+        OnPropertyChanged(nameof(IsFrozen));
+        OnPropertyChanged(nameof(RangeStart));
+        OnPropertyChanged(nameof(RangeEnd));
+        OnPropertyChanged(nameof(RangeText));
+        OnPropertyChanged(nameof(RetentionNote));
+        _freeze?.RaiseCanExecuteChanged();
+        _live?.RaiseCanExecuteChanged();
+        _next?.RaiseCanExecuteChanged();
+    }
+
+    private void OnPowerChanged(object? sender, bool suspended) =>
+        RecordEvent(ChartEventKind.Sleep, suspended ? "Computer going to sleep" : "Computer resumed");
+
+    private void OnOwnPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PresentationMode))
+        {
+            ResetMetrics(); // Simple / Advanced declare other sizes; nothing else changes (same leases, histories, alerts)
+            OnPropertyChanged(nameof(Sizing));
+        }
+    }
 
     public ObservableCollection<PulsatorSlotViewModel> Slots { get; } = [];
 
@@ -153,6 +293,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(Title));
             ConfigChanged?.Invoke(this, EventArgs.Empty);
+            TogglePlayCommand?.RaiseCanExecuteChanged();
             SyncSlots(); // a different interface: every lease moves (new series), or waits for its address
         }
     }
@@ -201,6 +342,15 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     /// <summary>6.5-m2: runs a new bounded upstream discovery now (while monitoring runs).</summary>
     public RelayCommand RediscoverCommand { get; }
 
+    /// <summary>6.5-m3 (Simple): one compact control — Play when stopped / paused, Pause when running.</summary>
+    public RelayCommand TogglePlayCommand { get; }
+
+    /// <summary>6.5-m3 (Simple header menu): choose the interface (same path as the selector).</summary>
+    public RelayCommand<NetworkAdapterInfo> SelectAdapterCommand { get; }
+
+    /// <summary>"▶" / "❚❚" glyph of the compact control, with <see cref="RunText"/> as its tooltip.</summary>
+    public string TogglePlayGlyph => _run == PulsatorRunState.Running ? "❚❚" : "▶";
+
     /// <summary>6.5-m2: the resolution / discovery state (diagnostics, tests).</summary>
     public PulsatorTargets Targets => _targets;
 
@@ -210,27 +360,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     internal void RaiseAlert(PulsatorSlotViewModel slot, PulsatorAlertTransition transition) =>
         AlertChanged?.Invoke(this, new PulsatorAlertEventArgs(slot, transition));
 
-    /// <summary>Chart history shown (6.5-m1: the existing 15 min RAM history; the full timeline arrives in m3).</summary>
-    public IReadOnlyList<string> HistoryChoices { get; } = ["1 min", "5 min", "15 min"];
-
-    public string HistoryChoice
-    {
-        get => _historyChoice;
-        set
-        {
-            if (SetProperty(ref _historyChoice, HistoryChoices.Contains(value) ? value : "1 min"))
-            {
-                OnPropertyChanged(nameof(History));
-            }
-        }
-    }
-
-    public TimeSpan History => _historyChoice switch
-    {
-        "5 min" => TimeSpan.FromMinutes(5),
-        "15 min" => TimeSpan.FromMinutes(15),
-        _ => TimeSpan.FromMinutes(1),
-    };
+    /// <summary>The Simple lifeline always shows the last 60 s (presentation only).</summary>
+    public TimeSpan LifelineSpan { get; } = TimeSpan.FromSeconds(60);
 
     public TimeSpan ChartNow => _clock.Elapsed;
 
@@ -252,6 +383,11 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             return;
         }
 
+        if (_run != PulsatorRunState.Running)
+        {
+            RecordEvent(ChartEventKind.UserAction, _run == PulsatorRunState.Paused ? "Resumed by the user" : "Started by the user");
+        }
+
         _run = PulsatorRunState.Running;
         RaiseRun();
         SyncSlots();
@@ -266,6 +402,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         _run = PulsatorRunState.Paused;
+        RecordEvent(ChartEventKind.UserAction, "Paused by the user");
         RaiseRun();
         SyncSlots();
     }
@@ -273,6 +410,11 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     /// <summary>Stop: every lease is released (the shared streams stop if this was their last consumer).</summary>
     public void Stop()
     {
+        if (_run != PulsatorRunState.Stopped)
+        {
+            RecordEvent(ChartEventKind.UserAction, "Stopped by the user");
+        }
+
         _run = PulsatorRunState.Stopped;
         _targets.Reset(); // m2: resolution / discovery cancelled; the next Play starts again
         RaiseRun();
@@ -293,10 +435,12 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     {
         OnPropertyChanged(nameof(RunState));
         OnPropertyChanged(nameof(RunText));
+        OnPropertyChanged(nameof(TogglePlayGlyph));
         PlayCommand.RaiseCanExecuteChanged();
         PauseCommand.RaiseCanExecuteChanged();
         StopCommand.RaiseCanExecuteChanged();
         RediscoverCommand.RaiseCanExecuteChanged();
+        TogglePlayCommand.RaiseCanExecuteChanged();
     }
 
     // ----- Tick (application UI tick) -------------------------------------------------------------------------------
@@ -333,7 +477,13 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         SyncSlots();
+        FlushEvents();
         OnPropertyChanged(nameof(ChartNow));
+        if (_viewport.IsLive)
+        {
+            OnPropertyChanged(nameof(RangeStart)); // live: the displayed range follows; frozen: it does not move
+            OnPropertyChanged(nameof(RangeEnd));
+        }
     }
 
     private void SyncSlots()
@@ -349,6 +499,15 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             ? gateway
             : _targets.Resolve(PulsatorSlotConfig.Default(PulsatorSlotKind.Gateway), context, _snapshot, active, internet, null);
         var upstream = _targets.Resolve(Upstream.Config, context, _snapshot, active, internet, routeGateway);
+        // m3 event: the interface context changed while monitoring (address, gateway, adapter) — from the reads already
+        // made, no extra polling. Starting or the first address are not a change.
+        var key = context is null ? null : $"{context.AdapterId}|{context.Source}|{gateway.Address}";
+        if (running && key is not null && _lastContextKey is not null && key != _lastContextKey)
+        {
+            RecordEvent(ChartEventKind.ContextChange, $"Interface context changed ({_snapshot?.PrimaryAddress?.Address}, gateway {gateway.Address ?? "none"})");
+        }
+
+        _lastContextKey = running ? key ?? _lastContextKey : null;
         var name = _adapter?.Name ?? _adapterId ?? string.Empty;
         Gateway.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, gateway);
         Upstream.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, upstream);
@@ -463,6 +622,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         _disposed = true;
+        Services.Pulse.SystemPowerChanged -= OnPowerChanged;
+        PropertyChanged -= OnOwnPropertyChanged;
         _targets.Dispose();
         foreach (var slot in Slots)
         {

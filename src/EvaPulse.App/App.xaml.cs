@@ -131,6 +131,7 @@ public partial class App : Application
         _host = new ModuleWindowHost(_viewModel, Dispatcher, shell.DockBounds, shell.WorkAreaOf); // Phase 6.3.2: compact placement
         _viewModel.PropertyChanged += OnViewModelChanged;
         _tray = new TrayIconManager(_viewModel, ShowMainWindow, ShowLauncher, RecallFromTray, RequestQuit);
+        _ = new PulsatorNotifier(_viewModel); // 6.5-m3: opt-in sound / taskbar flash on Pulsator alarms (kept alive by its subscriptions)
         _window.ApplyMode(); // Phase 6.2.2-a4: one Pulse shell, compact or expanded
         _viewModel.StartCommand.Failed += (_, ex) => ShowError("Monitoring could not start.", ex);
         _viewModel.StopCommand.Failed += (_, ex) => ShowError("Monitoring could not stop cleanly.", ex);

@@ -209,7 +209,9 @@ public sealed class AdaptiveWorkspaceTests
 
         await using var core = new EvaPulse.Core.Pulse.PulseCore(new FakeClock(), new ManualTime(), new EvaPulse.Core.Pulse.PulseCoreOptions { ManualScheduling = true });
         var pulsator = new PulsatorViewModel(Guid.NewGuid(), null, new PulsatorServices { Pulse = core, Adapters = () => [] });
-        Assert.True(pulsator.Sizing.StretchHeight); // the chart uses extra height
+        Assert.False(pulsator.Sizing.StretchHeight); // m3 (authorized): Simple is content-fit
+        pulsator.PresentationMode = ModulePresentationMode.Advanced;
+        Assert.True(pulsator.Sizing.StretchHeight); // Advanced: the chart uses extra height
         pulsator.Dispose();
     }
 }

@@ -48,6 +48,11 @@ public sealed class PulsatorSlotViewModel : ObservableObject
 
     // m2 alert editor fields
     private bool _editAlerts;
+    private bool _editSound;
+    private bool _editFlash;
+    private bool _editShake;
+    private bool _editRecovery;
+    private bool? _lastMeasuredOk; // m3: failure / recovery events (measured attempts only)
     private string _editLatency = string.Empty;
     private string _editFailures = string.Empty;
     private Core.Statistics.StatisticsSnapshot? _stats;
@@ -158,17 +163,42 @@ public sealed class PulsatorSlotViewModel : ObservableObject
                 return PulsatorHealth.Inactive;
             }
 
-            if (_alerts.Level == PulsatorAlertLevel.Failing || !latest.Outcome.IsSuccess())
+            // m3: measured health, independent of the opt-in alert / notification policy (no invented threshold):
+            // failed = the latest measured attempt failed; degraded = it answered, but measured attempts failed in the last
+            // 60 s, or it is above the user's own latency threshold; healthy otherwise.
+            if (!latest.Outcome.IsSuccess())
             {
                 return PulsatorHealth.Failed;
             }
 
-            return _alerts.Level == PulsatorAlertLevel.Degraded
-                   || (_config.Alerts.LatencyThresholdMs is { } limit && latest.RoundTripTime?.TotalMilliseconds >= limit)
+            var recentFailures = _stats!.Rolling.Failed - _stats.Rolling.LocalErrors > 0;
+            return recentFailures || (_config.Alerts.LatencyThresholdMs is { } limit && latest.RoundTripTime?.TotalMilliseconds >= limit)
                 ? PulsatorHealth.Degraded
                 : PulsatorHealth.Healthy;
         }
     }
+
+    private bool _isDetailsOpen;
+
+    /// <summary>m3 (Advanced): the row's details & settings disclosure is open (presentation only).</summary>
+    public bool IsDetailsOpen { get => _isDetailsOpen; set => SetProperty(ref _isDetailsOpen, value); }
+
+    /// <summary>m3: the light's accessible text (the colour is never the only signal).</summary>
+    public string HealthText => Health switch
+    {
+        PulsatorHealth.Healthy => $"{Label}: answering",
+        PulsatorHealth.Degraded => $"{Label}: answering, with recent failures or above its threshold",
+        PulsatorHealth.Failed => $"{Label}: latest attempt failed",
+        _ => $"{Label}: {StateText}",
+    };
+
+    /// <summary>m3 compact row: the target without its explanation (the details overlay has it).</summary>
+    public string ShortTarget => _effectiveTarget ?? (_state == PulsatorSlotState.Discovering ? "discovering…" : "—");
+
+    /// <summary>m3 compact row: measured loss of the last 60 s in %, "—" before any measured attempt.</summary>
+    public string LossPercent => _stats?.Rolling is { NetworkAttempts: > 0 } r
+        ? string.Create(CultureInfo.InvariantCulture, $"{(r.Failed - r.LocalErrors) * 100.0 / r.NetworkAttempts:0.0} %")
+        : "—";
 
     public string MinAvgMax => _stats?.Rolling.Latency is { } l
         ? string.Create(CultureInfo.InvariantCulture, $"{l.MinimumMs:0.0} / {l.AverageMs:0.0} / {l.MaximumMs:0.0} ms")
@@ -208,6 +238,15 @@ public sealed class PulsatorSlotViewModel : ObservableObject
     internal PulsatorAlertTracker Alerts => _alerts;
 
     public bool EditAlerts { get => _editAlerts; set => SetProperty(ref _editAlerts, value); }
+
+    /// <summary>m3 notifications (opt-in, only with alerts on): system sound, taskbar flash, lights shake, recovery too.</summary>
+    public bool EditSound { get => _editSound; set => SetProperty(ref _editSound, value); }
+
+    public bool EditFlash { get => _editFlash; set => SetProperty(ref _editFlash, value); }
+
+    public bool EditShake { get => _editShake; set => SetProperty(ref _editShake, value); }
+
+    public bool EditRecovery { get => _editRecovery; set => SetProperty(ref _editRecovery, value); }
 
     /// <summary>Latency threshold in ms; empty = latency not alerted.</summary>
     public string EditLatency { get => _editLatency; set => SetProperty(ref _editLatency, value ?? string.Empty); }
@@ -293,6 +332,10 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         EditAlerts = _config.Alerts.Enabled;
         EditLatency = _config.Alerts.LatencyThresholdMs?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         EditFailures = _config.Alerts.ConsecutiveFailures.ToString(CultureInfo.InvariantCulture);
+        EditSound = _config.Alerts.Sound;
+        EditFlash = _config.Alerts.Flash;
+        EditShake = _config.Alerts.Shake;
+        EditRecovery = _config.Alerts.NotifyRecovery;
         EditError = null;
         IsEditing = true;
     }
@@ -327,7 +370,11 @@ public sealed class PulsatorSlotViewModel : ObservableObject
 
         var next = _config with
         {
-            Alerts = _config.Alerts with { Enabled = EditAlerts, LatencyThresholdMs = latency, ConsecutiveFailures = failures },
+            Alerts = _config.Alerts with
+            {
+                Enabled = EditAlerts, LatencyThresholdMs = latency, ConsecutiveFailures = failures,
+                Sound = EditSound, Flash = EditFlash, Shake = EditShake, NotifyRecovery = EditRecovery,
+            },
             Label = EditLabel.Trim(),
             Target = string.IsNullOrWhiteSpace(EditTarget) ? null : EditTarget.Trim(),
             Protocol = EditDns ? ProbeProtocol.Dns : ProbeProtocol.IcmpEcho,
@@ -457,12 +504,26 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         if (read.NewMeasurement || read.NewContext || paused)
         {
             _alerts.Reset();
+            _lastMeasuredOk = null; // a new series: no failure / recovery across it
         }
 
         if (!paused)
         {
             foreach (var sample in read.Samples)
             {
+                // m3 events: first measured failure after an answer (red), first answer after a failure (green)
+                if (sample.Outcome is not (ProbeOutcome.Cancelled or ProbeOutcome.LocalError))
+                {
+                    var ok = sample.Outcome.IsSuccess();
+                    if (_lastMeasuredOk is { } previous && previous != ok)
+                    {
+                        _owner.RecordEvent(ok ? ChartEventKind.Recovery : ChartEventKind.Failure,
+                            ok ? $"{Label}: answering again" : $"{Label}: measured failure", sample.SentAt);
+                    }
+
+                    _lastMeasuredOk = ok;
+                }
+
                 if (_alerts.Observe(sample, _config.Alerts) is { } transition)
                 {
                     _owner.RaiseAlert(this, transition);
