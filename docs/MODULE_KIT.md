@@ -176,6 +176,12 @@ and whether the time is the occurrence or the detection). Interface differences 
 over reads the module already makes — never a new timer or probe. `IncidentBuilder` groups them; interpretations stay
 qualified. Presentation filters (e.g. Pulsator `IsPlotted`) never touch leases, statistics, alerts or dispatch.
 
+## Observed outages (m3.2)
+
+`OutageLog` turns a module's own interface reads into spans (`Observe` / `EndObservation`); `LatencyChart.Outages`
+draws them. They are interface states, never measurements: never write samples, failures or losses for them.
+`ModuleSizing.OpenAtPreferredSize` lets a stretch module open at its preferred size when no geometry is saved.
+
 ## Per-mode sizing and shared animation (m3)
 
 A module may return a different `Sizing` per presentation mode (e.g. Pulsator: Simple content-fit with

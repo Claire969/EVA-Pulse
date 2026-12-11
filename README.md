@@ -91,6 +91,12 @@ and settings) and the timeline: Latency / Jitter / Loss, 1 min to 1 h (memory ke
 Live** (freezing the view never pauses monitoring), with markers for pauses, sleep, network changes, failures and
 recoveries.
 
+When the network cuts (m3.2): the lights turn red and the Pulsator says what it observed — **LINK DOWN**, **WI-FI
+DISCONNECTED** or **ADAPTER UNAVAILABLE** with its duration. The timeline shows a red dotted rail on top and a red band
+for the whole interruption (nothing is invented: the curves keep their gap, no fake loss or 0 ms). Red diamonds are
+real failed pings. Pausing or stopping is never shown as an outage. Simple shows the three lights, the Internet latency
+between two arcs and the last minute; Advanced opens larger so the graph has room.
+
 Reading the timeline (m3.1): untick a probe at the left of its row to hide its curve (monitoring continues). The scale
 stays readable — a rare spike is clipped and marked **▲** (hover for its real value); tick **Full range** to see
 everything at once. Every failed attempt is a red mark (hover: time, probe, how many). Link, adapter, Wi-Fi (roam,

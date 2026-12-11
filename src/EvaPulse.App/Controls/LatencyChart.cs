@@ -110,7 +110,7 @@ public sealed class LatencyChart : FrameworkElement
     /// <summary>Thin quiet lifeline (Simple view): no axes, labels or hint; same measured series, gaps and failure marks.</summary>
     public bool Lifeline { get => (bool)GetValue(LifelineProperty); set => SetValue(LifelineProperty, value); }
 
-    private (TimeSpan, TimeSpan, long, long, long, long, double, double, int, ChartMetric)? _drawn; // nothing changed: no redraw
+    private (TimeSpan, TimeSpan, long, long, long, long, double, double, int, ChartMetric, long)? _drawn; // nothing changed: no redraw
 
     public Brush? GatewayBrush { get => (Brush?)GetValue(GatewayBrushProperty); set => SetValue(GatewayBrushProperty, value); }
 

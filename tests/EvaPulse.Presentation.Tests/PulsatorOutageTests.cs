@@ -41,7 +41,7 @@ public sealed class PulsatorOutageTests : IAsyncLifetime
     public void A_span_opens_follows_the_kind_and_closes_as_restored()
     {
         var log = new OutageLog();
-        var t = TimeSpan.FromSeconds;
+        static TimeSpan t(double seconds) => TimeSpan.FromSeconds(seconds);
         log.Observe(OutageKind.LinkDown, t(10), "Ethernet", transitionObserved: true, "read");
         log.Observe(OutageKind.LinkDown, t(11), "Ethernet", true, "read");
         log.Observe(OutageKind.AdapterUnavailable, t(12), "Ethernet", true, "list");
@@ -62,7 +62,7 @@ public sealed class PulsatorOutageTests : IAsyncLifetime
     public void Spans_are_clipped_to_the_range_and_the_log_is_bounded()
     {
         var log = new OutageLog();
-        var t = TimeSpan.FromSeconds;
+        static TimeSpan t(double seconds) => TimeSpan.FromSeconds(seconds);
         log.Observe(OutageKind.LinkDown, t(10), "Ethernet", true, "read");
         log.Observe(null, t(20), "Ethernet", true, "read");
         log.Observe(OutageKind.LinkDown, t(50), "Ethernet", true, "read"); // open: reaches "now"
