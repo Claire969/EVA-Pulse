@@ -26,6 +26,20 @@ public sealed record PulsatorAlertSettings
     /// <summary>Answers at or above the threshold in a row that raise a degradation alarm (default 3).</summary>
     public int ConsecutiveSlow { get; init; } = DefaultConsecutiveSlow;
 
+    /// <summary>6.5-m3: notify an alarm with a system sound (opt-in).</summary>
+    public bool Sound { get; init; }
+
+    /// <summary>6.5-m3: flash the window's taskbar button (opt-in; never steals focus).</summary>
+    public bool Flash { get; init; }
+
+    /// <summary>6.5-m3: a brief, restrained shake of the lights (opt-in; none under reduced motion).</summary>
+    public bool Shake { get; init; }
+
+    /// <summary>6.5-m3: also notify the recovery (same channels, gentler sound).</summary>
+    public bool NotifyRecovery { get; init; }
+
+    public bool HasNotifications => Enabled && (Sound || Flash || Shake);
+
     public static PulsatorAlertSettings Off { get; } = new();
 
     public string? Validate()
@@ -49,6 +63,10 @@ public sealed record PulsatorAlertSettings
         ["latencyMs"] = LatencyThresholdMs,
         ["failures"] = ConsecutiveFailures,
         ["slow"] = ConsecutiveSlow,
+        ["sound"] = Sound,
+        ["flash"] = Flash,
+        ["shake"] = Shake,
+        ["recovery"] = NotifyRecovery,
     };
 
     /// <summary>Reads saved settings; missing or invalid → off (never throws).</summary>
@@ -60,12 +78,17 @@ public sealed record PulsatorAlertSettings
         }
 
         static int? Int(JsonObject o, string name) => o[name] is JsonValue v && v.TryGetValue(out int i) ? i : null;
+        static bool Bool(JsonObject o, string name) => o[name] is JsonValue v && v.TryGetValue(out bool b) && b;
         var candidate = new PulsatorAlertSettings
         {
             Enabled = o["enabled"] is JsonValue e && e.TryGetValue(out bool enabled) && enabled,
             LatencyThresholdMs = Int(o, "latencyMs"),
             ConsecutiveFailures = Int(o, "failures") ?? DefaultConsecutiveFailures,
             ConsecutiveSlow = Int(o, "slow") ?? DefaultConsecutiveSlow,
+            Sound = Bool(o, "sound"),
+            Flash = Bool(o, "flash"),
+            Shake = Bool(o, "shake"),
+            NotifyRecovery = Bool(o, "recovery"),
         };
         return candidate.Validate() is null ? candidate : Off;
     }

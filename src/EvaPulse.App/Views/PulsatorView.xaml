@@ -4,7 +4,7 @@
              xmlns:views="clr-namespace:EvaPulse.App.Views"
              xmlns:controls="clr-namespace:EvaPulse.App.Controls"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-             MinWidth="340" VerticalAlignment="Top"
+             VerticalAlignment="Stretch"
              AutomationProperties.Name="Pulsator">
     <!--
         Phase 6.5-m1 — Pulsator (DataContext: PulsatorViewModel). Interface, Play / Pause / Stop, three editable probes
@@ -75,13 +75,6 @@
                 <TextBlock Style="{StaticResource Small}" Text="{Binding RouteText}"
                            Visibility="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
 
-                <!-- m2 alerts (opt-in): state line and explicit acknowledgement; shown in both views when there is one -->
-                <DockPanel Margin="0,4,0,0" Visibility="{Binding HasAlert, Converter={StaticResource VisibleWhen}}">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource ChromeButton}" Content="Acknowledge" Command="{Binding AcknowledgeCommand}"
-                            AutomationProperties.Name="Acknowledge the alert" />
-                    <TextBlock x:Name="AlertLine" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Text="{Binding AlertText}"
-                               TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" AutomationProperties.LiveSetting="Assertive" />
-                </DockPanel>
 
                 <!-- Editor (Advanced view; an open edit is kept while the Simple view is shown) -->
                 <Grid Style="{StaticResource AdvancedOnly}">
@@ -95,7 +88,7 @@
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                                <RowDefinition /><RowDefinition /><RowDefinition />
+                                <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                             </Grid.RowDefinitions>
                             <TextBlock Style="{StaticResource Small}" Margin="0,4,8,0" Text="Label" />
                             <TextBox Grid.Column="1" Margin="0,2" Text="{Binding EditLabel, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Probe label" />
@@ -123,6 +116,14 @@
                             <TextBlock Grid.Row="8" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Failures in a row" />
                             <TextBox Grid.Row="8" Grid.Column="1" Margin="0,2" Text="{Binding EditFailures, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding EditAlerts}"
                                      AutomationProperties.Name="Consecutive measured failures that raise the alarm" />
+                            <!-- m3 notifications: opt-in, only with alerts on; never focus stealing -->
+                            <TextBlock Grid.Row="9" Style="{StaticResource Small}" Margin="0,4,8,0" Text="Notify" />
+                            <WrapPanel Grid.Row="9" Grid.Column="1" Margin="0,4" IsEnabled="{Binding EditAlerts}">
+                                <CheckBox Margin="0,0,10,2" Content="Sound" IsChecked="{Binding EditSound}" Foreground="{DynamicResource TextBrush}" ToolTip="A Windows system sound when the alarm starts" />
+                                <CheckBox Margin="0,0,10,2" Content="Flash taskbar" IsChecked="{Binding EditFlash}" Foreground="{DynamicResource TextBrush}" ToolTip="Flashes the window's taskbar button three times (no focus change)" />
+                                <CheckBox Margin="0,0,10,2" Content="Shake lights" IsChecked="{Binding EditShake}" Foreground="{DynamicResource TextBrush}" ToolTip="A brief shake of the lights (none with reduced motion)" />
+                                <CheckBox Margin="0,0,10,2" Content="Recovery too" IsChecked="{Binding EditRecovery}" Foreground="{DynamicResource TextBrush}" ToolTip="Also notify when it answers again" />
+                            </WrapPanel>
                         </Grid>
                         <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Text="{Binding EditError}"
                                    Visibility="{Binding EditError, Converter={StaticResource VisibleWhen}}" />
@@ -136,18 +137,133 @@
                 </Grid>
             </StackPanel>
         </DataTemplate>
+        <!-- m3: three lights linked by a fine line (Gateway · Upstream · Internet); text / tooltips carry the state -->
+        <DataTemplate x:Key="Lights">
+            <Grid x:Name="LightsRoot" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <TranslateTransform />
+                </Grid.RenderTransform>
+                <Rectangle Height="1" Margin="12,0,12,8" VerticalAlignment="Center" Fill="{DynamicResource BorderBrush}" />
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel Margin="4,0" ToolTip="{Binding Gateway.HealthText}" AutomationProperties.Name="{Binding Gateway.HealthText}">
+                        <controls:HealthLight DotSize="9" Health="{Binding Gateway.Health}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="9" HorizontalAlignment="Center" Text="GW" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Margin="10,0" ToolTip="{Binding Upstream.HealthText}" AutomationProperties.Name="{Binding Upstream.HealthText}">
+                        <controls:HealthLight DotSize="9" Health="{Binding Upstream.Health}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="9" HorizontalAlignment="Center" Text="UP" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Margin="4,0" ToolTip="{Binding Internet.HealthText}" AutomationProperties.Name="{Binding Internet.HealthText}">
+                        <controls:HealthLight DotSize="9" Health="{Binding Internet.Health}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="9" HorizontalAlignment="Center" Text="NET" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="LightsLarge">
+            <Grid x:Name="LightsRoot" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <TranslateTransform />
+                </Grid.RenderTransform>
+                <Rectangle Height="1" Margin="30,0,30,14" VerticalAlignment="Center" Fill="{DynamicResource BorderBrush}" />
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel Width="88" ToolTip="{Binding Gateway.HealthText}" AutomationProperties.Name="{Binding Gateway.HealthText}">
+                        <controls:HealthLight DotSize="13" Health="{Binding Gateway.Health}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="10" HorizontalAlignment="Center" Text="{Binding Gateway.Label}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Width="88" ToolTip="{Binding Upstream.HealthText}" AutomationProperties.Name="{Binding Upstream.HealthText}">
+                        <controls:HealthLight DotSize="13" Health="{Binding Upstream.Health}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="10" HorizontalAlignment="Center" Text="{Binding Upstream.Label}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Width="88" ToolTip="{Binding Internet.HealthText}" AutomationProperties.Name="{Binding Internet.HealthText}">
+                        <controls:HealthLight DotSize="13" Health="{Binding Internet.Health}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="10" HorizontalAlignment="Center" Text="{Binding Internet.Label}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- m3: one compact row per destination (series accent from the container's Tag); click for details & settings -->
+        <DataTemplate x:Key="ProbeRow">
+            <StackPanel Margin="0,2,0,0">
+                <ToggleButton IsChecked="{Binding IsDetailsOpen}" Cursor="Hand" Focusable="True" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                              Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                              AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding StateText}" ToolTip="{Binding StateText}">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Row" Background="{DynamicResource PulseTile}" CornerRadius="4" Padding="0,4,6,4" BorderThickness="1" BorderBrush="Transparent">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="64" />
+                                        <ColumnDefinition Width="64" />
+                                        <ColumnDefinition Width="58" />
+                                    </Grid.ColumnDefinitions>
+                                    <Rectangle Width="3" Margin="0,0,8,0" RadiusX="1.5" RadiusY="1.5"
+                                               Fill="{TemplateBinding Tag}" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="11">
+                                        <Run Text="{Binding Label, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                                        <Run Text="  " /><Run Text="{Binding ShortTarget, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="Cascadia Mono, Consolas, Segoe UI" />
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                               Text="{Binding CurrentText}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                               Text="{Binding Jitter}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                               Text="{Binding LossPercent}" Foreground="{DynamicResource TextBrush}" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <!-- alarm line stays visible on the row even when the details are closed -->
+                <DockPanel Margin="11,2,0,0" Visibility="{Binding HasAlert, Converter={StaticResource VisibleWhen}}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ChromeButton}" Padding="6,0" Content="Acknowledge" Command="{Binding AcknowledgeCommand}"
+                            AutomationProperties.Name="Acknowledge the alert" />
+                    <TextBlock VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Text="{Binding AlertText}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource WarningBrush}" AutomationProperties.LiveSetting="Assertive" />
+                </DockPanel>
+                <Border Margin="11,2,0,2" Padding="8,6" Background="{DynamicResource PulseTile}" CornerRadius="4"
+                        Visibility="{Binding IsDetailsOpen, Converter={StaticResource VisibleWhen}}">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource SlotCard}" />
+                </Border>
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
 
+    <UserControl.Style>
+        <Style TargetType="UserControl">
+            <Setter Property="MinWidth" Value="420" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSimple}" Value="True">
+                    <Setter Property="MinWidth" Value="228" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Style>
+
     <Border Background="{DynamicResource PulsePanel}" BorderBrush="{DynamicResource PulseBorder}" BorderThickness="{DynamicResource Module.FrameThickness}" CornerRadius="{DynamicResource Module.FrameRadius}">
-        <!-- r5.4.2: natural-size header, controls and probes on top; the chart takes the remaining height (stretch window) -->
-        <DockPanel Margin="10,6,10,10" LastChildFill="True">
-            <!-- 6.5-r2 ModuleShell header: grip, heartbeat icon, title | More (Play / Pause / Stop), Minimize, Pin, Close -->
+        <!-- 6.5-m3: one live view model, two presentations. Simple: lights, Internet latency, 60 s lifeline (content-fit,
+             compact). Advanced: lights, three compact rows (details & settings on demand), the full timeline (stretch). -->
+        <DockPanel Margin="8,4,8,8" LastChildFill="True">
             <views:ModuleShellHeader DockPanel.Dock="Top" GripToolTip="Drag to move">
                 <views:ModuleShellHeader.Icon>
                     <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Heartbeat}" Stroke="{DynamicResource CyanBrush}" />
                 </views:ModuleShellHeader.Icon>
                 <views:ModuleShellHeader.Heading>
-                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="PULSATOR" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="PULSATOR" Foreground="{DynamicResource TextBrush}" ToolTip="{Binding AdapterText}" />
                 </views:ModuleShellHeader.Heading>
                 <views:ModuleShellHeader.ModuleMenu>
                     <ContextMenu>
@@ -155,61 +271,117 @@
                         <MenuItem Header="P_ause" Command="{Binding PauseCommand}" />
                         <MenuItem Header="_Stop" Command="{Binding StopCommand}" />
                         <Separator />
+                        <MenuItem Header="_Interface" ItemsSource="{Binding AdapterChoices}">
+                            <MenuItem.ItemContainerStyle>
+                                <Style TargetType="MenuItem">
+                                    <Setter Property="Header" Value="{Binding Name}" />
+                                    <Setter Property="Command" Value="{Binding DataContext.SelectAdapterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <Setter Property="CommandParameter" Value="{Binding}" />
+                                </Style>
+                            </MenuItem.ItemContainerStyle>
+                        </MenuItem>
                         <MenuItem Header="_Rediscover upstream hop" Command="{Binding RediscoverCommand}"
                                   ToolTip="A new bounded route discovery towards the Internet target (while monitoring runs)" />
                     </ContextMenu>
                 </views:ModuleShellHeader.ModuleMenu>
             </views:ModuleShellHeader>
 
-            <!-- Interface and monitoring controls (r5.4.2: wrap to two lines when narrow instead of being cut off) -->
-            <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,0">
-                <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
-                <!-- r5.4.2: selected by item identity (SelectedAdapterChoice is an instance of AdapterChoices), not by value lookup -->
-                <ComboBox MinWidth="150" ItemsSource="{Binding AdapterChoices}" SelectedItem="{Binding SelectedAdapterChoice}"
-                          shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Interface"
-                          ToolTip="{Binding AdapterText}">
-                    <!-- r1: explicit template (the selection box showed the raw NetworkAdapterInfo record) -->
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button Style="{StaticResource AdapterRefreshButton}" Command="{Binding RefreshAdaptersCommand}" /> <!-- r5.1 UX-01 -->
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                    <Button Style="{StaticResource ChromeButton}" Content="▶ Play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play monitoring" />
-                    <Button Style="{StaticResource ChromeButton}" Content="❚❚ Pause" Command="{Binding PauseCommand}" AutomationProperties.Name="Pause monitoring" />
-                    <Button Style="{StaticResource ChromeButton}" Content="■ Stop" Command="{Binding StopCommand}" AutomationProperties.Name="Stop monitoring" Margin="0" />
-                </StackPanel>
-            </WrapPanel>
-            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,0" Style="{StaticResource Small}" TextWrapping="Wrap">
-                <Run Text="{Binding AdapterText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RunText, Mode=OneWay}" />
-            </TextBlock>
+            <!-- ===================== SIMPLE ===================== -->
+            <StackPanel DockPanel.Dock="Top" Visibility="{Binding IsSimple, Converter={StaticResource VisibleWhen}}">
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <!-- compact run control: Play when stopped / paused, Pause when running; the tooltip says the state -->
+                    <Button Style="{StaticResource VectorIconButton}" Width="26" Height="24" VerticalAlignment="Center" Command="{Binding TogglePlayCommand}"
+                            ToolTip="{Binding RunText}" AutomationProperties.Name="Play or pause monitoring" AutomationProperties.HelpText="{Binding RunText}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <TextBlock FontSize="11" Text="{Binding TogglePlayGlyph}" Foreground="{DynamicResource TextBrush}" />
+                    </Button>
+                    <ContentControl Grid.Column="1" Margin="6,0" HorizontalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource Lights}" Focusable="False" />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip="Internet probe: current round-trip time (never an average of the three)">
+                        <TextBlock HorizontalAlignment="Right" FontSize="20" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                   Text="{Binding InternetLatencyText}" Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="Internet latency" />
+                        <TextBlock HorizontalAlignment="Right" FontSize="9" Text="Internet" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </Grid>
+                <!-- lifeline: the three measured series, last 60 s, no axes; gaps and failures kept -->
+                <controls:LatencyChart Height="26" Margin="0,4,0,0" Lifeline="True"
+                                       Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
+                                       GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
+                                       GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
+                                       InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}" History="{Binding LifelineSpan}"
+                                       ToolTip="Last 60 s: gateway, upstream, Internet (measured round-trip times)" AutomationProperties.Name="Pulsator lifeline" />
+            </StackPanel>
 
-            <!-- Three probes -->
-            <Border DockPanel.Dock="Top" Margin="0,8,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotGateway}" BorderThickness="3,0,0,0">
-                <ContentPresenter Content="{Binding Gateway}" ContentTemplate="{StaticResource SlotCard}" />
-            </Border>
-            <Border DockPanel.Dock="Top" Margin="0,6,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotUpstream}" BorderThickness="3,0,0,0">
-                <ContentPresenter Content="{Binding Upstream}" ContentTemplate="{StaticResource SlotCard}" />
-            </Border>
-            <Border DockPanel.Dock="Top" Margin="0,6,0,0" Padding="8" Background="{DynamicResource PulseTile}" CornerRadius="5" BorderBrush="{DynamicResource SlotInternet}" BorderThickness="3,0,0,0">
-                <ContentPresenter Content="{Binding Internet}" ContentTemplate="{StaticResource SlotCard}" />
-            </Border>
+            <!-- ===================== ADVANCED ===================== -->
+            <DockPanel Visibility="{Binding IsAdvanced, Converter={StaticResource VisibleWhen}}" LastChildFill="True">
+                <!-- compact controls: interface, refresh, play / pause / stop, state -->
+                <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,0">
+                    <ComboBox Width="170" Margin="0,0,4,4" ItemsSource="{Binding AdapterChoices}" SelectedItem="{Binding SelectedAdapterChoice}"
+                              shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Interface" ToolTip="{Binding AdapterText}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Description}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Style="{StaticResource AdapterRefreshButton}" Margin="0,0,8,4" Command="{Binding RefreshAdaptersCommand}" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,4,4" Padding="8,1" Content="▶" Command="{Binding PlayCommand}" ToolTip="Play" AutomationProperties.Name="Play monitoring" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,4,4" Padding="8,1" Content="❚❚" Command="{Binding PauseCommand}" ToolTip="Pause" AutomationProperties.Name="Pause monitoring" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,8,4" Padding="8,1" Content="■" Command="{Binding StopCommand}" ToolTip="Stop" AutomationProperties.Name="Stop monitoring" />
+                    <TextBlock VerticalAlignment="Center" Margin="0,0,0,4" Style="{StaticResource Small}" Text="{Binding RunText}" />
+                </WrapPanel>
 
-            <!-- Live chart (existing RAM history, ≤ 15 min) -->
-            <DockPanel DockPanel.Dock="Top" Margin="0,10,0,2">
-                <ComboBox DockPanel.Dock="Right" Width="90" ItemsSource="{Binding HistoryChoices}" SelectedItem="{Binding HistoryChoice}"
-                          shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Chart history" />
-                <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center" TextWrapping="Wrap"
-                           Text="Latency (ms) · green gateway · amber upstream · cyan Internet · up to 15 min kept in memory" />
+                <ContentControl DockPanel.Dock="Top" Margin="0,4,0,2" HorizontalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource LightsLarge}" Focusable="False" />
+
+                <!-- three compact rows: destination | current | jitter | loss (60 s); click a row for details & settings -->
+                <Grid DockPanel.Dock="Top" Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="64" />
+                        <ColumnDefinition Width="64" />
+                        <ColumnDefinition Width="58" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Small}" Margin="12,0,0,0" Text="Destination" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource Small}" HorizontalAlignment="Right" Text="Current" ToolTip="Latest round-trip time when recent (ms)" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource Small}" HorizontalAlignment="Right" Text="Jitter" ToolTip="Mean |RTT(n) − RTT(n−1)| of consecutive answers, last 60 s (ms)" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource Small}" HorizontalAlignment="Right" Text="Loss" ToolTip="Failed measured attempts ÷ measured attempts, last 60 s" />
+                </Grid>
+                <ContentControl DockPanel.Dock="Top" Content="{Binding Gateway}" ContentTemplate="{StaticResource ProbeRow}" Tag="{DynamicResource SlotGateway}" Focusable="False" />
+                <ContentControl DockPanel.Dock="Top" Content="{Binding Upstream}" ContentTemplate="{StaticResource ProbeRow}" Tag="{DynamicResource SlotUpstream}" Focusable="False" />
+                <ContentControl DockPanel.Dock="Top" Content="{Binding Internet}" ContentTemplate="{StaticResource ProbeRow}" Tag="{DynamicResource SlotInternet}" Focusable="False" />
+
+                <!-- timeline toolbar: metric, period, previous / next, zoom, Freeze / Live (never changes monitoring) -->
+                <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,2">
+                    <ComboBox Width="82" Margin="0,0,6,2" ItemsSource="{Binding MetricChoices}" SelectedItem="{Binding Metric}" ToolTip="{Binding MetricDefinition}"
+                              shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Chart metric" />
+                    <ComboBox Width="58" Margin="0,0,6,2" ItemsSource="{Binding PeriodChoices}" SelectedItem="{Binding PeriodChoice}"
+                              shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Chart period" ToolTip="Displayed period (monitoring is unchanged)" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,2,2" Padding="6,1" Content="◀" Command="{Binding PreviousCommand}" ToolTip="Earlier (freezes the view)" AutomationProperties.Name="Earlier" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,6,2" Padding="6,1" Content="▶" Command="{Binding NextCommand}" ToolTip="Later" AutomationProperties.Name="Later" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,2,2" Padding="6,1" Content="−" Command="{Binding ZoomOutCommand}" ToolTip="Longer period" AutomationProperties.Name="Zoom out" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,6,2" Padding="6,1" Content="+" Command="{Binding ZoomInCommand}" ToolTip="Shorter period" AutomationProperties.Name="Zoom in" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,2,2" Padding="8,1" Content="Freeze" Command="{Binding FreezeCommand}"
+                            ToolTip="Hold the displayed range (monitoring and history continue — this is not Pause)"
+                            Visibility="{Binding IsLive, Converter={StaticResource VisibleWhen}}" />
+                    <Button Style="{StaticResource ChromeButton}" Margin="0,0,2,2" Padding="8,1" Content="Live" Command="{Binding LiveCommand}" ToolTip="Follow the newest data again"
+                            Visibility="{Binding IsFrozen, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock VerticalAlignment="Center" Margin="6,0,0,2" Style="{StaticResource Small}" Text="{Binding RangeText}" />
+                </WrapPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Small}" Foreground="{DynamicResource WarningBrush}" Text="{Binding RetentionNote}"
+                           Visibility="{Binding RetentionNote, Converter={StaticResource VisibleWhen}}" />
+                <controls:LatencyChart MinHeight="150" Metric="{Binding Metric}" Events="{Binding Events}"
+                                       Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
+                                       GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
+                                       GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
+                                       InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}"
+                                       RangeStart="{Binding RangeStart}" RangeEnd="{Binding RangeEnd}"
+                                       EmptyText="Press Play to start this Pulsator" AutomationProperties.Name="Pulsator timeline"
+                                       ToolTip="{Binding MetricDefinition}" />
             </DockPanel>
-            <controls:LatencyChart MinHeight="170" Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
-                                   GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
-                                   GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
-                                   InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}" History="{Binding History}"
-                                   EmptyText="Press Play to start this Pulsator" AutomationProperties.Name="Pulsator latency chart" />
         </DockPanel>
     </Border>
 </UserControl>

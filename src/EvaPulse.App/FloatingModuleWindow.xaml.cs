@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Data;
 using System.Windows.Threading;
 using EvaPulse.Presentation.IpConfig;
 using EvaPulse.Presentation.Workspace;
@@ -296,6 +297,13 @@ public partial class FloatingModuleWindow : Window
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // 6.5-m3: a module whose sizing policy depends on its mode (Pulsator: Simple content-fit / Advanced stretch).
+        if (e.PropertyName == nameof(HostedModule.Sizing))
+        {
+            ReapplySizing();
+            return;
+        }
+
         // IP details, or r5.2 Simple ⇄ Advanced: a content-fit window fits its new content (a stretch one keeps its size).
         if (e.PropertyName is "IsExpanded" || (e.PropertyName == nameof(HostedModule.PresentationMode) && !_viewModel.Sizing.StretchHeight))
         {
@@ -305,10 +313,45 @@ public partial class FloatingModuleWindow : Window
         }
     }
 
+    /// <summary>
+    /// 6.5-m3: the module changed its policy at run time (Simple ⇄ Advanced): stretch → content-fit returns to its
+    /// content height and compact width; content-fit → stretch keeps the window and lets the content fill it.
+    /// </summary>
+    private void ReapplySizing()
+    {
+        var sizing = _viewModel.Sizing;
+        BindingOperations.ClearBinding(Body, MinHeightProperty);
+        Body.MinHeight = 0;
+        MaxWidth = double.PositiveInfinity;
+        MinHeight = 120;
+        MinWidth = sizing.MinWindowWidth ?? ChassisMinWidth;
+        ApplySizing();
+        if (sizing.StretchHeight)
+        {
+            SizeToContent = SizeToContent.Manual;
+            Height = Math.Min(Math.Max(ActualHeight, _viewModel.Metrics.PreferredHeight), SystemParameters.WorkArea.Height);
+            Width = Math.Max(ActualWidth, _viewModel.Metrics.PreferredWidth);
+        }
+        else
+        {
+            Width = Math.Min(ActualWidth, MaxWidth);
+            SizeToContent = SizeToContent.Height;
+        }
+
+        Dispatcher.InvokeAsync(FitToWorkArea, DispatcherPriority.Loaded);
+    }
+
+    private const double ChassisMinWidth = 320;
+
     /// <summary>r5.1 (UX-02): the module's per-axis policy — useful maximum width; content-fit or stretch height.</summary>
     private void ApplySizing()
     {
         var sizing = _viewModel.Sizing;
+        if (sizing.MinWindowWidth is { } floor)
+        {
+            MinWidth = floor; // 6.5-m3: a compact module (Simple Pulsator) may be narrower than the chassis default
+        }
+
         if (sizing.MaxContentWidth is { } cap)
         {
             // r5.4.1: the window is exactly as wide as its content may be (the old +24 frame left empty side bands).
@@ -341,7 +384,9 @@ public partial class FloatingModuleWindow : Window
 
         // r5.4.2: never narrower than the module's useful minimum (the content is not scrolled across: below it, the right
         // side of the header was cut off), within the monitor's work area.
-        MinWidth = DetachedWindowFit.MinWidth(MinWidth, _viewModel.Metrics, ContentFrameWidth, SystemParameters.WorkArea.Width);
+        MinWidth = sizing.MinWindowWidth is { } compact
+            ? Math.Min(compact, SystemParameters.WorkArea.Width)
+            : DetachedWindowFit.MinWidth(MinWidth, _viewModel.Metrics, ContentFrameWidth, SystemParameters.WorkArea.Width);
     }
 
     /// <summary>

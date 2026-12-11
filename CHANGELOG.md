@@ -5,6 +5,46 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-m3: Pulsator visual refit & timeline
+- **Simple (small and light):** ≈ 232–280 DIP wide, content-fit height (≈ 125–165 DIP with the header). A compact
+  Play / Pause control (its tooltip says Running / Paused / Stopped), three small health lights (GW · UP · NET) linked
+  by a fine line, the **Internet** probe's current RTT (labelled; never an average of the three paths; "—" when
+  stopped, stale or unavailable, "lost" when the latest attempt failed) and a thin 60 s **lifeline** of the three
+  measured series (no axes, gaps and failure marks kept, no invented samples, no extra traffic). Interface choice,
+  Play / Pause / Stop and Rediscover in the header menu.
+- **Advanced (diagnostic instrument):** compact controls (interface, refresh, ▶ ❚❚ ■, state), the three lights, then
+  exactly **three compact rows** — destination, current (ms), jitter (ms), loss (%) — with the series accent
+  (Gateway green, Upstream amber, Internet cyan, from the theme). A row opens its **details & settings** disclosure
+  (target, auto / manual, IP / host name, ICMP / DNS resolver and query, cadence, timeout, min / avg / max, counts,
+  route evidence, alert and notification settings — editable even when the target is unavailable). The alarm line
+  with Acknowledge stays on the row. The **timeline** below takes the remaining height: metric Latency / Jitter /
+  Loss (definitions in the tooltip), periods 1m / 5m / 10m / 1h, ◀ ▶ (half a period, freezes), − + (zoom through the
+  presets), **Freeze / Live**, the range in local time, an honest note when the range reaches beyond the 15 min kept
+  in memory, and event ticks. Stretch on both axes; Simple and Advanced keep separate window sizes policies.
+- **Health lights (measured, separate from alerts):** healthy = latest attempt answered and no measured failure in
+  the last 60 s; degraded = answering, but measured failures in the last 60 s or above the user's own latency
+  threshold; failed = latest measured attempt failed; inactive = stopped / paused / unavailable / discovering /
+  waiting / no recent sample (text and tooltip say which). A slow breathing halo (≈ 3.2 s) around a stable dot, one
+  shared clock for the whole app, idle when no light is visible, static under reduced motion. No fake activity pulse.
+- **Timeline semantics:** jitter = |RTT(n) − RTT(n−1)| of consecutive answers of one context (none across a failure,
+  gap or context change); loss = failed measured attempts ÷ measured attempts of the preceding 10 s, per context
+  (local errors, cancelled, skipped, refused, unavailable are not attempts). Derived from the timestamped points, not
+  from today's aggregate; min / max kept per pixel column (peaks survive), work bounded by the pixel width; a frozen
+  unchanged range is not redrawn; hidden charts do no work. Lines never cross contexts, gaps, pause or sleep.
+- **Events (real observations only):** amber — interface context changed while monitoring (address / gateway /
+  adapter, from reads already made); gray — started / paused / resumed / stopped by the user, computer slept /
+  resumed (Pulse Core's real power signal); red / green — a probe's first measured failure after an answer and its
+  first answer after a failure. Bounded log (256). **Wi-Fi roaming is not marked**: no reliable roam event exists in
+  the shared context yet (documented limitation, nothing guessed).
+- **Notifications (m2 deferred, now done, opt-in per probe):** with alerts on — system sound (exclamation; asterisk for
+  recovery), taskbar flash (3×, tray only: no activation, no focus stealing), restrained lights shake (≈ 0.4 s, 4 DIP;
+  none under reduced motion, visible view only), recovery too. Default off; at most one notification per probe and
+  kind every 30 s; Acknowledge silences the alarm line without stopping probes or faking recovery. Settings persist
+  with the probe (`alerts.sound|flash|shake|recovery`, absent → off). No downloaded media, no new storage.
+- Tests changed (authorized): Pulsator sizing is now per mode (Simple content-fit, Advanced stretch) in
+  `WindowChassisTests` and `AdaptiveWorkspaceTests`; `WindowFitTests` accepts the Simple lifeline's thin fixed height
+  and checks the Advanced timeline fills. CI now also builds PRs whose base is a milestone branch (`m[0-9]/**`).
+
 ### Added — Phase 6.5-m2: Pulsator Intelligence
 - **Gateway from Windows' route.** The automatic Gateway probe uses the next hop of Windows' own route from the selected
   interface's address towards the Internet target (`GetBestRoute2`, read-only), so several gateways / metrics follow

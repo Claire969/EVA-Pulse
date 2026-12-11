@@ -1029,6 +1029,27 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 49. Phase 6.5-m3 — Pulsator visual refit & timeline
+
+- [ ] Simple, detached: about 232–280 DIP wide, natural height (no blank area under the lifeline), header usable;
+      three lights breathe slowly (not blinking), Internet ms readable, lifeline shows the three series. Docked in a
+      small zone: same, no clipping.
+- [ ] Advanced: exactly three rows (destination, current, jitter, loss) under the lights; a row opens details &
+      settings (edit works with an unavailable target); chart fills the remaining height; resize both axes; narrow →
+      toolbar wraps, nothing clipped; Workspace does not grow.
+- [ ] Switch Simple ⇄ Advanced (header and Dock global switch) while monitoring: no restart, history kept, open edit
+      kept, window size policy changes (Simple compact / Advanced stretch).
+- [ ] Timeline: Latency / Jitter / Loss (units, tooltip definitions); 1m / 5m / 10m / 1h (1 h shows the 15-min note);
+      ◀ ▶ − +; Freeze keeps the view while monitoring continues (not Pause), Live returns; Pause / Play / unplug /
+      sleep / address change → gaps, gray / amber ticks, no line across; block 1.1.1.1 → red tick then green.
+- [ ] Health: lights green / amber / red / gray as defined; tooltips and screen reader say the state; reduced motion
+      (Windows "Animation effects" off) → static halos; minimized / hidden Pulsator → no CPU from breathing.
+- [ ] Notifications: off by default; enable alerts + sound / flash / shake / recovery on Internet, block it → one sound,
+      3 taskbar flashes, lights shake once; no focus change; no repeat within 30 s; Acknowledge; unblock → recovery.
+- [ ] Themes: Upper Deck, Clear Lab, Crystal Blue, a custom theme — series colours, lights and halos readable (no
+      neon on light themes); DPI 100 / 150 %, two monitors.
+- [ ] Previous unconfirmed checks (§44–§48) remain open.
+
 ## 48. Phase 6.5-m2 — Pulsator Intelligence
 
 CI proves the rules on fakes only: real routing, ICMP TTL handling, DNS binding, power events and WPF rendering need

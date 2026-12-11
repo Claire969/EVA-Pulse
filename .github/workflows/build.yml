@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
   pull_request:
     # 'ci/**', 'r[0-9]/**': dependent PRs stacked on a branch that is not merged yet (one PR per consolidation step)
-    branches: [main, 'ci/**', 'r[0-9]/**', 'r[0-9].[0-9]/**', 'r[0-9].[0-9].[0-9]/**', 'dev/**']
+    branches: [main, 'ci/**', 'r[0-9]/**', 'r[0-9].[0-9]/**', 'r[0-9].[0-9].[0-9]/**', 'dev/**', 'm[0-9]/**']
   push:
     branches: [main]
 

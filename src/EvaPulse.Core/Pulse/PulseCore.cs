@@ -123,6 +123,9 @@ public sealed class PulseCore : IAsyncDisposable
     /// <summary>Time base of every sample timestamp of this core.</summary>
     public IMonotonicClock Clock => _clock;
 
+    /// <summary>6.5-m3: wall clock of the core (display of local times only; ordering uses <see cref="Clock"/>).</summary>
+    public TimeProvider Time => _time;
+
     /// <summary>Global monitoring pause (runtime only).</summary>
     public bool IsPaused
     {
@@ -442,6 +445,9 @@ public sealed class PulseCore : IAsyncDisposable
 
     private bool _systemSuspended;
 
+    /// <summary>6.5-m3: raised after a real suspend (true) or resume (false) signal, on the signalling thread.</summary>
+    public event EventHandler<bool>? SystemPowerChanged;
+
     /// <summary>True between a real suspend signal and the following resume.</summary>
     public bool IsSystemSuspended
     {
@@ -476,6 +482,7 @@ public sealed class PulseCore : IAsyncDisposable
 
         Wake();
         RaiseChanged();
+        SystemPowerChanged?.Invoke(this, true);
     }
 
     /// <summary>
@@ -504,6 +511,7 @@ public sealed class PulseCore : IAsyncDisposable
 
         Wake();
         RaiseChanged();
+        SystemPowerChanged?.Invoke(this, false);
     }
 
     // ----- Scheduling -------------------------------------------------------------------------------------------

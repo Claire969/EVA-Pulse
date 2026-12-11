@@ -169,3 +169,11 @@ latency of the Simple view), `RediscoverCommand`, `AlertChanged`. The same insta
 state is reset by switching. New probe transports go through Pulse Core leases; discovery-style traffic stays out of
 streams and histories.
 
+## Per-mode sizing and shared animation (m3)
+
+A module may return a different `Sizing` per presentation mode (e.g. Pulsator: Simple content-fit with
+`MinWindowWidth`, Advanced stretch); it raises `nameof(Sizing)` and calls `ResetMetrics()` when the mode changes, and
+the detached window re-applies the policy (`FloatingModuleWindow.ReapplySizing`). `ModuleSizing.MinWindowWidth` lets a
+compact module go below the chassis default (320). Animated indicators use the shared `BreathingClock` (one timer,
+visible subscribers only, reduced motion static) — never a timer per element.
+

@@ -1493,6 +1493,33 @@ Platform: IcmpProbe : IHopProbe (IP_OPTION_INFORMATION.Ttl, reply address), Wind
   in CI; DNS resolution of a name uses the interface's first IPv4 DNS server only; names are resolved once per
   run/context (no TTL-based refresh in m2); alert notifications are deferred to m3.
 
+## Phase 6.5-m3 — Pulsator visual refit & timeline
+
+```
+PulsatorViewModel (one live instance; Simple / Advanced = presentation)
+  Sizing  : Simple → ModuleSizing(content-fit, MaxContentWidth 280, MinWindowWidth 232); Advanced → stretch, min 420
+  Metrics : declared per mode; a mode change ResetMetrics() (zone minimums) and raises Sizing (window re-applies)
+  Viewport: ChartViewport (presets, Live / Freeze, Previous / Next, zoom, Retained / RetentionNote — 15 min RAM)
+  Metric  : ChartMetric (Latency | Jitter | Loss) → ChartMetrics.Derive(points, metric, maxGap)
+  Events  : ChartEventLog (bounded 256) ← user actions, context key changes, PulseCore.SystemPowerChanged, slot
+            measured failure / recovery transitions (ConcurrentQueue → flushed on the UI tick)
+  Slots   : Health (measured), HealthText, ShortTarget, CurrentText, Jitter, LossPercent, IsDetailsOpen, alerts
+App: PulsatorView (Simple / Advanced templates), HealthLight + BreathingClock (one DispatcherTimer, 20 fps, only
+     while a breathing light is visible, none under reduced motion), LatencyChart (RangeStart/End, Metric, Events,
+     Lifeline, redraw key), PulsatorNotifier (sound, FlashWindowEx tray, 30 s quiet), FloatingModuleWindow.ReapplySizing
+```
+
+- **Time:** series keep the monotonic send time (ordering and intervals immune to wall-clock jumps); local times are
+  displayed through the core's `TimeProvider` (`LocalTime`). This deviates from "UTC internally" on purpose: a UTC
+  axis would misplace samples after a clock change; the displayed times are the computer's local time.
+- **Retention:** the RAM ring keeps ≤ 9 200 points per probe; the viewport never claims beyond 15 min (`Retained`,
+  `RetentionNote`); a frozen range that ages out says so. No disk history (m4).
+- **Health vs alerts:** `PulsatorSlotViewModel.Health` uses only measured samples and the user's own threshold;
+  alert level / acknowledgement / notifications stay the m2 policy (`PulsatorAlertTracker`) and the m3 notifier.
+- **Limits:** no roam marker (no reliable event in the shared context); event ticks are drawn without per-tick
+  tooltips (the text is in the log, not yet hit-testable); one shared breathing phase (lights breathe in sync);
+  WPF rendering, DPI, reduced motion, sounds and taskbar flash are Windows checks (§49).
+
 ## Requirements traceability
 
 | # | Requirement | Where |

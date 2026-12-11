@@ -82,7 +82,14 @@ with its query name, timeout, cadence, opt-in alerts):
   menu);
 - **Internet** — 1.1.1.1 by default (500 ms).
 Everything stays on the selected interface: when Windows would route elsewhere, nothing is sent and the reason is shown.
-Alerts (off by default) show *Degraded* / *ALARM* / *Recovered* on the probe with **Acknowledge**.
+Alerts (off by default) show *Degraded* / *ALARM* / *Recovered* on the probe with **Acknowledge**; optional sound,
+taskbar flash, lights shake and recovery notice (m3).
+
+**Simple** is a tiny instrument: three breathing lights (gateway · upstream · Internet), the Internet latency and a
+60-second lifeline. **Advanced** adds three compact rows (destination, current, jitter, loss — click a row for details
+and settings) and the timeline: Latency / Jitter / Loss, 1 min to 1 h (memory keeps 15 min), ◀ ▶ − +, **Freeze /
+Live** (freezing the view never pauses monitoring), with markers for pauses, sleep, network changes, failures and
+recoveries.
 
 ### Access point names (manufacturer database)
 
