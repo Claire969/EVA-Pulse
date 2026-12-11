@@ -203,7 +203,7 @@ public sealed class PulsatorOutageTests : IAsyncLifetime
         Assert.False(pulsator.HasOutage);
         Assert.Equal(0, Losses(pulsator, before)); // no loss point, no failure event, no fake RTT for the outage
         Assert.Equal(failuresBefore, pulsator.Events.All().Count(e => e.Kind == ChartEventKind.Failure));
-        Assert.All(pulsator.Slots, s => Assert.Empty(s.Series.Since(span.Start + TimeSpan.FromSeconds(2)).Where(p => p.Time < span.End!.Value - TimeSpan.FromSeconds(2))));
+        Assert.All(pulsator.Slots, s => Assert.DoesNotContain(s.Series.Since(span.Start + TimeSpan.FromSeconds(2)), p => p.Time < span.End!.Value - TimeSpan.FromSeconds(2)));
         Assert.Contains(pulsator.Incidents, i => i.Events.Any(e => e.Kind == ChartEventKind.AdapterGone)); // the incident list keeps it
     }
 
