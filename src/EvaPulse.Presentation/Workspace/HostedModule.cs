@@ -41,7 +41,11 @@ public sealed record WidgetMetrics(double MinWidth, double MinHeight, double Pre
 /// </summary>
 /// <param name="StretchHeight">The content fills extra height usefully.</param>
 /// <param name="MaxContentWidth">Widest useful content (DIPs), or null for no maximum.</param>
-public sealed record ModuleSizing(bool StretchHeight = false, double? MaxContentWidth = null, double? MinWindowWidth = null)
+/// <param name="OpenAtPreferredSize">6.5-m3.2: a stretch module without saved bounds opens (or switches to this mode)
+/// at its preferred size instead of its natural content height (Advanced Pulsator: the chart gets the room). Saved
+/// sizes still win.</param>
+public sealed record ModuleSizing(bool StretchHeight = false, double? MaxContentWidth = null, double? MinWindowWidth = null,
+    bool OpenAtPreferredSize = false)
 {
     /// <summary>Fit-content height, free width.</summary>
     public static ModuleSizing Default { get; } = new();

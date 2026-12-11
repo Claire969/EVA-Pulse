@@ -441,7 +441,26 @@ public partial class FloatingModuleWindow : Window
         else
         {
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            OpenAtPreferredSize();
         }
+    }
+
+    /// <summary>
+    /// 6.5-m3.2: a stretch module that asks for it opens at its preferred size (within the work area) when there is no
+    /// saved geometry — the Advanced Pulsator's chart gets ~200–260 DIP instead of its 60 DIP minimum.
+    /// </summary>
+    private void OpenAtPreferredSize()
+    {
+        var sizing = _viewModel.Sizing;
+        var metrics = _viewModel.Metrics;
+        if (!sizing.StretchHeight || !sizing.OpenAtPreferredSize || metrics.PreferredWidth <= 0 || metrics.PreferredHeight <= 0)
+        {
+            return;
+        }
+
+        SizeToContent = SizeToContent.Manual;
+        Width = Math.Clamp(metrics.PreferredWidth, MinWidth, Math.Max(MinWidth, Math.Min(MaxWidth, SystemParameters.WorkArea.Width)));
+        Height = Math.Clamp(metrics.PreferredHeight, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
     }
 
     /// <summary>At least 120 × 60 DIPs of the window must be inside the virtual screen (all monitors).</summary>

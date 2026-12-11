@@ -5,6 +5,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-m3.2: Pulsator signature instrument & outage visibility
+- **Fix (Kura's Windows test): no graph in the workspace.** Docked, the workspace sizes a module to its content, so
+  the Advanced timeline got its 60 DIP minimum — below the chart's drawing threshold once the m3.2 status lane was
+  added (30 DIP on top) — and drew nothing. Docked it now has a fixed 270 DIP (the tile grows to it); detached it stays
+  the stretch child and never goes below 120 DIP. The timeline sits in a rounded framed panel.
+- **Observed outages are unmissable.** While monitoring runs (Play), an interface the Pulsator's own reads show down is
+  an **outage span**: *Link down* (operational status down), *Wi-Fi disconnected* (no association) or *Adapter
+  unavailable* (listed earlier in this observation, now absent — removed, disabled or driver reset, not
+  distinguished). On the timeline: a red **dotted rail** in a status lane above the plot for the whole downtime
+  (extending to now while open — the dots are a duration pattern, not one ping each), a red tinted band, a dashed red
+  start line, a dashed green line when the interface is back (grey dotted when the observation ended), and the title
+  with the duration ("LINK DOWN · 20 s · ongoing") when there is room. The RTT lines keep their gap. Hover: local
+  start / end or ongoing, interface, evidence (detection by the read), "All three probes unavailable — no measurement
+  (not counted as loss)", and when the probes answered again (link restored ≠ reachability restored).
+- **Measured failed attempts** are red **diamonds** in the same lane, at their own times, aggregated per few pixels with
+  the probe(s) and count on hover, whatever the series filter. A single failed ping is visible without marking the
+  interface down; a 20 s outage is red even with zero measured failures (nothing could be sent).
+- **Lights and state:** during an observed outage the three lights turn red ("Gateway: Link down — probe unavailable,
+  no measurement"); the probes' own health, samples and statistics stay "unavailable", never a measured failure. The
+  outage state is shown in red under the Simple latency ("LINK DOWN · 20 s") and as a badge in Advanced; the Internet
+  RTT stays "—". Pause, Stop, sleep and an interface switch end the observation ("end not observed"), never a
+  recovery, and never open a span; a link already down at Play shows "earlier start not observed"; a saved adapter
+  missing from the start is not an outage (no evidence). When the IPv4 read loses the interface, the adapter list is
+  re-read at once (passive) to tell a vanished adapter from a down link.
+- **Simple — signature instrument:** three larger breathing lights across the top (GW · UP · NET, fine linking line),
+  the Internet RTT centred below in a large numeral with a discreet "ms" between two fine decorative arcs (theme
+  accent, faded ends — not a gauge), and a 46 DIP lifeline with the outage / failure lane. ≈ 320 × 210 DIP
+  (content-fit; width 290–360).
+- **Advanced — the graph gets the room:** without saved geometry the detached window opens (and switches to Advanced)
+  at ≈ 660 × 460 DIP (`ModuleSizing.OpenAtPreferredSize`); the timeline is the stretch child on both axes. Saved sizes
+  are kept (no reset). Themed compact check boxes (row filters, Full range) and Incidents toggle in every theme.
+
 ### Changed — Phase 6.5-m3.1: Pulsator readability & incident timeline
 - **Readable scale:** latency / jitter use a robust **Auto** ceiling of the *visible* series (95th percentile of the
   per-column maxima, ×1.25 headroom, minimum 5 ms) with hysteresis (grows at once, shrinks after the lower level held

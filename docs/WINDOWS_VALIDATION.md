@@ -1029,6 +1029,23 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 51. Phase 6.5-m3.2 — signature instrument & outage visibility
+
+1. **Disable / re-enable the adapter** (Settings or `ncpa.cpl`) while a Pulsator runs on it, ~20 s: within ~1–2 s the
+   three lights turn red with "Adapter unavailable — probe unavailable, no measurement", Simple shows "ADAPTER
+   UNAVAILABLE · n s" under "—", Advanced shows the red badge; the timeline shows the red dotted rail and band for the
+   whole interval with "ADAPTER UNAVAILABLE · 20 s". After re-enabling: green dashed end line, hover says when the
+   probes answered again. No red diamonds unless real pings failed. Note whether Windows reports it as link down first.
+2. **Unplug / replug an authorized test cable** 20 s: "LINK DOWN"; same checks.
+3. **Wi-Fi** disassociate / reassociate: "WI-FI DISCONNECTED".
+4. **Pause** during an outage: the span ends (grey dotted, "observation ended"), lights neutral; Play while still down:
+   a new span "earlier start not observed". Stop: nothing red. Sleep / resume: no red span for the sleep.
+5. Block only 1.1.1.1: red diamonds (hover: Internet ×N), no rail, lights per measured health.
+6. Simple ≈ 320 × 210: lights evenly spaced, the arcs frame the numeral (not a gauge), lifeline readable; Upper Deck,
+   Clear Lab, **Crystal Blue** (contrast), custom theme, 100 / 150 / 200 % DPI, docked and detached.
+7. Advanced detached without saved geometry: ≈ 660 × 460, chart ≈ 200–260 DIP; resizing grows / shrinks the chart
+   first; no main scroll bar; themed check boxes and Incidents toggle (no white native controls).
+
 ## 50. Phase 6.5-m3.1 — Pulsator readability & incident timeline
 
 1. Advanced, Play on Ethernet. Untick **Upstream**: its curve disappears, its row keeps updating, alerts unchanged;

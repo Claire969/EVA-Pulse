@@ -26,7 +26,8 @@ public sealed class LatencyChart : FrameworkElement
 {
     private double LeftMargin => Lifeline ? 0 : 52;
     private double RightMargin => Lifeline ? 0 : 10;
-    private double TopMargin => Lifeline ? 2 : 10;
+    // m3.2: a scale-independent status lane above the plot (observed outage rail; measured failed attempts)
+    private double TopMargin => Lifeline ? 8 : 30;
     private double BottomMargin => Lifeline ? 2 : 20;
 
     public static readonly DependencyProperty GatewayProperty = Register(nameof(Gateway), typeof(ChartSeries), null);
@@ -54,6 +55,11 @@ public sealed class LatencyChart : FrameworkElement
     public static readonly DependencyProperty MetricProperty = Register(nameof(Metric), typeof(ChartMetric), ChartMetric.Latency);
     public static readonly DependencyProperty EventsProperty = Register(nameof(Events), typeof(ChartEventLog), null);
     public static readonly DependencyProperty LifelineProperty = Register(nameof(Lifeline), typeof(bool), false);
+
+    // 6.5-m3.2: observed interface outages (spans), drawn as a red dotted rail + tinted band; never samples.
+    public static readonly DependencyProperty OutagesProperty = Register(nameof(Outages), typeof(OutageLog), null);
+
+    public OutageLog? Outages { get => (OutageLog?)GetValue(OutagesProperty); set => SetValue(OutagesProperty, value); }
 
     // 6.5-m3.1: readable scale (robust Auto / Full range), series names and local time for hover details.
     public static readonly DependencyProperty FullScaleProperty = Register(nameof(FullScale), typeof(bool), false);
@@ -104,7 +110,7 @@ public sealed class LatencyChart : FrameworkElement
     /// <summary>Thin quiet lifeline (Simple view): no axes, labels or hint; same measured series, gaps and failure marks.</summary>
     public bool Lifeline { get => (bool)GetValue(LifelineProperty); set => SetValue(LifelineProperty, value); }
 
-    private (TimeSpan, TimeSpan, long, long, long, long, double, double, int, ChartMetric)? _drawn; // nothing changed: no redraw
+    private (TimeSpan, TimeSpan, long, long, long, long, double, double, int, ChartMetric, long)? _drawn; // nothing changed: no redraw
 
     public Brush? GatewayBrush { get => (Brush?)GetValue(GatewayBrushProperty); set => SetValue(GatewayBrushProperty, value); }
 
@@ -247,7 +253,7 @@ public sealed class LatencyChart : FrameworkElement
         var (rangeStart, rangeEnd) = RangeEnd is { } explicitEnd ? (RangeStart ?? explicitEnd - History, explicitEnd) : (Now - History, Now);
 
         // m3: bounded work — a frozen range with unchanged data, size, theme and metric is not redrawn on every tick.
-        var key = (rangeStart, rangeEnd, Gateway?.Version ?? -1, Internet?.Version ?? -1, Dns?.Version ?? -1, Events?.Version ?? -1, width, height, Palette.Version, Metric);
+        var key = (rangeStart, rangeEnd, Gateway?.Version ?? -1, Internet?.Version ?? -1, Dns?.Version ?? -1, Events?.Version ?? -1, width, height, Palette.Version, Metric, Outages?.Version ?? -1);
         if (_drawn == key)
         {
             return;
@@ -302,9 +308,12 @@ public sealed class LatencyChart : FrameworkElement
             DrawText(dc, live ? "now" : "end", new Point(plot.Right - 22, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
         }
 
+        var outages = Outages?.Between(start, end, Now) ?? [];
+        DrawOutageBands(dc, outages, start, end, plot, dip);
         if (series.All(s => s.Data.Columns.Count == 0 && s.Data.Markers.Count == 0))
         {
-            if (!Lifeline)
+            DrawLane(dc, outages, start, end, plot, columns);
+            if (!Lifeline && outages.Count == 0)
             {
                 var hidden = !ShowGateway && !ShowInternet && !ShowDns;
                 DrawText(dc, hidden ? HiddenText : Now == TimeSpan.Zero ? EmptyText : "No data in this range",
@@ -323,9 +332,164 @@ public sealed class LatencyChart : FrameworkElement
 
         DrawEvents(dc, start, end, plot);
         dc.Pop();
+        DrawLane(dc, outages, start, end, plot, columns);
         if (!Lifeline && !FullScale && Metric != ChartMetric.Loss && highest > scale.MaximumMs)
         {
             DrawText(dc, "▲ " + ChartScale.Label(highest) + " clipped", new Point(plot.Right - 92, plot.Top + 1), Palette.TextSecondary, 9.5, dip);
+        }
+    }
+
+    private double X(TimeSpan time, TimeSpan start, TimeSpan end, Rect plot) =>
+        plot.Left + ((time - start).Ticks * plot.Width / Math.Max(1, (end - start).Ticks));
+
+    /// <summary>
+    /// m3.2: behind the series — a red tinted band over each observed outage (clipped to the range), a dashed red start
+    /// line, a dashed green end line when the interface came back (grey when the observation ended), and the title with
+    /// the duration when there is room. The RTT series keep their gap: nothing is drawn as a measurement.
+    /// </summary>
+    private void DrawOutageBands(DrawingContext dc, IReadOnlyList<OutageSpan> outages, TimeSpan start, TimeSpan end, Rect plot, double dip)
+    {
+        if (outages.Count == 0 || end <= start)
+        {
+            return;
+        }
+
+        var band = Palette.Error.Clone();
+        band.Opacity = Lifeline ? 0.18 : 0.12;
+        band.Freeze();
+        var startPen = new Pen(Palette.Error, Lifeline ? 1 : 1.4) { DashStyle = DashStyles.Dash };
+        startPen.Freeze();
+        var endPen = new Pen(Palette.Green, Lifeline ? 1 : 1.4) { DashStyle = DashStyles.Dash };
+        endPen.Freeze();
+        var unknownPen = new Pen(Palette.Stale, 1) { DashStyle = DashStyles.Dot };
+        unknownPen.Freeze();
+        var top = plot.Top - (Lifeline ? 6 : 26);
+        foreach (var span in outages)
+        {
+            var from = span.Start < start ? start : span.Start;
+            var to = span.End ?? Now;
+            to = to > end ? end : to;
+            var x0 = X(from, start, end, plot);
+            var x1 = Math.Max(x0 + 2, X(to, start, end, plot));
+            dc.DrawRectangle(band, null, new Rect(x0, plot.Top, x1 - x0, plot.Height));
+            if (span.Start >= start)
+            {
+                dc.DrawLine(startPen, new Point(x0, top), new Point(x0, plot.Bottom));
+            }
+
+            if (span.End is { } e && e <= end)
+            {
+                dc.DrawLine(span.EndKind == OutageEnd.Restored ? endPen : unknownPen, new Point(x1, top), new Point(x1, plot.Bottom));
+            }
+
+            if (!Lifeline && x1 - x0 >= 96 && plot.Height >= 46)
+            {
+                var title = new FormattedText(span.Title.ToUpperInvariant(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    new Typeface(_typeface.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), Math.Min(16, (x1 - x0) / 8), Palette.Error, dip);
+                var duration = new FormattedText(OutageSpan.DurationText(span.Duration(Now)) + (span.IsOpen ? " · ongoing" : string.Empty),
+                    CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, 12, Palette.Error, dip);
+                var middle = (x0 + x1) / 2;
+                var y = plot.Top + (plot.Height / 2) - title.Height;
+                dc.DrawText(title, new Point(middle - (title.Width / 2), y));
+                dc.DrawText(duration, new Point(middle - (duration.Width / 2), y + title.Height + 1));
+            }
+
+            _hits.Add((new Rect(x0, top - 4, x1 - x0, plot.Bottom - top + 4), span.Describe(When, Now) + FirstRecovery(span)));
+        }
+    }
+
+    /// <summary>The probes' own first answer after the interface came back (link restored ≠ reachability restored).</summary>
+    private string FirstRecovery(OutageSpan span)
+    {
+        if (span.EndKind != OutageEnd.Restored || Events is not { } log || span.End is not { } restored)
+        {
+            return string.Empty;
+        }
+
+        var answer = log.Between(restored, restored + TimeSpan.FromMinutes(2)).Where(e => e.Kind == ChartEventKind.Recovery)
+            .Select(e => (ChartEvent?)e).FirstOrDefault();
+        return answer is { } first
+            ? $"\nProbes answering again from {When(first.Time)} ({first.Probe ?? "probe"})"
+            : "\nNo probe answer observed yet after the interface came back";
+    }
+
+    /// <summary>
+    /// m3.2 status lane (scale independent): observed outages as a row of red dots (a duration pattern — one dot is
+    /// not one ping), measured failed attempts as red diamonds at their own times with the probe and count on hover.
+    /// Work is bounded by the pixel width (one dot every few pixels; failures aggregated per pixel column).
+    /// </summary>
+    private void DrawLane(DrawingContext dc, IReadOnlyList<OutageSpan> outages, TimeSpan start, TimeSpan end, Rect plot, int columns)
+    {
+        if (end <= start)
+        {
+            return;
+        }
+
+        var railY = Lifeline ? plot.Top - 4 : plot.Top - 20;
+        var step = Lifeline ? 6.0 : 10.0;
+        var radius = Lifeline ? 1.7 : 3.2;
+        foreach (var span in outages)
+        {
+            var from = span.Start < start ? start : span.Start;
+            var to = span.End ?? Now;
+            to = to > end ? end : to;
+            var x0 = X(from, start, end, plot);
+            var x1 = X(to, start, end, plot);
+            for (var x = x0 + (radius / 2); x <= x1; x += step)
+            {
+                dc.DrawEllipse(Palette.Error, null, new Point(x, railY), radius, radius);
+            }
+        }
+
+        // Measured failed attempts of the three probes, whatever the series filter (the lane is evidence, not a curve).
+        var failures = new SortedDictionary<int, List<(string Probe, int Count)>>();
+        void Collect(ChartSeries? source, string name, TimeSpan interval)
+        {
+            if (source is null)
+            {
+                return;
+            }
+
+            var gap = TimeSpan.FromTicks(Math.Max(interval.Ticks * 3, TimeSpan.FromSeconds(1).Ticks));
+            foreach (var marker in ChartDecimator.Decimate(source.Since(start), start, end, columns, gap).Markers)
+            {
+                if (marker.Kind == ChartMarkerKind.Loss)
+                {
+                    var bucket = marker.X / (Lifeline ? 3 : 5); // collisions within a few pixels share one diamond
+                    if (!failures.TryGetValue(bucket, out var list))
+                    {
+                        failures[bucket] = list = [];
+                    }
+
+                    list.Add((name, marker.Count));
+                }
+            }
+        }
+
+        Collect(Gateway, GatewayLabel, GatewayInterval ?? IcmpInterval);
+        Collect(Dns, DnsLabel, DnsInterval);
+        Collect(Internet, InternetLabel, InternetInterval ?? IcmpInterval);
+        var failY = Lifeline ? plot.Top - 4 : plot.Top - 9;
+        var size = Lifeline ? 2.2 : 3.6;
+        foreach (var (bucket, list) in failures)
+        {
+            var x = plot.Left + (bucket * (Lifeline ? 3 : 5)) + 1.5;
+            var diamond = new StreamGeometry();
+            using (var g = diamond.Open())
+            {
+                g.BeginFigure(new Point(x, failY - size), true, true);
+                g.LineTo(new Point(x + size, failY), true, false);
+                g.LineTo(new Point(x, failY + size), true, false);
+                g.LineTo(new Point(x - size, failY), true, false);
+            }
+
+            diamond.Freeze();
+            dc.DrawGeometry(Palette.Error, null, diamond);
+            var total = list.Sum(f => f.Count);
+            var at = When(start + TimeSpan.FromTicks((long)((end - start).Ticks * ((x - plot.Left) / Math.Max(1, plot.Width)))));
+            var who = string.Join(", ", list.GroupBy(f => f.Probe).Select(g => $"{g.Key} ×{g.Sum(f => f.Count)}"));
+            _hits.Add((new Rect(x - 5, failY - 6, 10, 12),
+                $"{at} · {total} measured failed attempt{(total == 1 ? string.Empty : "s")} ({who}) — measured, not an interface state"));
         }
     }
 

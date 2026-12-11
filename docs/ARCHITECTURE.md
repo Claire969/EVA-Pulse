@@ -1544,6 +1544,26 @@ Chart: ChartDecimator markers (X, kind, count) · ChartScalePolicy.RobustCeiling
 - **Limits:** Wi-Fi disconnection reasons and adapter removed vs. disabled are not exposed by the reads used (stated
   as unknown); marks are hover-only (keyboard access is the incident list); one tooltip for the whole chart.
 
+## Phase 6.5-m3.2 — observed outages and the signature instrument
+
+```
+Pulsator read (1 s, existing) → InterfaceObservation → OutageLog.Classify(obs, listedBefore) → (Known, Down?)
+  Running only (not paused / asleep / stopped) → OutageLog.Observe(down, at, interface, transitionObserved, evidence)
+  Pause / Stop / sleep (flushed Sleep event) / interface switch → OutageLog.EndObservation(at, reason)
+  read lost the interface → RefreshAdapters() (passive list re-read) → AdapterUnavailable without the 5 s list delay
+PulsatorViewModel: Outages, CurrentOutage, HasOutage, OutageText, OutageToolTip, LatencyCaption
+PulsatorSlotViewModel: LightHealth (Failed while an outage is open; Health unchanged), LightText
+LatencyChart: Outages DP → DrawOutageBands (behind the series) + DrawLane (rail dots, failure diamonds; bounded by width)
+FloatingModuleWindow: ModuleSizing.OpenAtPreferredSize → Advanced Pulsator opens at its preferred size (no saved bounds)
+```
+
+- **Separation:** spans never touch `ChartSeries`, statistics, the loss denominator, alerts or dispatch. The light colour
+  is presentation (`LightHealth`); `Health` stays measured.
+- **Evidence:** polling — the start / end are detection times (≤ one read interval late, ≤ 1 s plus the list re-read);
+  "unknown" (no IPv4 read) neither opens nor closes a span; not listed counts only after the adapter was listed in this
+  observation. Removed vs. disabled is not distinguished (no Windows evidence in these reads).
+- **Bounded:** 64 spans per Pulsator; rail dots every 10 px (6 px lifeline) and failure diamonds per 5 px bucket.
+
 ## Requirements traceability
 
 | # | Requirement | Where |
