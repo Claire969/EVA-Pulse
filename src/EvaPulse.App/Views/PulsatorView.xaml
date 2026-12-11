@@ -426,21 +426,22 @@
                 </Grid>
                 <Grid Margin="0,6,0,0" Width="210" Height="76" HorizontalAlignment="Center"
                       ToolTip="Internet probe: current round-trip time (never an average of the three)">
+                    <!-- the opacity mask only fades the arc ends (alpha only; the colour is the theme accent) -->
                     <Path Data="M 30,4 A 52,52 0 0 0 30,72" Stroke="{DynamicResource CyanBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
                         <Path.OpacityMask>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Offset="0" Color="#00000000" />
-                                <GradientStop Offset="0.5" Color="#C0000000" />
-                                <GradientStop Offset="1" Color="#00000000" />
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1" Opacity="0.75">
+                                <GradientStop Offset="0" Color="Transparent" />
+                                <GradientStop Offset="0.5" Color="Black" />
+                                <GradientStop Offset="1" Color="Transparent" />
                             </LinearGradientBrush>
                         </Path.OpacityMask>
                     </Path>
                     <Path Data="M 180,4 A 52,52 0 0 1 180,72" Stroke="{DynamicResource CyanBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
                         <Path.OpacityMask>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Offset="0" Color="#00000000" />
-                                <GradientStop Offset="0.5" Color="#C0000000" />
-                                <GradientStop Offset="1" Color="#00000000" />
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1" Opacity="0.75">
+                                <GradientStop Offset="0" Color="Transparent" />
+                                <GradientStop Offset="0.5" Color="Black" />
+                                <GradientStop Offset="1" Color="Transparent" />
                             </LinearGradientBrush>
                         </Path.OpacityMask>
                     </Path>

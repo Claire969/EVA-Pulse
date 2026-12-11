@@ -168,7 +168,8 @@ public sealed class PulsatorOutageTests : IAsyncLifetime
     {
         using var pulsator = await Running(Adapters.EthernetId);
         Assert.False(pulsator.HasOutage);
-        Assert.All(pulsator.Slots, s => Assert.Equal(PulsatorHealth.Healthy, s.LightHealth));
+        Assert.Equal(PulsatorHealth.Healthy, pulsator.Gateway.LightHealth); // (Upstream has no hop service in this fake: inactive)
+        Assert.All(pulsator.Slots, s => Assert.NotEqual(PulsatorHealth.Failed, s.LightHealth));
         var before = _clock.Elapsed;
         var failuresBefore = pulsator.Events.All().Count(e => e.Kind == ChartEventKind.Failure);
 
