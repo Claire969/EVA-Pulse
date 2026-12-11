@@ -149,7 +149,8 @@ public sealed class WindowFitTests : IAsyncLifetime
         // m3 (authorized redesign): only the Simple lifeline has a fixed (thin) height; the Advanced timeline fills.
         // m3.1 (authorized: "the graph shrinks first"): the timeline's minimum went from 150 to 60 DIP; the lifeline sits
         // under a fine baseline (margin 2 instead of 4).
-        Assert.Contains("<controls:LatencyChart Height=\"26\" Margin=\"0,2,0,0\" Lifeline=\"True\"", view, StringComparison.Ordinal);
+        // m3.2 (authorized: lifeline 40–55 DIP): 26 → 46 DIP, with the outage / failure lane on top.
+        Assert.Contains("<controls:LatencyChart Height=\"46\" Margin=\"0,2,0,0\" Lifeline=\"True\"", view, StringComparison.Ordinal);
         Assert.Contains("<controls:LatencyChart MinHeight=\"60\" Metric=", view, StringComparison.Ordinal);
         Assert.Contains("LastChildFill=\"True\"", view, StringComparison.Ordinal);
         Assert.Contains("<WrapPanel DockPanel.Dock=\"Top\"", view, StringComparison.Ordinal); // controls wrap when narrow

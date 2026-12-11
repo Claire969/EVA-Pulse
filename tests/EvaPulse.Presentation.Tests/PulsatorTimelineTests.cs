@@ -103,12 +103,15 @@ public sealed class PulsatorTimelineTests : IAsyncLifetime
         pulsator.MetricsChanged += (_, _) => changes++;
 
         Assert.False(pulsator.Sizing.StretchHeight);
-        Assert.InRange(pulsator.Metrics.PreferredWidth, 230, 280);
-        Assert.InRange(pulsator.Metrics.PreferredHeight, 125, 165);
+        // m3.2 (authorized: Kura reversed the m3 ultra-mini size; Eva's targets ≈ 300–330 × 190–220 DIP)
+        Assert.InRange(pulsator.Metrics.PreferredWidth, 300, 330);
+        Assert.InRange(pulsator.Metrics.PreferredHeight, 190, 220);
         pulsator.PresentationMode = ModulePresentationMode.Advanced;
 
         Assert.True(pulsator.Sizing.StretchHeight);
         Assert.True(pulsator.Metrics.MinWidth >= 400);
+        Assert.InRange(pulsator.Metrics.PreferredWidth, 620, 680); // m3.2: the graph deserves space
+        Assert.InRange(pulsator.Metrics.PreferredHeight, 420, 480);
         Assert.Equal(1, changes);
         await Task.CompletedTask;
     }

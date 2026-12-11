@@ -35,7 +35,7 @@ public sealed class WindowChassisTests
         Assert.True(vm.ProbeLauncher.Sizing.StretchHeight); // Probe Launcher: both axes
         var pulsator = vm.AddPulsator(null);
         Assert.False(pulsator.Sizing.StretchHeight); // m3 (authorized): Simple Pulsator is content-fit and compact
-        Assert.Equal(280, pulsator.Sizing.MaxContentWidth);
+        Assert.Equal(360, pulsator.Sizing.MaxContentWidth); // m3.2 (authorized): larger signature instrument (was 280)
         pulsator.PresentationMode = ModulePresentationMode.Advanced;
         Assert.True(pulsator.Sizing.StretchHeight); // Advanced Pulsator: both axes
         vm.ToggleThemeGalleryCommand.Execute(null);

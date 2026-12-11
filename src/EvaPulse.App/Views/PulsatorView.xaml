@@ -30,6 +30,77 @@
             <Setter Property="Visibility" Value="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource VisibleWhen}}" />
         </Style>
 
+        <!-- m3.2: themed compact check box and toggle (not the native white controls), in every theme -->
+        <Style x:Key="PulseCheck" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="Box" Width="14" Height="14" CornerRadius="3" BorderThickness="1" VerticalAlignment="Center"
+                                    BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PulseTile}">
+                                <Path x:Name="Mark" Data="M 2.5,7 L 5.5,10 L 11,3.5" Stroke="{DynamicResource CyanBrush}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
+                            </Border>
+                            <ContentPresenter x:Name="Text" Margin="5,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                            <Trigger Property="Content" Value="{x:Null}">
+                                <Setter TargetName="Text" Property="Margin" Value="0" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PulseToggle" TargetType="ToggleButton">
+            <Setter Property="Padding" Value="8,1" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PulseTile}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- m3.1: themed thin scroll bar for the local disclosures (never the default white native bar) -->
         <Style x:Key="ThinScrollBar" TargetType="ScrollBar">
             <Setter Property="Width" Value="6" />
@@ -177,23 +248,25 @@
         </DataTemplate>
         <!-- m3: three lights linked by a fine line (Gateway · Upstream · Internet); text / tooltips carry the state -->
         <DataTemplate x:Key="Lights">
+            <!-- m3.2: three larger luminous lights spread across the instrument, linked by a fine line; red during an
+                 observed interface outage (tooltip says "probe unavailable, no measurement") -->
             <Grid x:Name="LightsRoot" RenderTransformOrigin="0.5,0.5">
                 <Grid.RenderTransform>
                     <TranslateTransform />
                 </Grid.RenderTransform>
-                <Rectangle Height="1" Margin="18,0,18,8" VerticalAlignment="Center" Fill="{DynamicResource BorderBrush}" />
-                <UniformGrid Columns="3" Width="114">
-                    <StackPanel ToolTip="{Binding Gateway.HealthText}" AutomationProperties.Name="{Binding Gateway.HealthText}">
-                        <controls:HealthLight DotSize="9" Health="{Binding Gateway.Health}" HorizontalAlignment="Center" />
-                        <TextBlock FontSize="9" HorizontalAlignment="Center" Text="GW" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <Rectangle Height="1" Margin="40,0,40,14" VerticalAlignment="Center" Fill="{DynamicResource BorderBrush}" />
+                <UniformGrid Columns="3">
+                    <StackPanel ToolTip="{Binding Gateway.LightText}" AutomationProperties.Name="{Binding Gateway.LightText}">
+                        <controls:HealthLight DotSize="15" Health="{Binding Gateway.LightHealth}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" Text="GW" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
-                    <StackPanel ToolTip="{Binding Upstream.HealthText}" AutomationProperties.Name="{Binding Upstream.HealthText}">
-                        <controls:HealthLight DotSize="9" Health="{Binding Upstream.Health}" HorizontalAlignment="Center" />
-                        <TextBlock FontSize="9" HorizontalAlignment="Center" Text="UP" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <StackPanel ToolTip="{Binding Upstream.LightText}" AutomationProperties.Name="{Binding Upstream.LightText}">
+                        <controls:HealthLight DotSize="15" Health="{Binding Upstream.LightHealth}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" Text="UP" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
-                    <StackPanel ToolTip="{Binding Internet.HealthText}" AutomationProperties.Name="{Binding Internet.HealthText}">
-                        <controls:HealthLight DotSize="9" Health="{Binding Internet.Health}" HorizontalAlignment="Center" />
-                        <TextBlock FontSize="9" HorizontalAlignment="Center" Text="NET" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <StackPanel ToolTip="{Binding Internet.LightText}" AutomationProperties.Name="{Binding Internet.LightText}">
+                        <controls:HealthLight DotSize="15" Health="{Binding Internet.LightHealth}" HorizontalAlignment="Center" />
+                        <TextBlock FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center" Text="NET" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
                 </UniformGrid>
             </Grid>
@@ -205,16 +278,16 @@
                 </Grid.RenderTransform>
                 <Rectangle Height="1" Margin="30,0,30,14" VerticalAlignment="Center" Fill="{DynamicResource BorderBrush}" />
                 <StackPanel Orientation="Horizontal">
-                    <StackPanel Width="88" ToolTip="{Binding Gateway.HealthText}" AutomationProperties.Name="{Binding Gateway.HealthText}">
-                        <controls:HealthLight DotSize="13" Health="{Binding Gateway.Health}" HorizontalAlignment="Center" />
+                    <StackPanel Width="88" ToolTip="{Binding Gateway.LightText}" AutomationProperties.Name="{Binding Gateway.LightText}">
+                        <controls:HealthLight DotSize="13" Health="{Binding Gateway.LightHealth}" HorizontalAlignment="Center" />
                         <TextBlock FontSize="10" HorizontalAlignment="Center" Text="{Binding Gateway.Label}" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
-                    <StackPanel Width="88" ToolTip="{Binding Upstream.HealthText}" AutomationProperties.Name="{Binding Upstream.HealthText}">
-                        <controls:HealthLight DotSize="13" Health="{Binding Upstream.Health}" HorizontalAlignment="Center" />
+                    <StackPanel Width="88" ToolTip="{Binding Upstream.LightText}" AutomationProperties.Name="{Binding Upstream.LightText}">
+                        <controls:HealthLight DotSize="13" Health="{Binding Upstream.LightHealth}" HorizontalAlignment="Center" />
                         <TextBlock FontSize="10" HorizontalAlignment="Center" Text="{Binding Upstream.Label}" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
-                    <StackPanel Width="88" ToolTip="{Binding Internet.HealthText}" AutomationProperties.Name="{Binding Internet.HealthText}">
-                        <controls:HealthLight DotSize="13" Health="{Binding Internet.Health}" HorizontalAlignment="Center" />
+                    <StackPanel Width="88" ToolTip="{Binding Internet.LightText}" AutomationProperties.Name="{Binding Internet.LightText}">
+                        <controls:HealthLight DotSize="13" Health="{Binding Internet.LightHealth}" HorizontalAlignment="Center" />
                         <TextBlock FontSize="10" HorizontalAlignment="Center" Text="{Binding Internet.Label}" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
@@ -226,8 +299,7 @@
             <StackPanel Margin="0,2,0,0">
                 <DockPanel>
                 <!-- m3.1: show / hide this probe's curve on the chart (presentation only; monitoring is unchanged) -->
-                <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,4,0" IsChecked="{Binding IsPlotted}"
-                          shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,5,0" IsChecked="{Binding IsPlotted}" Style="{StaticResource PulseCheck}"
                           ToolTip="Show this probe on the chart (hiding it does not stop or change monitoring)"
                           AutomationProperties.Name="{Binding Label, StringFormat=Show {0} on the chart}" />
                 <ToggleButton IsChecked="{Binding IsDetailsOpen}" Cursor="Hand" Focusable="True" shell:WindowChrome.IsHitTestVisibleInChrome="True"
@@ -296,7 +368,7 @@
             <Setter Property="MinWidth" Value="420" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSimple}" Value="True">
-                    <Setter Property="MinWidth" Value="228" />
+                    <Setter Property="MinWidth" Value="280" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -335,34 +407,74 @@
             </views:ModuleShellHeader>
 
             <!-- ===================== SIMPLE ===================== -->
+            <!-- m3.2 signature instrument: lights across the top, the Internet RTT centred below between two fine arcs
+                 (decorative framing — not a gauge), a 46 DIP lifeline with the outage / failure lane at the bottom -->
             <StackPanel DockPanel.Dock="Top" Visibility="{Binding IsSimple, Converter={StaticResource VisibleWhen}}">
-                <Grid Margin="0,4,0,0">
+                <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="26" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="26" />
                     </Grid.ColumnDefinitions>
                     <!-- compact run control: Play when stopped / paused, Pause when running; the tooltip says the state -->
-                    <Button Style="{StaticResource VectorIconButton}" Width="26" Height="24" VerticalAlignment="Center" Command="{Binding TogglePlayCommand}"
+                    <Button Style="{StaticResource VectorIconButton}" Width="26" Height="24" VerticalAlignment="Top" Command="{Binding TogglePlayCommand}"
                             ToolTip="{Binding RunText}" AutomationProperties.Name="Play or pause monitoring" AutomationProperties.HelpText="{Binding RunText}"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
                         <TextBlock FontSize="11" Text="{Binding TogglePlayGlyph}" Foreground="{DynamicResource TextBrush}" />
                     </Button>
-                    <ContentControl Grid.Column="1" Margin="6,0" HorizontalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource Lights}" Focusable="False" />
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip="Internet probe: current round-trip time (never an average of the three)">
-                        <TextBlock HorizontalAlignment="Right" FontSize="20" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas, Segoe UI"
-                                   Text="{Binding InternetLatencyText}" Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="Internet latency" />
-                        <TextBlock HorizontalAlignment="Right" FontSize="9" Text="Internet" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <ContentControl Grid.Column="1" HorizontalContentAlignment="Stretch" Content="{Binding}" ContentTemplate="{StaticResource Lights}" Focusable="False" />
+                </Grid>
+                <Grid Margin="0,6,0,0" Width="210" Height="76" HorizontalAlignment="Center"
+                      ToolTip="Internet probe: current round-trip time (never an average of the three)">
+                    <Path Data="M 30,4 A 52,52 0 0 0 30,72" Stroke="{DynamicResource CyanBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                        <Path.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Offset="0" Color="#00000000" />
+                                <GradientStop Offset="0.5" Color="#C0000000" />
+                                <GradientStop Offset="1" Color="#00000000" />
+                            </LinearGradientBrush>
+                        </Path.OpacityMask>
+                    </Path>
+                    <Path Data="M 180,4 A 52,52 0 0 1 180,72" Stroke="{DynamicResource CyanBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                        <Path.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Offset="0" Color="#00000000" />
+                                <GradientStop Offset="0.5" Color="#C0000000" />
+                                <GradientStop Offset="1" Color="#00000000" />
+                            </LinearGradientBrush>
+                        </Path.OpacityMask>
+                    </Path>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock HorizontalAlignment="Center" AutomationProperties.Name="Internet latency" AutomationProperties.HelpText="{Binding InternetLatencyText}">
+                            <Run Text="{Binding InternetLatencyValue, Mode=OneWay}" FontSize="36" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                            <Run Text="{Binding InternetLatencyUnit, Mode=OneWay}" FontSize="15" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </TextBlock>
+                        <TextBlock x:Name="Caption" HorizontalAlignment="Center" FontSize="10" Margin="0,-2,0,0" Text="{Binding LatencyCaption}"
+                                   AutomationProperties.LiveSetting="Assertive" ToolTip="{Binding OutageToolTip}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasOutage}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Grid>
-                <!-- lifeline: the three measured series, last 60 s, no axes; gaps and failures kept -->
-                <Rectangle Height="1" Margin="0,5,0,0" Fill="{DynamicResource BorderBrush}" Opacity="0.6" />
-                <controls:LatencyChart Height="26" Margin="0,2,0,0" Lifeline="True" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
+                <!-- lifeline: the three measured series, last 60 s, no axes; gaps, outage rail and failure diamonds kept -->
+                <Rectangle Height="1" Margin="0,6,0,0" Fill="{DynamicResource BorderBrush}" Opacity="0.6" />
+                <controls:LatencyChart Height="46" Margin="0,2,0,0" Lifeline="True" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
+                                       Outages="{Binding Outages}" Events="{Binding Events}"
                                        Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"
                                        GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
                                        GatewayInterval="{Binding Gateway.Config.Interval}" DnsInterval="{Binding Upstream.Config.Interval}"
                                        InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}" History="{Binding LifelineSpan}"
-                                       Hint="Last 60 s: gateway, upstream, Internet (measured round-trip times; ▲ = beyond the readable scale)" AutomationProperties.Name="Pulsator lifeline" />
+                                       Hint="Last 60 s: gateway, upstream, Internet (measured round-trip times). Red dots on top: observed interface outage; red diamonds: measured failed attempts; ▲ beyond the readable scale"
+                                       AutomationProperties.Name="Pulsator lifeline" />
             </StackPanel>
 
             <!-- ===================== ADVANCED ===================== -->
@@ -381,7 +493,13 @@
                     <Button Style="{StaticResource ChromeButton}" Margin="0,0,4,4" Padding="8,1" Content="▶" Command="{Binding PlayCommand}" ToolTip="Play" AutomationProperties.Name="Play monitoring" />
                     <Button Style="{StaticResource ChromeButton}" Margin="0,0,4,4" Padding="8,1" Content="❚❚" Command="{Binding PauseCommand}" ToolTip="Pause" AutomationProperties.Name="Pause monitoring" />
                     <Button Style="{StaticResource ChromeButton}" Margin="0,0,8,4" Padding="8,1" Content="■" Command="{Binding StopCommand}" ToolTip="Stop" AutomationProperties.Name="Stop monitoring" />
-                    <TextBlock VerticalAlignment="Center" Margin="0,0,0,4" Style="{StaticResource Small}" Text="{Binding RunText}" />
+                    <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" Style="{StaticResource Small}" Text="{Binding RunText}" />
+                    <!-- m3.2: the current observed outage, red and explicit (not three unexplained grey lights) -->
+                    <Border Margin="0,0,0,4" Padding="7,1" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ErrorBrush}" VerticalAlignment="Center"
+                            Visibility="{Binding HasOutage, Converter={StaticResource VisibleWhen}}" ToolTip="{Binding OutageToolTip}"
+                            AutomationProperties.Name="{Binding OutageText}" AutomationProperties.LiveSetting="Assertive">
+                        <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding OutageText}" Foreground="{DynamicResource ErrorBrush}" />
+                    </Border>
                 </WrapPanel>
 
                 <ContentControl DockPanel.Dock="Top" Margin="0,4,0,2" HorizontalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource LightsLarge}" Focusable="False" />
@@ -423,11 +541,10 @@
                     <TextBlock VerticalAlignment="Center" Margin="4,0,0,2" FontSize="12" Text="ⓘ" Foreground="{DynamicResource WarningBrush}" Focusable="True"
                                ToolTip="{Binding AvailableRangeText}" AutomationProperties.Name="{Binding AvailableRangeText}"
                                Visibility="{Binding AvailableRangeText, Converter={StaticResource VisibleWhen}}" />
-                    <CheckBox VerticalAlignment="Center" Margin="10,0,6,2" Content="Full range" IsChecked="{Binding FullScale}" Foreground="{DynamicResource TextSecondaryBrush}"
-                              shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                    <CheckBox VerticalAlignment="Center" Margin="10,0,8,2" Content="Full range" IsChecked="{Binding FullScale}" Style="{StaticResource PulseCheck}"
                               ToolTip="Scale to the highest value. Off: a readable automatic scale — rare spikes beyond it are marked ▲ with their real value (loss is always 0–100 %)" />
-                    <ToggleButton Margin="0,0,0,2" Padding="8,1" Content="{Binding IncidentsHeader}" IsChecked="{Binding ShowIncidents}"
-                                  shell:WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="{Binding IncidentsHeader}"
+                    <ToggleButton Margin="0,0,0,2" Style="{StaticResource PulseToggle}" Content="{Binding IncidentsHeader}" IsChecked="{Binding ShowIncidents}"
+                                  AutomationProperties.Name="{Binding IncidentsHeader}"
                                   ToolTip="Incidents observed in this Pulsator's history: time, affected probes, facts, possible meaning" />
                 </WrapPanel>
                 <!-- m3.1: incidents (keyboard list; observed facts first, possible meaning qualified) -->
@@ -450,8 +567,9 @@
                         </ListBox>
                     </Grid>
                 </Border>
-                <!-- m3.1: the chart is what shrinks first (MinHeight 60); details and incidents scroll locally -->
-                <controls:LatencyChart MinHeight="60" Metric="{Binding Metric}" Events="{Binding Events}"
+                <!-- m3.1: the chart is what shrinks first (MinHeight 60); details and incidents scroll locally.
+                     m3.2: it is the stretch child on both axes, with the outage / failure status lane on top. -->
+                <controls:LatencyChart MinHeight="60" Metric="{Binding Metric}" Events="{Binding Events}" Outages="{Binding Outages}"
                                        ShowGateway="{Binding PlotGateway}" ShowDns="{Binding PlotUpstream}" ShowInternet="{Binding PlotInternet}"
                                        FullScale="{Binding FullScale}" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
                                        Gateway="{Binding Gateway.Series}" Dns="{Binding Upstream.Series}" Internet="{Binding Internet.Series}"

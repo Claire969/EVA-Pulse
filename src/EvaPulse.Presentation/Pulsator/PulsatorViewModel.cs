@@ -128,7 +128,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     }
 
     /// <summary>6.5-m3: Simple is a small instrument (≈ 240 × 150); Advanced a diagnostic one (rows + full chart).</summary>
-    protected override WidgetMetrics DeclaredMetrics => IsAdvanced ? new(420, 360, 560, 560) : new(230, 125, 260, 150);
+    // m3.2 (Kura reversed the ultra-mini constraint): Simple ≈ 320 × 210 content-fit; Advanced ≈ 660 × 460, chart-first.
+    protected override WidgetMetrics DeclaredMetrics => IsAdvanced ? new(420, 360, 660, 460) : new(290, 190, 320, 210);
 
     /// <summary>
     /// 6.5-m3: Simple (three lights, the Internet latency, a 60 s lifeline) / Advanced (lights, three compact rows, the
@@ -139,8 +140,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     /// <summary>6.5-m3: Advanced stretches on both axes (the chart takes the room); Simple fits its content, compact width.</summary>
     public override ModuleSizing Sizing => IsAdvanced ? AdvancedSizing : SimpleSizing;
 
-    private static readonly ModuleSizing AdvancedSizing = new(StretchHeight: true, MinWindowWidth: 420);
-    private static readonly ModuleSizing SimpleSizing = new(StretchHeight: false, MaxContentWidth: 280, MinWindowWidth: 232);
+    private static readonly ModuleSizing AdvancedSizing = new(StretchHeight: true, MinWindowWidth: 420, OpenAtPreferredSize: true);
+    private static readonly ModuleSizing SimpleSizing = new(StretchHeight: false, MaxContentWidth: 360, MinWindowWidth: 290);
 
     // ----- 6.5-m3 timeline ------------------------------------------------------------------------------------------
 
@@ -185,6 +186,85 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         _lastObservation = observation;
+        ObserveOutage(observation, now);
+    }
+
+    // ----- m3.2 observed outages (spans; never samples, failures or loss) --------------------------------------------
+
+    private readonly OutageLog _outages = new();
+    private bool _outageBaseline;      // a read was classified during the current observation (Play … Pause / Stop / sleep)
+    private bool _lastWasDown;
+    private bool _listedDuringObservation;
+
+    /// <summary>Observed outages of the selected interface while monitoring (chart rail / band, lights, status text).</summary>
+    public OutageLog Outages => _outages;
+
+    /// <summary>The outage open now, if any.</summary>
+    public OutageSpan? CurrentOutage => _outages.Current;
+
+    public bool HasOutage => _outages.Current is not null;
+
+    /// <summary>Concise current state ("LINK DOWN · 20 s"), empty without an open outage.</summary>
+    public string OutageText => _outages.Current is { } o ? $"{o.Title.ToUpperInvariant()} · {OutageSpan.DurationText(o.Duration(_clock.Elapsed))}" : string.Empty;
+
+    public string OutageToolTip => _outages.Current is { } o ? o.Describe(LocalTime, _clock.Elapsed) : string.Empty;
+
+    private void ObserveOutage(InterfaceObservation observation, TimeSpan now)
+    {
+        if (_run != PulsatorRunState.Running || _suspended)
+        {
+            return; // paused / asleep: nothing observed as an outage (the pause or sleep already ended any open span)
+        }
+
+        if (observation.Listed)
+        {
+            _listedDuringObservation = true;
+        }
+
+        var (known, down) = OutageLog.Classify(observation, _listedDuringObservation);
+        if (!known)
+        {
+            return;
+        }
+
+        var before = _outages.Version;
+        var evidence = InterfaceObserver.Evidence(Services.ReadInterval)
+            + (down == OutageKind.AdapterUnavailable ? "; adapter absent from Windows' adapter list" : down is null ? string.Empty : "; interface state read");
+        _outages.Observe(down, now, observation.Name, _outageBaseline && !_lastWasDown, evidence);
+        _outageBaseline = true;
+        _lastWasDown = down is not null;
+        if (_outages.Version != before)
+        {
+            RaiseOutage();
+        }
+    }
+
+    /// <summary>Monitoring stops observing (pause, stop, sleep, interface switch): an open span ends as "not observed".</summary>
+    private void EndOutageObservation(TimeSpan at, string reason)
+    {
+        var before = _outages.Version;
+        _outages.EndObservation(at, reason);
+        _outageBaseline = false;
+        _lastWasDown = false;
+        _listedDuringObservation = false;
+        if (_outages.Version != before)
+        {
+            RaiseOutage();
+        }
+    }
+
+    private void RaiseOutage()
+    {
+        OnPropertyChanged(nameof(Outages));
+        OnPropertyChanged(nameof(CurrentOutage));
+        OnPropertyChanged(nameof(HasOutage));
+        OnPropertyChanged(nameof(OutageText));
+        OnPropertyChanged(nameof(OutageToolTip));
+        OnPropertyChanged(nameof(LatencyCaption));
+        foreach (var slot in Slots)
+        {
+            slot.RaiseLight();
+        }
     }
 
     /// <summary>Incidents of the event log (recomputed when it changes), newest first.</summary>
@@ -367,6 +447,10 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         {
             _events.Add(item);
             added = true;
+            if (item.Kind == ChartEventKind.Sleep && item.Text.StartsWith("Computer going", StringComparison.Ordinal))
+            {
+                EndOutageObservation(item.Time, "computer went to sleep"); // m3.2: sleep is neutral, never an outage
+            }
         }
 
         if (added)
@@ -394,8 +478,13 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         _next?.RaiseCanExecuteChanged();
     }
 
-    private void OnPowerChanged(object? sender, bool suspended) =>
+    private void OnPowerChanged(object? sender, bool suspended)
+    {
+        _suspended = suspended; // m3.2: no outage is observed while the computer sleeps
         RecordEvent(ChartEventKind.Sleep, suspended ? "Computer going to sleep" : "Computer resumed");
+    }
+
+    private volatile bool _suspended;
 
     private void OnOwnPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -426,6 +515,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             }
 
             _lastObservation = null; // another interface: a new observation baseline
+            EndOutageObservation(_clock.Elapsed, "interface switched");
             _adapterId = value;
             _interfaces.Select(value); // this Pulsator only
             _snapshot = null;
@@ -544,6 +634,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
         _run = PulsatorRunState.Paused;
         RecordEvent(ChartEventKind.UserAction, "Paused by the user");
+        EndOutageObservation(_clock.Elapsed, "monitoring paused");
         RaiseRun();
         SyncSlots();
     }
@@ -554,6 +645,11 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         if (_run != PulsatorRunState.Stopped)
         {
             RecordEvent(ChartEventKind.UserAction, "Stopped by the user");
+        }
+
+        if (_run != PulsatorRunState.Stopped)
+        {
+            EndOutageObservation(_clock.Elapsed, "monitoring stopped");
         }
 
         _run = PulsatorRunState.Stopped;
@@ -600,6 +696,13 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         {
             _reading = null;
             var (snapshot, wifi) = done.IsCompletedSuccessfully ? done.Result : (null, null);
+            if (snapshot is null && _snapshot is not null && _run == PulsatorRunState.Running)
+            {
+                // m3.2: the interface vanished from this read — re-read Windows' adapter list now (passive, no traffic)
+                // so an adapter that was disabled / removed is told apart from a down link without the 5 s list delay.
+                RefreshAdapters();
+            }
+
             if (snapshot != _snapshot)
             {
                 _snapshot = snapshot;
@@ -624,6 +727,12 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         SyncSlots();
         FlushEvents();
         OnPropertyChanged(nameof(ChartNow));
+        if (HasOutage)
+        {
+            OnPropertyChanged(nameof(LatencyCaption));
+            OnPropertyChanged(nameof(OutageText)); // the open duration counts up
+            OnPropertyChanged(nameof(OutageToolTip));
+        }
         if (_viewport.IsLive)
         {
             OnPropertyChanged(nameof(RangeStart)); // live: the displayed range follows; frozen: it does not move
@@ -649,6 +758,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         Upstream.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, upstream);
         Internet.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, internet);
         OnPropertyChanged(nameof(InternetLatencyText));
+        OnPropertyChanged(nameof(InternetLatencyValue));
+        OnPropertyChanged(nameof(InternetLatencyUnit));
     }
 
     /// <summary>
@@ -656,6 +767,15 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     /// dissimilar targets); "—" when unavailable or stale.
     /// </summary>
     public string InternetLatencyText => Internet.CurrentText;
+
+    /// <summary>m3.2 (Simple): the numeral of <see cref="InternetLatencyText"/> ("8", "—", "lost").</summary>
+    public string InternetLatencyValue => InternetLatencyText.EndsWith(" ms", StringComparison.Ordinal) ? InternetLatencyText[..^3] : InternetLatencyText;
+
+    /// <summary>m3.2 (Simple): "ms" beside a measured value only.</summary>
+    public string InternetLatencyUnit => InternetLatencyText.EndsWith(" ms", StringComparison.Ordinal) ? "ms" : string.Empty;
+
+    /// <summary>m3.2 (Simple): caption under the numeral — the open outage first, else "INTERNET".</summary>
+    public string LatencyCaption => _outages.Current is not null ? OutageText : "INTERNET";
 
     internal void OnSlotConfigChanged(PulsatorSlotViewModel slot)
     {

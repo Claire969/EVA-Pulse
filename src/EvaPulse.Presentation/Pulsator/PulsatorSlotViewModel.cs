@@ -201,6 +201,21 @@ public sealed class PulsatorSlotViewModel : ObservableObject
     /// <summary>m3 (Advanced): the row's details & settings disclosure is open (presentation only).</summary>
     public bool IsDetailsOpen { get => _isDetailsOpen; set => SetProperty(ref _isDetailsOpen, value); }
 
+    /// <summary>
+    /// m3.2: what the light shows. An observed interface outage while monitoring turns it red (Failed colour) — the
+    /// probe's own <see cref="Health"/>, samples and statistics stay "unavailable", never a measured failure.
+    /// </summary>
+    public PulsatorHealth LightHealth => _owner.HasOutage ? PulsatorHealth.Failed : Health;
+
+    /// <summary>m3.2: the light's text (outage first, then the measured health).</summary>
+    public string LightText => _owner.CurrentOutage is { } o ? $"{Label}: {o.Title} — probe unavailable, no measurement" : HealthText;
+
+    internal void RaiseLight()
+    {
+        OnPropertyChanged(nameof(LightHealth));
+        OnPropertyChanged(nameof(LightText));
+    }
+
     /// <summary>m3: the light's accessible text (the colour is never the only signal).</summary>
     public string HealthText => Health switch
     {
