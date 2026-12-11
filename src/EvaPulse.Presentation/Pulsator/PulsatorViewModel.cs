@@ -51,6 +51,9 @@ public sealed class PulsatorServices
 
     /// <summary>6.5-m2: bounds of one upstream discovery run.</summary>
     public UpstreamDiscoveryOptions Discovery { get; init; } = new();
+
+    /// <summary>6.5-m3.1: passive WLAN connection attributes (Wi-Fi adapters only), read with the interface read. Null: none.</summary>
+    public IWirelessInformationService? Wireless { get; init; }
 }
 
 /// <summary>Monitoring state of a Pulsator instance (explicit: nothing runs before Play).</summary>
@@ -75,7 +78,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     private string? _adapterId;
     private NetworkAdapterInfo? _adapter;
     private Ipv4Snapshot? _snapshot;
-    private Task<Ipv4Snapshot?>? _reading;
+    private Task<(Ipv4Snapshot?, WifiInfo?)>? _reading;
     private TimeSpan? _lastRead;
     private PulsatorRunState _run = PulsatorRunState.Stopped;
     private bool _disposed;
@@ -145,7 +148,123 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     private ChartMetric _metric = ChartMetric.Latency;
     private readonly ChartEventLog _events = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<ChartEvent> _pendingEvents = new();
-    private string? _lastContextKey;
+    private InterfaceObservation? _lastObservation;
+
+    /// <summary>A failed WLAN read yields no Wi-Fi observation (never a fake disconnection).</summary>
+    private static WifiInfo? ReadWifi(IWirelessInformationService? wireless, string adapterId)
+    {
+        try
+        {
+            return wireless?.GetWifiInfo(adapterId);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+    private bool _listed = true;
+
+    /// <summary>
+    /// m3.1: passive interface observations (reads already made: IPv4 state every read interval, WLAN attributes for a
+    /// Wi-Fi adapter, Windows' adapter list) → evidence-labelled events while monitoring (running or paused). Stopped:
+    /// nothing is recorded and the next Play starts from a new baseline.
+    /// </summary>
+    private void Observe(Ipv4Snapshot? snapshot, WifiInfo? wifi, TimeSpan now)
+    {
+        if (_run == PulsatorRunState.Stopped || _adapterId is null)
+        {
+            _lastObservation = null;
+            return;
+        }
+
+        var observation = new InterfaceObservation(_listed, _adapter?.Kind ?? _lastObservation?.Kind ?? AdapterKind.Other,
+            _adapter?.Name ?? _lastObservation?.Name ?? _adapterId, snapshot, wifi);
+        foreach (var item in InterfaceObserver.Diff(_lastObservation, observation, now, Services.ReadInterval))
+        {
+            _pendingEvents.Enqueue(item);
+        }
+
+        _lastObservation = observation;
+    }
+
+    /// <summary>Incidents of the event log (recomputed when it changes), newest first.</summary>
+    public IReadOnlyList<NetworkIncident> Incidents
+    {
+        get
+        {
+            if (_incidentsVersion != _events.Version)
+            {
+                _incidentsVersion = _events.Version;
+                _incidents = IncidentBuilder.Build(_events.All(), Slots.Select(s => s.Label).ToArray()).Reverse().ToArray();
+            }
+
+            return _incidents;
+        }
+    }
+
+    private TimeSpan? _firstSample;
+    private long _incidentsVersion = -1;
+    private IReadOnlyList<NetworkIncident> _incidents = [];
+
+    /// <summary>One line per incident, for the keyboard-accessible list (local time, duration, facts, possibility).</summary>
+    public IReadOnlyList<string> IncidentLines => Incidents.Select(i =>
+        $"{LocalTime(i.Start)}{(i.End is { } end ? $" – {LocalTime(end)} ({ChartViewport.ViewLabel(end - i.Start)})" : " · ongoing / end not observed")}"
+        + $"{(i.Affected.Count > 0 ? " · " + string.Join(", ", i.Affected) : string.Empty)}\nObserved: {i.Observed}\nPossibly: {i.Interpretation}").ToArray();
+
+    public bool HasIncidents => Incidents.Count > 0;
+
+    public string IncidentsHeader => Incidents.Count == 0 ? "Incidents" : $"Incidents ({Incidents.Count})";
+
+    private bool _showIncidents;
+    private bool _fullScale;
+
+    /// <summary>m3.1: Full range (the scale holds the highest value) instead of the robust Auto scale. Kept across Freeze / Live, period and mode.</summary>
+    public bool FullScale { get => _fullScale; set => SetProperty(ref _fullScale, value); }
+
+    public bool ShowIncidents { get => _showIncidents; set => SetProperty(ref _showIncidents, value); }
+
+    /// <summary>Formats a monotonic time as local wall-clock time (chart tooltips).</summary>
+    public Func<TimeSpan, string> TimeFormatter => LocalTime;
+
+    /// <summary>m3.1: short available-range text (or null); the full explanation is <see cref="RetentionNote"/>.</summary>
+    public string? AvailableRangeText
+    {
+        get
+        {
+            // the first sample ever kept (not the oldest still kept): older than the retention → eviction, not a late start
+            var first = Slots.Select(s => s.Series.FirstTime).Where(t => t is not null).Min();
+            if (first is null)
+            {
+                _firstSample = null;
+            }
+            else if (_firstSample is null || first < _firstSample)
+            {
+                _firstSample = first;
+            }
+
+            return _viewport.AvailableRange(_clock.Elapsed, _firstSample);
+        }
+    }
+
+    // ----- m3.1 plotted-series filter (Advanced chart only; never the probes themselves) -------------------------------
+
+    public bool PlotGateway { get => Gateway.IsPlotted; set { Gateway.IsPlotted = value; RaisePlotted(); } }
+
+    public bool PlotUpstream { get => Upstream.IsPlotted; set { Upstream.IsPlotted = value; RaisePlotted(); } }
+
+    public bool PlotInternet { get => Internet.IsPlotted; set { Internet.IsPlotted = value; RaisePlotted(); } }
+
+    public bool NothingPlotted => !Gateway.IsPlotted && !Upstream.IsPlotted && !Internet.IsPlotted;
+
+    internal void RaisePlotted()
+    {
+        OnPropertyChanged(nameof(PlotGateway));
+        OnPropertyChanged(nameof(PlotUpstream));
+        OnPropertyChanged(nameof(PlotInternet));
+        OnPropertyChanged(nameof(NothingPlotted));
+        OnPropertyChanged(PresentationProperty); // saved with the window state
+        ConfigChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>The chart's metric (Latency / Jitter / Loss).</summary>
     public ChartMetric Metric
@@ -236,11 +355,26 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     internal void RecordEvent(ChartEventKind kind, string text, TimeSpan? at = null) =>
         _pendingEvents.Enqueue(new ChartEvent(at ?? _clock.Elapsed, kind, text));
 
+    internal void RecordEvent(ChartEvent item) => _pendingEvents.Enqueue(item);
+
+    /// <summary>Name of the selected interface (events).</summary>
+    public string AdapterName => _adapter?.Name ?? _adapterId ?? string.Empty;
+
     private void FlushEvents()
     {
+        var added = false;
         while (_pendingEvents.TryDequeue(out var item))
         {
             _events.Add(item);
+            added = true;
+        }
+
+        if (added)
+        {
+            OnPropertyChanged(nameof(Incidents));
+            OnPropertyChanged(nameof(IncidentLines));
+            OnPropertyChanged(nameof(IncidentsHeader));
+            OnPropertyChanged(nameof(HasIncidents));
         }
     }
 
@@ -254,6 +388,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         OnPropertyChanged(nameof(RangeEnd));
         OnPropertyChanged(nameof(RangeText));
         OnPropertyChanged(nameof(RetentionNote));
+        OnPropertyChanged(nameof(AvailableRangeText));
         _freeze?.RaiseCanExecuteChanged();
         _live?.RaiseCanExecuteChanged();
         _next?.RaiseCanExecuteChanged();
@@ -285,6 +420,12 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
                 return;
             }
 
+            if (_run != PulsatorRunState.Stopped)
+            {
+                RecordEvent(new ChartEvent(_clock.Elapsed, ChartEventKind.ContextChange, "Interface switched by the user", null, $"{_adapter?.Name ?? _adapterId} → {value}", "user action"));
+            }
+
+            _lastObservation = null; // another interface: a new observation baseline
             _adapterId = value;
             _interfaces.Select(value); // this Pulsator only
             _snapshot = null;
@@ -416,6 +557,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         _run = PulsatorRunState.Stopped;
+        _lastObservation = null; // m3.1: the next Play observes from a new baseline
         _targets.Reset(); // m2: resolution / discovery cancelled; the next Play starts again
         RaiseRun();
         SyncSlots();
@@ -457,18 +599,21 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         if (_reading is { IsCompleted: true } done)
         {
             _reading = null;
-            var snapshot = done.IsCompletedSuccessfully ? done.Result : null;
+            var (snapshot, wifi) = done.IsCompletedSuccessfully ? done.Result : (null, null);
             if (snapshot != _snapshot)
             {
                 _snapshot = snapshot;
                 OnPropertyChanged(nameof(AdapterText));
             }
+
+            Observe(snapshot, wifi, now);
         }
 
         if (_reading is null && _adapterId is { } id && Services.Reader is { } reader && (_lastRead is not { } last || now - last >= Services.ReadInterval))
         {
             _lastRead = now;
-            _reading = Task.Run(() => reader.Read(id)); // passive OS read, never a probe
+            var wireless = _adapter?.Kind == AdapterKind.WiFi && _run != PulsatorRunState.Stopped ? Services.Wireless : null;
+            _reading = Task.Run(() => (reader.Read(id), ReadWifi(wireless, id))); // passive OS reads, never a probe
         }
 
         if (_interfaces.Poll() is { } adapters)
@@ -499,15 +644,6 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             ? gateway
             : _targets.Resolve(PulsatorSlotConfig.Default(PulsatorSlotKind.Gateway), context, _snapshot, active, internet, null);
         var upstream = _targets.Resolve(Upstream.Config, context, _snapshot, active, internet, routeGateway);
-        // m3 event: the interface context changed while monitoring (address, gateway, adapter) — from the reads already
-        // made, no extra polling. Starting or the first address are not a change.
-        var key = context is null ? null : $"{context.AdapterId}|{context.Source}|{gateway.Address}";
-        if (running && key is not null && _lastContextKey is not null && key != _lastContextKey)
-        {
-            RecordEvent(ChartEventKind.ContextChange, $"Interface context changed ({_snapshot?.PrimaryAddress?.Address}, gateway {gateway.Address ?? "none"})");
-        }
-
-        _lastContextKey = running ? key ?? _lastContextKey : null;
         var name = _adapter?.Name ?? _adapterId ?? string.Empty;
         Gateway.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, gateway);
         Upstream.Sync(running, _run == PulsatorRunState.Paused, _adapterId ?? string.Empty, name, source, upstream);
@@ -563,7 +699,9 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
         OnPropertyChanged(nameof(AdapterId)); // the selector shows the selection again (list rebuilt or id respelled)
         OnPropertyChanged(nameof(SelectedAdapterChoice));
-        _adapter = adapters.FirstOrDefault(a => string.Equals(a.Id, _adapterId, StringComparison.OrdinalIgnoreCase));
+        _adapter = adapters.FirstOrDefault(a => string.Equals(a.Id, _adapterId, StringComparison.OrdinalIgnoreCase))
+                   ?? (_adapter is { } previous && string.Equals(previous.Id, _adapterId, StringComparison.OrdinalIgnoreCase) ? previous : null);
+        _listed = match is not null; // m3.1: listed by Windows in this read (the last-known adapter is kept for its name)
         OnPropertyChanged(nameof(AdapterText));
         OnPropertyChanged(nameof(Title));
         PlayCommand.RaiseCanExecuteChanged();
@@ -578,6 +716,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             ["id"] = InstanceId.ToString("N"),
             ["adapterId"] = _adapterId,
             ["slots"] = new JsonArray(Slots.Select(s => (JsonNode)s.Config.ToJson()).ToArray()),
+            ["plotted"] = new JsonObject { ["gateway"] = Gateway.IsPlotted, ["upstream"] = Upstream.IsPlotted, ["internet"] = Internet.IsPlotted },
         };
         WindowState.WriteTo(node); // 6.5-r2: the common window contract (pinned, bounds, hidden, minimised…)
         return ModuleStateVersion.Stamp(node);
@@ -605,6 +744,14 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         }
 
         var vm = new PulsatorViewModel(id, adapterId, services, slots);
+        if (o["plotted"] is JsonObject plotted) // m3.1: Advanced chart filter (absent → all three shown)
+        {
+            static bool Shown(JsonObject p, string key) => p[key] is not JsonValue v || !v.TryGetValue(out bool b) || b;
+            vm.Gateway.IsPlotted = Shown(plotted, "gateway");
+            vm.Upstream.IsPlotted = Shown(plotted, "upstream");
+            vm.Internet.IsPlotted = Shown(plotted, "internet");
+        }
+
         vm.ApplyWindowState(ModuleWindowState.ReadFrom(o, ModuleWindowState.Window, out _).SavedBeforeModes()); // r5.2: legacy → Advanced
         return vm;
     }

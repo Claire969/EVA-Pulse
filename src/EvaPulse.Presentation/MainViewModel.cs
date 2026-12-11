@@ -424,6 +424,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             Routes = services.Routes, // m2: Windows' gateway choice and the discovery constraint (read-only)
             Hops = services.HopProbe,
             Resolver = services.HostResolver,
+            Wireless = services.Wifi, // m3.1: passive WLAN attributes for Wi-Fi events (read with the interface read)
         };
         if (services.Settings.ReadSection(PulsatorsSection) is JsonArray savedPulsators)
         {
