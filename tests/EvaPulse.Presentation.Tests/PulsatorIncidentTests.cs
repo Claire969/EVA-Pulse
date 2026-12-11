@@ -332,14 +332,14 @@ public sealed class PulsatorIncidentTests : IAsyncLifetime
     {
         using var pulsator = await Running(Adapters.EthernetId);
         var dispatches = _core.TotalDispatches;
-        var points = pulsator.Upstream.Series.Count;
-        pulsator.PlotUpstream = false;
-        Assert.False(pulsator.Upstream.IsPlotted);
+        var points = pulsator.Gateway.Series.Count;
+        pulsator.PlotGateway = false;
+        Assert.False(pulsator.Gateway.IsPlotted);
         await Pump(pulsator, 20);
-        Assert.True(pulsator.Upstream.Series.Count > points); // still monitored and recorded
+        Assert.True(pulsator.Gateway.Series.Count > points); // still monitored and recorded
         Assert.True(_core.TotalDispatches > dispatches);
         Assert.False(pulsator.NothingPlotted);
-        pulsator.PlotGateway = false;
+        pulsator.PlotUpstream = false;
         pulsator.PlotInternet = false;
         Assert.True(pulsator.NothingPlotted); // the chart shows its empty state; events stay
 
@@ -382,15 +382,17 @@ public sealed class PulsatorIncidentTests : IAsyncLifetime
         await Pump(pulsator, 20);
         Assert.Contains(pulsator.Events.All(), e => e.Kind == ChartEventKind.WifiChange && e.Text.StartsWith("Access point changed", StringComparison.Ordinal));
 
+        Assert.True(_wifi.Reads > 0);
         var wifiReads = _wifi.Reads;
         using var wired = await Running(Adapters.EthernetId);
         await Pump(wired, 20);
+        Assert.Equal(wifiReads, _wifi.Reads); // a wired Pulsator never reads WLAN attributes
         Assert.DoesNotContain(wired.Events.All(), e => e.Kind is ChartEventKind.WifiChange or ChartEventKind.WifiConnected or ChartEventKind.WifiDisconnected);
         pulsator.Stop();
+        await Pump(pulsator, 5); // a read in flight may finish
         var afterStop = _wifi.Reads;
         await Pump(pulsator, 20);
         Assert.Equal(afterStop, _wifi.Reads); // stopped: no WLAN reads
-        Assert.True(afterStop > wifiReads);
     }
 
     [Fact]
