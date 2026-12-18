@@ -101,33 +101,22 @@
             </Setter>
         </Style>
 
-        <!-- 6.5-m4: explicit recording — the small "new recording" panel and the REC state (shared by Simple / Advanced) -->
-        <DataTemplate x:Key="RecordPanel">
-            <StackPanel>
-                <Border Margin="0,6,0,0" Padding="8,6" CornerRadius="6" Background="{DynamicResource PulseTile}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                        Visibility="{Binding IsRecordPanelOpen, Converter={StaticResource VisibleWhen}}">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap"
-                                   Text="New recording: this Pulsator's measurements, events and outages are written to the local recording database until you stop. Record never starts monitoring." />
-                        <TextBox Margin="0,5,0,0" Text="{Binding RecordingName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Recording name"
-                                 ToolTip="Recording name (editable)" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
-                        <CheckBox Margin="0,5,0,0" Style="{StaticResource PulseCheck}" IsChecked="{Binding RecordPreRoll}"
-                                  Content="Include the last 60 s still in memory (pre-roll)"
-                                  ToolTip="Off by default. Copies only real samples and events this Pulsator still holds in memory (current measurement context, at most 60 s); nothing is invented or backfilled." />
-                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Style="{StaticResource ChromeButton}" Margin="0,0,6,0" Padding="8,1" Content="Cancel" Command="{Binding CancelRecordPanelCommand}"
-                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
-                            <Button Style="{StaticResource ChromeButton}" Padding="8,1" Content="● Start recording" Command="{Binding StartRecordingCommand}"
-                                    AutomationProperties.Name="Start recording" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-                <TextBlock Margin="0,4,0,0" FontSize="11" FontWeight="SemiBold" Text="{Binding RecordingText}" Foreground="{DynamicResource ErrorBrush}"
-                           TextTrimming="CharacterEllipsis" ToolTip="{Binding RecordToolTip}" AutomationProperties.LiveSetting="Polite"
-                           Visibility="{Binding IsRecording, Converter={StaticResource VisibleWhen}}" />
-                <TextBlock Margin="0,4,0,0" Style="{StaticResource Small}" TextWrapping="Wrap" Text="{Binding RecordingError}" Foreground="{DynamicResource WarningBrush}"
-                           Visibility="{Binding RecordingError, Converter={StaticResource VisibleWhen}}" />
-            </StackPanel>
+        <!-- 6.5-m4.1: recording state — one compact line, only while recording or after an error (no inline setup panel) -->
+        <DataTemplate x:Key="RecordStatus">
+            <TextBlock FontSize="10.5" TextTrimming="CharacterEllipsis" Text="{Binding RecordingStatus}" ToolTip="{Binding RecordToolTip}"
+                       AutomationProperties.LiveSetting="Polite" Visibility="{Binding RecordingStatus, Converter={StaticResource VisibleWhen}}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </DataTemplate>
 
         <!-- m3.1: themed thin scroll bar for the local disclosures (never the default white native bar) -->
@@ -420,7 +409,9 @@
                         <MenuItem Header="P_ause" Command="{Binding PauseCommand}" />
                         <MenuItem Header="_Stop" Command="{Binding StopCommand}" />
                         <Separator />
-                        <MenuItem Header="_Record…" Command="{Binding ToggleRecordPanelCommand}" ToolTip="{Binding RecordToolTip}" />
+                        <MenuItem Header="_Record" Command="{Binding RecordCommand}" ToolTip="{Binding RecordToolTip}" />
+                        <MenuItem Header="Record _options…" Command="{Binding ToggleRecordPanelCommand}"
+                                  ToolTip="Start a recording with a custom name and, if wanted, the last 60 s still in memory (pre-roll)" />
                         <MenuItem Header="Stop _recording" Command="{Binding StopRecordingCommand}" />
                         <Separator />
                         <MenuItem Header="_Interface" ItemsSource="{Binding AdapterChoices}">
@@ -437,6 +428,45 @@
                     </ContextMenu>
                 </views:ModuleShellHeader.ModuleMenu>
             </views:ModuleShellHeader>
+
+            <!-- m4.1: "Record options…" — a small overlay anchored to the visible Rec control (takes no layout space; closes on
+                 Escape or a click outside). Custom name and optional pre-roll; Rec itself starts at once with defaults. -->
+            <Popup DockPanel.Dock="Top" IsOpen="{Binding IsRecordPanelOpen, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True"
+                   Placement="Bottom" HorizontalOffset="-220" VerticalOffset="4" PopupAnimation="Fade">
+                <Popup.Style>
+                    <Style TargetType="Popup">
+                        <Setter Property="PlacementTarget" Value="{Binding ElementName=SimpleRec}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsAdvanced}" Value="True">
+                                <Setter Property="PlacementTarget" Value="{Binding ElementName=AdvancedRec}" />
+                                <Setter Property="HorizontalOffset" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Popup.Style>
+                <Border Width="250" Padding="10,8" CornerRadius="8" Background="{DynamicResource PulseTile}" BorderBrush="{DynamicResource CyanBrush}" BorderThickness="1"
+                        FocusManager.FocusedElement="{Binding ElementName=RecordName}">
+                    <Border.InputBindings>
+                        <KeyBinding Key="Escape" Command="{Binding CancelRecordPanelCommand}" />
+                    </Border.InputBindings>
+                    <StackPanel>
+                        <TextBlock FontSize="11" FontWeight="SemiBold" Text="Record options" Foreground="{DynamicResource TextBrush}" />
+                        <TextBox x:Name="RecordName" Margin="0,6,0,0" Text="{Binding RecordingName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Recording name" ToolTip="Recording name">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding StartRecordingCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <CheckBox Margin="0,6,0,0" Style="{StaticResource PulseCheck}" IsChecked="{Binding RecordPreRoll}" Content="Pre-roll: last 60 s in memory"
+                                  ToolTip="Off by default. Adds only real samples and events this Pulsator still holds in memory (current measurement context, at most 60 s)." />
+                        <StackPanel Margin="0,8,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Style="{StaticResource ChromeButton}" Margin="0,0,6,0" Padding="8,1" Content="Cancel" Command="{Binding CancelRecordPanelCommand}" />
+                            <Button Style="{StaticResource ChromeButton}" Padding="8,1" Content="● Start" Command="{Binding StartRecordingCommand}"
+                                    AutomationProperties.Name="Start recording" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Popup>
 
             <!-- ===================== SIMPLE ===================== -->
             <!-- m3.2 signature instrument: lights across the top, the Internet RTT centred below between two fine arcs
@@ -456,7 +486,7 @@
                     </Button>
                     <ContentControl Grid.Column="1" HorizontalContentAlignment="Stretch" Content="{Binding}" ContentTemplate="{StaticResource Lights}" Focusable="False" />
                     <!-- m4: Record (explicit): opens the small "new recording" panel; while recording it stops and finalizes -->
-                    <Button Grid.Column="2" Width="26" Height="24" VerticalAlignment="Top" Command="{Binding ToggleRecordPanelCommand}"
+                    <Button x:Name="SimpleRec" Grid.Column="2" Width="26" Height="24" VerticalAlignment="Top" Command="{Binding RecordCommand}"
                             ToolTip="{Binding RecordToolTip}" AutomationProperties.Name="Record" AutomationProperties.HelpText="{Binding RecordToolTip}"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button.Style>
@@ -524,7 +554,7 @@
                                        InternetInterval="{Binding Internet.Config.Interval}" Now="{Binding ChartNow}" History="{Binding LifelineSpan}"
                                        Hint="Last 60 s: gateway, upstream, Internet (measured round-trip times). Red dots on top: observed interface outage; red diamonds: measured failed attempts; ▲ beyond the readable scale"
                                        AutomationProperties.Name="Pulsator lifeline" />
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RecordPanel}" Focusable="False" />
+                <ContentControl Margin="0,2,0,0" Content="{Binding}" ContentTemplate="{StaticResource RecordStatus}" Focusable="False" />
             </StackPanel>
 
             <!-- ===================== ADVANCED ===================== -->
@@ -544,7 +574,7 @@
                     <Button Style="{StaticResource ChromeButton}" Margin="0,0,4,4" Padding="8,1" Content="❚❚" Command="{Binding PauseCommand}" ToolTip="Pause" AutomationProperties.Name="Pause monitoring" />
                     <Button Style="{StaticResource ChromeButton}" Margin="0,0,8,4" Padding="8,1" Content="■" Command="{Binding StopCommand}" ToolTip="Stop" AutomationProperties.Name="Stop monitoring" />
                     <!-- m4: Record / Stop recording (explicit, separate from monitoring) -->
-                    <Button Margin="0,0,8,4" Padding="8,1" Command="{Binding ToggleRecordPanelCommand}" ToolTip="{Binding RecordToolTip}"
+                    <Button x:Name="AdvancedRec" Margin="0,0,6,4" Padding="8,1" Command="{Binding RecordCommand}" ToolTip="{Binding RecordToolTip}"
                             AutomationProperties.Name="Record" AutomationProperties.HelpText="{Binding RecordToolTip}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource ChromeButton}">
@@ -558,6 +588,7 @@
                             </Style>
                         </Button.Style>
                     </Button>
+                    <ContentControl VerticalAlignment="Center" Margin="0,0,8,4" MaxWidth="260" Content="{Binding}" ContentTemplate="{StaticResource RecordStatus}" Focusable="False" />
                     <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" Style="{StaticResource Small}" Text="{Binding RunText}" />
                     <!-- m3.2: the current observed outage, red and explicit (not three unexplained grey lights) -->
                     <Border Margin="0,0,0,4" Padding="7,1" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ErrorBrush}" VerticalAlignment="Center"
@@ -566,8 +597,6 @@
                         <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding OutageText}" Foreground="{DynamicResource ErrorBrush}" />
                     </Border>
                 </WrapPanel>
-                <!-- m4: the "new recording" panel and the REC state, under the controls -->
-                <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource RecordPanel}" Focusable="False" />
 
                 <ContentControl DockPanel.Dock="Top" Margin="0,4,0,2" HorizontalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource LightsLarge}" Focusable="False" />
 

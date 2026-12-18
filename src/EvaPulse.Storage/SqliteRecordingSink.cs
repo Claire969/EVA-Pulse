@@ -262,6 +262,9 @@ public sealed class SqliteRecordingSink : IRecordingSink
             case RecordingEnd end:
                 Run(c, t, """
                     UPDATE session SET state = 'Finalized', end_utc = $end, end_reason = $reason WHERE id = $id AND state = 'Recording';
+                    UPDATE outage SET end_kind = 'ObservationEnded', end_utc = $end,
+                        end_reason = 'recording ended before this outage ended (end not observed)'
+                    WHERE session_id = $id AND end_kind = 'Open';
                     """,
                     ("$end", Utc(end.EndUtc)), ("$reason", end.Reason), ("$id", Id(end.SessionId)));
                 break;
@@ -419,10 +422,12 @@ public sealed class SqliteRecordingSink : IRecordingSink
         _ => null,
     };
 
-    internal static string Utc(DateTimeOffset value) =>
+    /// <summary>Storage format of a UTC time (fixed-width ISO 8601, sortable).</summary>
+    public static string Utc(DateTimeOffset value) =>
         value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
 
-    internal static DateTimeOffset ParseUtc(string value) =>
+    /// <summary>Reads a stored UTC time.</summary>
+    public static DateTimeOffset ParseUtc(string value) =>
         DateTimeOffset.ParseExact(value, "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
 
     private static string Id(Guid id) => id.ToString("D", CultureInfo.InvariantCulture);
