@@ -1585,10 +1585,14 @@ App: one writer, %LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings\EvaPulse.rec
 - **Honesty:** physical identity is the stream's (context, sequence) — never a timestamp; RTT only on success; outage
   spans are interface states (never samples); refused items become a gap with their time range; interrupted sessions
   are told apart from finalized ones.
-- **Limits (m4):** no offline review UI, export or session management (m5). Pre-roll covers the current measurement
-  context only. UTC is derived from the monotonic send time and the wall clock when the item is recorded (a wall-clock
-  change during a session shifts later items accordingly). Protected sessions exist in the schema; there is no UI to
-  protect one yet.
+- **Time base (m4.1):** a session reads the wall clock once at Record; every timestamp of the session is that anchor
+  plus a monotonic offset, so one instant always maps to the same UTC. A logical outage's storage identity is the UTC
+  start of its first write (cached by the recorder per span), reused by every update; `outage` keeps
+  PK (session, start_utc). Finalization closes Open rows as ObservationEnded; Interrupted sessions keep them Open.
+- **Boundary (m4.1):** a session holds what was sent / observed from Record on; earlier data only via pre-roll.
+- **Limits:** no offline review UI, export or session management (m5). Pre-roll covers the current measurement context
+  only. A wall-clock correction during a session is not reflected in its timestamps (they follow the monotonic clock).
+  Protected sessions exist in the schema; there is no UI to protect one yet. Rows written by m4 are not rewritten.
 
 ## Requirements traceability
 

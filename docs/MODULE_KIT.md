@@ -136,7 +136,8 @@ selector over a list that the model rebuilds binds `SelectedItem` to the listed 
 ## Storage boundary (implemented in m4)
 
 m4 implements the boundary below for the Pulsator: `IRecordingStore` / `RecordingWriter` (Core), `SqliteRecordingSink`
-(`EvaPulse.Storage`). A module records by enqueuing `RecordingItem`s for its own session (`RecordingBegin` /
+(`EvaPulse.Storage`). A module records with one time base per session (wall clock read once, then monotonic offsets — m4.1) and keeps a
+stable identity for anything it updates (an upserted span keeps its first key). It enqueues `RecordingItem`s for its own session (`RecordingBegin` /
 `RecordingEnd` through `Begin` / `End`); it never opens the database, never waits for it and never writes another
 module's data. One file holds every module's sessions (topology decided in m4); per-module tables arrive with the next
 recording module. The r4 rules still apply:

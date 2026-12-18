@@ -5,6 +5,34 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Fixed — Phase 6.5-m4.1: Black Box Windows acceptance hotfix
+- **One observed outage is one stored row.** Kura's Windows test database showed one 26 s interruption stored as three
+  `outage` rows (starts 37 µs and 463 µs apart; one Restored, two left Open). Cause: m4 converted each monotonic time
+  to UTC by reading the wall clock again for every item, so each upsert of the same outage computed a slightly
+  different `start_utc` — the row's key — and created a new row (also when its kind changed from Link down to Adapter
+  unavailable). Now each recording session has **one time base** (wall clock read once at Record + monotonic offsets)
+  and each logical outage keeps the UTC start of its first write as its identity for every later update. Timestamps
+  of a session no longer move with a wall-clock change made during it; order and durations stay exact.
+- **Terminal states:** stopping a recording while the interface is still down writes the outage as
+  *ObservationEnded* at the stop ("recording stopped while the interface was still down") — never *Restored*; the
+  live outage stays open in the Pulsator. Finalizing a session also closes any row still Open the same way, so a
+  cleanly finalized session has no Open outage. An **Interrupted** session (crash, kill) keeps its Open rows: the end
+  was not observed.
+- **Session boundary:** a session holds attempts **sent** from Record on and events observed from Record on. An attempt
+  already in flight when Record was pressed (seen in the test database ~14.5 ms before the start) is no longer added;
+  earlier data only through the explicit pre-roll.
+- **Rec starts at once** (Kura): automatic name "Pulsator <interface> — <date time>", pre-roll off. **Record
+  options…** (module menu) opens a small overlay anchored to the Rec control — name, pre-roll, Start; Enter starts,
+  Escape or a click outside closes. The inline setup panel is removed; the state is one compact line (red
+  "● REC mm:ss", or the error), shown only while recording or after a problem. Same in Simple / Advanced, docked /
+  detached.
+- **Existing recordings are kept as they are.** No schema change, no migration, nothing rewritten: rows written by m4
+  (including duplicated outage rows) stay untouched; see `docs/WINDOWS_VALIDATION.md` §53 for how to recognise them
+  and the proposed, not implemented, repair.
+- CI now prints a dependency report: resolved Microsoft.Data.Sqlite 11.0.1 (managed asset `lib/net10.0`),
+  SQLitePCLRaw 3.0.5, native SQLite package 3.53.4, and `dotnet list package --vulnerable` for every project
+  (none). A test checks that the loaded native SQLite is ≥ 3.50.2 (CVE-2025-6965).
+
 ### Added — Phase 6.5-m4: Pulsator Black Box / Recording
 - **Explicit recording.** Pulsator gets **● Rec** (Advanced toolbar, Simple top-right, module menu). It opens a small
   panel: editable name (default "Pulsator <interface> — <local date time>"), optional **pre-roll** (default off),

@@ -1029,6 +1029,30 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 53. Phase 6.5-m4.1 — Black Box acceptance hotfix (fresh retest, no reset)
+
+Keep the existing `EvaPulse.recordings.db` (nothing is migrated or rewritten). Use **new** test recordings:
+1. **Rec** on a running Pulsator: recording starts at once, red "● REC 00:0x"; no panel opens; nothing else moves.
+   Menu → **Record options…**: a small overlay under Rec (name, pre-roll); Escape / click outside closes it; Enter
+   starts. Same in Simple, Advanced, docked and detached.
+2. **Disconnect test:** while recording, unplug the cable (or disable the adapter) ~25 s, reconnect, wait for the
+   probes, then **■** stop. With EVA Pulse closed, on a copy of the database:
+   `SELECT start_utc, end_utc, kind, end_kind, end_reason FROM outage WHERE session_id = '<new session id>';`
+   → exactly **one** row, `end_kind = Restored`, duration ≈ the interruption.
+3. **Stop while down:** start a recording, disconnect, stop the recording while still disconnected → one row,
+   `end_kind = ObservationEnded`, reason "recording stopped while the interface was still down"; reconnect.
+4. **No Open row in finalized sessions:**
+   `SELECT COUNT(*) FROM outage o JOIN session s ON s.id = o.session_id WHERE s.state = 'Finalized' AND o.end_kind = 'Open' AND s.start_utc > '<time of this retest>';` → 0.
+5. **Boundary:** `SELECT COUNT(*) FROM session_measurement sm JOIN measurement m ON m.id = sm.measurement_id JOIN session s ON s.id = sm.session_id WHERE sm.preroll = 0 AND m.sent_utc < s.start_utc;` for the new sessions → 0.
+6. Kill EVA Pulse during a recording with the cable unplugged → reopen: that session is Interrupted and its outage row
+   stays Open (end unknown).
+
+**m4 rows already stored** (before m4.1) are left as they are. They can be recognised: several `outage` rows of one
+session whose `start_utc` differ by less than a few milliseconds come from one interruption (distinct real outages are
+at least one interface read — ≈ 1 s — apart). Within such a group the Restored row carries the observed end; its Open
+siblings are duplicates, and which kind came last is not recorded. A repair is **proposed, not implemented**: an explicit,
+reversible step that would move those siblings to a separate table and keep the Restored row (awaiting Eva / Kura).
+
 ## 52. Phase 6.5-m4 — Pulsator Black Box / Recording
 
 0. Before any recording: `%LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings` does **not** exist, even after
