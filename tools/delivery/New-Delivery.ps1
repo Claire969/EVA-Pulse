@@ -61,11 +61,16 @@ $out = (Resolve-Path $Output).Path
 $app = Join-Path $out 'Application'
 Copy-Item -Path (Resolve-Path $Application).Path -Destination $app -Recurse
 foreach ($file in 'EvaPulse.exe', 'EvaPulse.dll', 'EvaPulse.NetConfig.exe', 'EvaPulse.NetConfig.dll',
-                  'EvaPulse.Core.dll', 'EvaPulse.Platform.Windows.dll', 'EvaPulse.Presentation.dll',
-                  'EvaPulse.runtimeconfig.json', 'EvaPulse.deps.json') {
+                  'EvaPulse.Core.dll', 'EvaPulse.Platform.Windows.dll', 'EvaPulse.Presentation.dll', 'EvaPulse.Storage.dll',
+                  'Microsoft.Data.Sqlite.dll', 'EvaPulse.runtimeconfig.json', 'EvaPulse.deps.json') {
     if (-not (Test-Path (Join-Path $app $file))) {
         Stop-Delivery "Application/$file is missing"
     }
+}
+
+# 6.5-m4: the native SQLite library for Windows x64 must ship with the portable application (recording storage).
+if (-not (Get-ChildItem $app -Recurse -File -Filter 'e_sqlite3.dll' | Where-Object { $_.FullName -match 'win-x64' })) {
+    Stop-Delivery 'Application: native SQLite (runtimes/win-x64/native/e_sqlite3.dll) is missing'
 }
 
 # ----- Source/ (git archive of the built commit) ----------------------------------------------------------------
@@ -175,7 +180,7 @@ if ($sourceRelease.version -ne $release.version) {
 # ----- Manifest -------------------------------------------------------------------------------------------------
 $hashes = [ordered]@{}
 foreach ($file in 'EvaPulse.exe', 'EvaPulse.dll', 'EvaPulse.NetConfig.exe', 'EvaPulse.NetConfig.dll', 'EvaPulse.Core.dll',
-                  'EvaPulse.Platform.Windows.dll', 'EvaPulse.Presentation.dll') {
+                  'EvaPulse.Platform.Windows.dll', 'EvaPulse.Presentation.dll', 'EvaPulse.Storage.dll') {
     $hashes[$file] = (Get-FileHash (Join-Path $app $file) -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 

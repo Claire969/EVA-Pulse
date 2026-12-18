@@ -25,6 +25,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EvaPulse.Platform.Windows.T
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EvaPulse.Presentation.Tests", "tests\EvaPulse.Presentation.Tests\EvaPulse.Presentation.Tests.csproj", "{D810B6C5-5C21-5F9F-889F-C8E8B92A0DA5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EvaPulse.Storage", "src\EvaPulse.Storage\EvaPulse.Storage.csproj", "{4F2A7C31-8E5B-4D6A-9C1F-3B7E2D5A8F60}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EvaPulse.Storage.Tests", "tests\EvaPulse.Storage.Tests\EvaPulse.Storage.Tests.csproj", "{9B3D6E52-1A4C-4F7E-8D20-6C5B4A3E2F71}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -67,11 +71,21 @@ Global
 		{7C1E2F44-6B0A-5D3E-9A51-2E6F0B4C8D17}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7C1E2F44-6B0A-5D3E-9A51-2E6F0B4C8D17}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7C1E2F44-6B0A-5D3E-9A51-2E6F0B4C8D17}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4F2A7C31-8E5B-4D6A-9C1F-3B7E2D5A8F60}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4F2A7C31-8E5B-4D6A-9C1F-3B7E2D5A8F60}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4F2A7C31-8E5B-4D6A-9C1F-3B7E2D5A8F60}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4F2A7C31-8E5B-4D6A-9C1F-3B7E2D5A8F60}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9B3D6E52-1A4C-4F7E-8D20-6C5B4A3E2F71}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9B3D6E52-1A4C-4F7E-8D20-6C5B4A3E2F71}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9B3D6E52-1A4C-4F7E-8D20-6C5B4A3E2F71}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9B3D6E52-1A4C-4F7E-8D20-6C5B4A3E2F71}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{4F2A7C31-8E5B-4D6A-9C1F-3B7E2D5A8F60} = {D39C84E8-7044-514F-8338-5695AAFCEA67}
+		{9B3D6E52-1A4C-4F7E-8D20-6C5B4A3E2F71} = {3112C484-DAAF-51CA-BBE0-B2653505580B}
 		{0AC1DE99-1980-5F92-B2D2-E73407B87479} = {D39C84E8-7044-514F-8338-5695AAFCEA67}
 		{EA0E0E61-102A-5E4B-AE68-364A52B72798} = {D39C84E8-7044-514F-8338-5695AAFCEA67}
 		{E6F61E5A-9C99-5FA2-82D4-884C1BFE6CD3} = {D39C84E8-7044-514F-8338-5695AAFCEA67}

@@ -525,6 +525,26 @@ public sealed class PulsatorSlotViewModel : ObservableObject
 
     internal PulseLease? Lease => _consumer.Lease;
 
+    /// <summary>m4: target recorded with each measurement (the effective one, e.g. the discovered upstream hop).</summary>
+    internal string RecordedTarget => _effectiveTarget ?? _config.Target ?? "—";
+
+    internal string ProtocolName => _config.Protocol == ProbeProtocol.Dns ? "DNS" : "ICMP";
+
+    /// <summary>
+    /// m4 pre-roll: samples of the current measurement context still retained in memory since <paramref name="since"/>
+    /// (genuine history only; earlier contexts and anything evicted are not available and are not invented).
+    /// </summary>
+    internal (Guid? Context, IReadOnlyList<Core.Statistics.FinalizedSample> Samples) RetainedSamples(TimeSpan since)
+    {
+        if (_consumer.View is not { } view || Series.ContextId is not { } context)
+        {
+            return (null, []);
+        }
+
+        var batch = view.GetSamplesAfter(context, 0);
+        return batch.ContextId == context ? (context, batch.Samples.Where(s => s.SentAt >= since).ToArray()) : (null, []);
+    }
+
     private void Read(bool paused)
     {
         var read = _consumer.Read();
@@ -532,6 +552,8 @@ public sealed class PulsatorSlotViewModel : ObservableObject
         {
             Series.Append(read.ContextId, read.Samples); // a new measurement or context starts a new chart segment
         }
+
+        _owner.Recorder.Samples(this, read.ContextId, read.Samples); // m4: only while a recording session is open
 
         // m2 alerts: a new measurement / context restarts counting; only measured samples of a running probe count
         if (read.NewMeasurement || read.NewContext || paused)

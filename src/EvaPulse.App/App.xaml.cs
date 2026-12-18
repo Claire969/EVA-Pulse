@@ -29,6 +29,9 @@ public partial class App : Application
     private const string NoAdapterId = "{00000000-0000-0000-0000-000000000000}";
 
     private Mutex? _singleInstance;
+
+    // 6.5-m4: the one recording writer (lazy: no file until the first Record).
+    private EvaPulse.Core.Recording.RecordingWriter? _recordings;
     private IReadOnlyList<IProbe>? _probes;
     private WindowsNetworkStateSource? _network;
     private WindowsPowerEventSource? _power;
@@ -83,6 +86,10 @@ public partial class App : Application
         _notifier = new EvaPulse.Platform.Windows.Ipv4.WindowsNetworkChangeNotifier();
         _instanceIcmp = new IcmpProbe(EvaPulse.Core.Models.ProbeKind.Internet); // IP instances' Play / Stop and the pre-write check
 
+        var recordingPath = EvaPulse.Storage.SqliteRecordingSink.DefaultPath(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
+        _recordings = new EvaPulse.Core.Recording.RecordingWriter(() => new EvaPulse.Storage.SqliteRecordingSink(recordingPath), location: recordingPath);
+
         var services = new AppServices
         {
             Adapters = adapterService,
@@ -113,6 +120,7 @@ public partial class App : Application
             Routes = new WindowsRouteVerifier(), // Phase 6.4: read-only route verification before each send
             HopProbe = _instanceIcmp, // 6.5-m2: TTL-limited echo (same native ICMP, same source binding) for upstream discovery
             HostResolver = new DnsHostResolver(), // 6.5-m2: host names through the interface's own DNS server
+            Recording = _recordings, // 6.5-m4: explicit recording (Black Box), local SQLite created by the first Record
             NetworkNotifier = _notifier,
             PlayApChangeSound = () => System.Media.SystemSounds.Asterisk.Play(),
             Confirm = message => MessageBox.Show(message, "EVA Pulse — Confirm", MessageBoxButton.YesNo,
@@ -312,6 +320,20 @@ public partial class App : Application
             System.Diagnostics.Debug.WriteLine(ex);
         }
 
+        if (_recordings is not null)
+        {
+            // 6.5-m4: open recordings are finalized ("application closed") and flushed, bounded to 3 s; anything left
+            // unwritten stays "Recording" and is marked Interrupted at the next start. Never an indefinite wait.
+            try
+            {
+                await _recordings.ShutdownAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
+        }
+
         _host?.CloseAll();
         _window?.CloseProbeManager(); // Phase 6.4.1
 
@@ -371,6 +393,8 @@ public partial class App : Application
         _notifier = null;
         _instanceIcmp?.Dispose();
         _instanceIcmp = null;
+        _recordings?.Dispose(); // after QuitAsync's bounded shutdown; on an abrupt exit open sessions become Interrupted
+        _recordings = null;
     }
 
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

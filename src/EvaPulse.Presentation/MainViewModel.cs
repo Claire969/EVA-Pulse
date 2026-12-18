@@ -101,6 +101,9 @@ public sealed record AppServices
 
     /// <summary>6.5-m2: host-name resolution through an interface's own DNS server, or null.</summary>
     public IHostResolver? HostResolver { get; init; }
+
+    /// <summary>6.5-m4: the shared recording store (explicit Record only; no database before the first Record). Null: unavailable.</summary>
+    public EvaPulse.Core.Recording.IRecordingStore? Recording { get; init; }
 }
 
 /// <summary>
@@ -425,6 +428,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             Hops = services.HopProbe,
             Resolver = services.HostResolver,
             Wireless = services.Wifi, // m3.1: passive WLAN attributes for Wi-Fi events (read with the interface read)
+            Recording = services.Recording, // m4: one shared writer for every Pulsator
         };
         if (services.Settings.ReadSection(PulsatorsSection) is JsonArray savedPulsators)
         {

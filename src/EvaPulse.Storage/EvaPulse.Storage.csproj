@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    6.5-m4: the shared local storage boundary (Module Kit). Embedded SQLite through Microsoft.Data.Sqlite (MIT) with the
+    bundled native SQLite (SQLitePCLRaw, Apache-2.0; SQLite itself is public domain). Used only by the recording writer
+    (EvaPulse.Core.Recording): no view, widget or module touches the database directly.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>EvaPulse.Storage</RootNamespace>
+    <AssemblyName>EvaPulse.Storage</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EvaPulse.Storage.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EvaPulse.Core\EvaPulse.Core.csproj" />
+  </ItemGroup>
+
+</Project>

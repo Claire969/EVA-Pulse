@@ -1564,6 +1564,32 @@ FloatingModuleWindow: ModuleSizing.OpenAtPreferredSize → Advanced Pulsator ope
   observation. Removed vs. disabled is not distinguished (no Windows evidence in these reads).
 - **Bounded:** 64 spans per Pulsator; rail dots every 10 px (6 px lifeline) and failure diamonds per 5 px bucket.
 
+## Phase 6.5-m4 — explicit recording and the shared storage foundation
+
+```
+PulsatorViewModel ── Recorder (one per instance; Record / Stop; never persisted, never starts monitoring)
+   slot.Read() samples ──┐   FlushEvents() events ──┐   OutageLog changes ──┐
+                         ▼                          ▼                       ▼
+            RecordedMeasurement            RecordedEvent             RecordedOutage      (UTC from the Pulse clocks)
+                         └──────────── IRecordingStore.Enqueue (non-blocking, bounded) ───┘
+Core.Recording.RecordingWriter — one per app: queue (20 000 data items; Begin / End never refused), one LongRunning
+  thread, batches ≤ 500 in one transaction, gaps for refused items, retry-once / counted loss / fatal = disabled,
+  retention after Begin / End, ShutdownAsync(3 s)
+EvaPulse.Storage.SqliteRecordingSink — lazy file, user_version migrations (+ backup), Interrupted recovery, dedup
+  (context, sequence) + session / consumer attribution, outage upsert, retention (active / protected kept)
+App: one writer, %LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings\EvaPulse.recordings.db; QuitAsync → ShutdownAsync
+```
+
+- **Isolation:** views never touch storage; the Pulsator only enqueues; the writer is the only thread on the file.
+  A storage failure never reaches Pulse Core, probes or the UI thread.
+- **Honesty:** physical identity is the stream's (context, sequence) — never a timestamp; RTT only on success; outage
+  spans are interface states (never samples); refused items become a gap with their time range; interrupted sessions
+  are told apart from finalized ones.
+- **Limits (m4):** no offline review UI, export or session management (m5). Pre-roll covers the current measurement
+  context only. UTC is derived from the monotonic send time and the wall clock when the item is recorded (a wall-clock
+  change during a session shifts later items accordingly). Protected sessions exist in the schema; there is no UI to
+  protect one yet.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

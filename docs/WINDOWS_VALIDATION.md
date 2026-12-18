@@ -1029,6 +1029,25 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 52. Phase 6.5-m4 — Pulsator Black Box / Recording
+
+0. Before any recording: `%LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings` does **not** exist, even after
+   opening Pulsators, Play, mode / theme / layout changes and a restart.
+1. **Normal session:** Play, **● Rec** → name proposed and editable, pre-roll unticked → Start: red **● REC mm:ss**,
+   the folder and `EvaPulse.recordings.db` appear. 2 min later **■ Stop recording**.
+2. **Record while stopped:** Stop monitoring, Record: state says "monitoring stopped: nothing measured until Play"; no
+   probe starts (Probe Manager / Pulse Core counters unchanged). Play, then Pause 30 s, Resume, Stop recording.
+3. **Disconnect / reconnect** during a recording (cable or adapter disable 20 s), then Stop recording.
+4. **Pre-roll:** after 2 min of monitoring, Record with pre-roll ticked.
+5. **Two Pulsators** on the same interface recording at once; one stops, the other continues.
+6. **Restart:** quit EVA Pulse while recording → it closes within ~3 s; reopen: nothing records by itself.
+   Kill EVA Pulse (Task Manager) while recording → reopen, record once more (the killed session becomes Interrupted).
+7. **Verify stored records** (optional, with any SQLite browser, EVA Pulse closed): `session` (states Finalized /
+   Interrupted, end reasons, UTC times), `measurement` (no RTT on failures, none 0), `session_measurement` (shared samples
+   once, two attributions), `event` (pause / resume / failures / link), `outage` (the 20 s span), `gap` (normally empty).
+8. **Faults:** make the database read-only (file properties) and Record → visible message, monitoring continues; restore.
+9. Simple and Advanced, docked and detached, Upper Deck / Clear Lab / Crystal Blue, 100 / 150 / 200 % DPI.
+
 ## 51. Phase 6.5-m3.2 — signature instrument & outage visibility
 
 1. **Disable / re-enable the adapter** (Settings or `ncpa.cpl`) while a Pulsator runs on it, ~20 s: within ~1–2 s the

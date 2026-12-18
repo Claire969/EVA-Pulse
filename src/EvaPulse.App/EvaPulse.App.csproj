@@ -35,6 +35,8 @@
     <ProjectReference Include="..\EvaPulse.Core\EvaPulse.Core.csproj" />
     <ProjectReference Include="..\EvaPulse.Platform.Windows\EvaPulse.Platform.Windows.csproj" />
     <ProjectReference Include="..\EvaPulse.Presentation\EvaPulse.Presentation.csproj" />
+    <!-- 6.5-m4: local recording storage (SQLite), created by the first explicit Record only. -->
+    <ProjectReference Include="..\EvaPulse.Storage\EvaPulse.Storage.csproj" />
     <!-- Phase 6.2: elevated IPv4 helper, copied next to EvaPulse.exe (started only through UAC, one change at a time). -->
     <ProjectReference Include="..\EvaPulse.NetConfig\EvaPulse.NetConfig.csproj" />
   </ItemGroup>
