@@ -57,6 +57,21 @@ jobs:
           dotnet restore EvaPulse.sln --nologo 2>&1 | Tee-Object -FilePath restore.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Dependency report (resolved SQLite packages, target assets, vulnerability audit)
+        # 6.5-m4.1: evidence for the recording storage dependency — resolved versions, the framework folder of each
+        # managed asset actually used for net10.0, and NuGet's vulnerability audit (restore already fails on NU190x).
+        shell: pwsh
+        run: |
+          dotnet list src/EvaPulse.Storage/EvaPulse.Storage.csproj package --include-transitive 2>&1 | Tee-Object -FilePath dependencies.log
+          dotnet list EvaPulse.sln package --vulnerable --include-transitive 2>&1 | Tee-Object -FilePath dependencies.log -Append
+          $assets = Get-Content src/EvaPulse.Storage/obj/project.assets.json -Raw | ConvertFrom-Json
+          foreach ($target in $assets.targets.PSObject.Properties) {
+            foreach ($lib in $target.Value.PSObject.Properties | Where-Object { $_.Name -match '(?i)sqlite' }) {
+              $runtime = @($lib.Value.runtime.PSObject.Properties.Name) -join ', '
+              Write-Output "asset [$($target.Name)] $($lib.Name) -> $runtime"
+            }
+          }
+
       - name: Build (Release, warnings as errors)
         shell: pwsh
         run: |

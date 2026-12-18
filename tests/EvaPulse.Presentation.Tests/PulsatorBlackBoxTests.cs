@@ -1,3 +1,4 @@
+using EvaPulse.Core.Ipv4;
 using EvaPulse.Core.Models;
 using EvaPulse.Core.Monitoring;
 using EvaPulse.Core.Pulse;

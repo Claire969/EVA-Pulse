@@ -142,6 +142,18 @@ public sealed class SqliteRecordingSinkTests : IDisposable
     }
 
     [Fact]
+    public void The_bundled_native_sqlite_is_not_affected_by_CVE_2025_6965()
+    {
+        using var c = new SqliteConnection("Data Source=:memory:");
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT sqlite_version();";
+        var version = Version.Parse((string)cmd.ExecuteScalar()!);
+        Console.WriteLine($"Native SQLite loaded by the tests: {version}");
+        Assert.True(version >= new Version(3, 50, 2), $"SQLite {version} is older than 3.50.2 (CVE-2025-6965)");
+    }
+
+    [Fact]
     public void Finalizing_a_session_never_leaves_an_open_outage_row()
     {
         var s = Session();
