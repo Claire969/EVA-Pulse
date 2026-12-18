@@ -72,11 +72,14 @@ public abstract record RecordingItem(Guid SessionId);
 /// One physical measurement as seen by one recording consumer. The physical identity (<see cref="ContextId"/>,
 /// <see cref="Sequence"/>) is stored once; each session / consumer that saw it gets an attribution.
 /// </summary>
+/// <param name="SessionId">Recording session.</param>
 /// <param name="Consumer">Recording consumer (e.g. "pulsator:&lt;instance&gt;:gateway").</param>
 /// <param name="Probe">Probe label ("Gateway", "Upstream", "Internet").</param>
 /// <param name="ContextId">Measurement context of the shared stream (Pulse Core).</param>
 /// <param name="Sequence">Stream sequence number (unique within the context).</param>
 /// <param name="SentUtc">Send time, UTC (derived from the monotonic send time when recorded).</param>
+/// <param name="Target">Target actually probed (e.g. the discovered upstream hop).</param>
+/// <param name="Protocol">"ICMP" or "DNS".</param>
 /// <param name="Outcome">Measured outcome name (Success, Timeout, Unreachable, LocalError, …).</param>
 /// <param name="RoundTripMs">Real round-trip time only when the probe answered; never 0 for a failure.</param>
 /// <param name="PreRoll">Copied from RAM history at Record (explicit pre-roll), not observed after Record.</param>

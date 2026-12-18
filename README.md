@@ -91,6 +91,13 @@ and settings) and the timeline: Latency / Jitter / Loss, 1 min to 1 h (memory ke
 Live** (freezing the view never pauses monitoring), with markers for pauses, sleep, network changes, failures and
 recoveries.
 
+Recording (m4): press **● Rec** on a Pulsator, keep or edit the proposed name, and **Start recording**. The red
+**● REC** time shows it is recording; **■ Stop recording** finalizes it. Record never starts monitoring (press Play for
+that) and never restarts on its own after EVA Pulse is reopened. Tick *pre-roll* to also keep the last 60 s the
+Pulsator still has in memory. Recordings are stored only on this computer, in
+`%LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings` (nothing is created before your first recording); delete that
+folder, with EVA Pulse closed, to remove them. Viewing recordings comes in a later version.
+
 When the network cuts (m3.2): the lights turn red and the Pulsator says what it observed — **LINK DOWN**, **WI-FI
 DISCONNECTED** or **ADAPTER UNAVAILABLE** with its duration. The timeline shows a red dotted rail on top and a red band
 for the whole interruption (nothing is invented: the curves keep their gap, no fake loss or 0 ms). Red diamonds are

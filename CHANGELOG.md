@@ -5,6 +5,50 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Phase 6.5-m4: Pulsator Black Box / Recording
+- **Explicit recording.** Pulsator gets **● Rec** (Advanced toolbar, Simple top-right, module menu). It opens a small
+  panel: editable name (default "Pulsator <interface> — <local date time>"), optional **pre-roll** (default off),
+  **Start recording**. While recording: red **● REC mm:ss** state, the button becomes **■ Stop recording**, which
+  finalizes the session. One recorder per Pulsator instance, shared by Simple / Advanced and docked / detached.
+- **What Record does and does not do:** nothing is recorded because a widget opens, monitoring starts, the view, theme
+  or layout changes. Record **never starts monitoring** and never sends anything: with monitoring stopped or paused the
+  session stays open and holds no measurement for that time (the state says "monitoring stopped: nothing measured
+  until Play"; pause / resume / stop are recorded as events). Monitoring actions never stop or start a recording.
+  Recording is not saved in the layout: it **never resumes after a restart**.
+- **What is recorded:** the real finalized samples of the three probes (stream context + sequence identity, UTC send
+  time, target, protocol, outcome; round-trip time **only** on an answer — never 0, never for a failure), the timeline
+  events with their evidence (failures / recoveries with counts, link / adapter / Wi-Fi / configuration changes,
+  user actions, sleep), observed outage spans (start, end or "end not observed", kind, evidence — updated, never
+  turned into samples), and honest gaps when items could not be written. Session header: unique ID, name, UTC start /
+  end, interface, probe context (targets, protocols, intervals), schema version, end reason.
+- **Pre-roll** (explicit, default off): copies only what the Pulsator still holds in memory — samples of the current
+  measurement context and events of the last **60 s** — marked as pre-roll. Nothing is synthesized or backfilled.
+- **Shared storage foundation** (Module Kit boundary): `Core.Recording.RecordingWriter` — one per application, one
+  background thread, bounded queue (20 000 data items), batched transactions (≤ 500), FIFO per session; callers never
+  wait or touch the disk. Queue full → refused items counted and written as a **gap** with their real time range
+  (state "Degraded"). Transient storage error (locked, disk full) → one bounded retry, then a counted loss; fatal
+  (newer schema, damaged file, read-only, no permission) → recording disabled with a visible message; **monitoring
+  always continues**. New project **`EvaPulse.Storage`**: `SqliteRecordingSink` (Microsoft.Data.Sqlite 11.0.1,
+  SQLitePCLRaw 3.x, SQLite ≥ 3.50.2).
+- **Database:** `%LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings\EvaPulse.recordings.db`, created by the
+  **first Record only** (no file, no folder before). Schema v1 (`PRAGMA user_version`): `session`, `measurement`
+  (unique per context + sequence), `session_measurement` (attribution per session / consumer — two Pulsators sharing
+  a stream store each physical sample once), `event`, `outage` (one row per span, updated), `gap`. Forward-only
+  migrations in one transaction after a backup copy (`.v<n>.bak`); a newer or damaged database is **left untouched**.
+  WAL journal, busy timeout 2 s. Sessions still open at start-up (crash, power loss) are marked **Interrupted** with the
+  time of their last item; cleanly stopped ones are **Finalized**.
+- **Retention (defaults):** at most **512 MB**, **90 days** and **500 sessions**, applied when a recording starts or
+  stops: the oldest finalized / interrupted sessions are removed first; an open or protected session is never removed;
+  only rows of the recording database are deleted, never any other file. Free space is returned (incremental vacuum).
+- **Finalization:** Stop recording (user) → "stopped by the user"; closing the Pulsator → "Pulsator closed"; quitting
+  EVA Pulse → "application closed", flushed within **3 s** (never an indefinite wait); anything unwritten stays open
+  and becomes Interrupted at the next start.
+- **Privacy:** recordings stay on this computer (no upload, no telemetry). They contain interface names, addresses,
+  targets and timings of the monitored network. To remove all recordings, quit EVA Pulse and delete the `Recordings`
+  folder above.
+- Delivery: `EvaPulse.Storage.dll`, `Microsoft.Data.Sqlite.dll` and the native `e_sqlite3` (win-x64) are checked in
+  the portable application. `Build-EVA-Pulse.bat` runs the new `EvaPulse.Storage.Tests` suite.
+
 ### Changed — Phase 6.5-m3.2: Pulsator signature instrument & outage visibility
 - **Fix (Kura's Windows test): no graph in the workspace.** Docked, the workspace sizes a module to its content, so
   the Advanced timeline got its 60 DIP minimum — below the chart's drawing threshold once the m3.2 status lane was

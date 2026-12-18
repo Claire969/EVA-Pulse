@@ -133,9 +133,13 @@ selector over a list that the model rebuilds binds `SelectedItem` to the listed 
   security design.
 - The settings format is JSON (`EvaPulse.settings.json`). Keep module settings small.
 
-## Future storage boundary (architecture note, not implemented)
+## Storage boundary (implemented in m4)
 
-SQLite storage arrives with recording in **m4**. r4 only fixes the boundary that future modules will use:
+m4 implements the boundary below for the Pulsator: `IRecordingStore` / `RecordingWriter` (Core), `SqliteRecordingSink`
+(`EvaPulse.Storage`). A module records by enqueuing `RecordingItem`s for its own session (`RecordingBegin` /
+`RecordingEnd` through `Begin` / `End`); it never opens the database, never waits for it and never writes another
+module's data. One file holds every module's sessions (topology decided in m4); per-module tables arrive with the next
+recording module. The r4 rules still apply:
 
 - **One storage service per application** owns the connection and transaction lifecycle, migrations (versioned,
   forward-only, with a backup before upgrade) and one **bounded background writer** (queue with a limit, batching,
