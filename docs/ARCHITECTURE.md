@@ -1594,6 +1594,24 @@ App: one writer, %LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings\EvaPulse.rec
   only. A wall-clock correction during a session is not reflected in its timestamps (they follow the monotonic clock).
   Protected sessions exist in the schema; there is no UI to protect one yet. Rows written by m4 are not rewritten.
 
+## Phase 6.5-m5 — Session Manager and historical review
+
+`EvaPulse.App` → `SessionManagerWindow` → `SessionManagerViewModel` (Presentation) → `IRecordingArchive` (read) and
+`IRecordingMaintenance` (write, through the `RecordingWriter` queue). The review (`SessionReviewViewModel`) rebuilds
+the Pulsator chart inputs — `ChartSeries` per probe and context run, `ChartEventLog`, `OutageLog` — from the stored
+rows and reuses `LatencyChart`, `IncidentBuilder` and the statistics definitions; it never touches live monitoring.
+The portable format and CSV writers live in Core (`PortableSessionFile`, `RecordingCsv`), with no WPF or SQLite
+dependency.
+
+- **Read path:** `SqliteRecordingArchive` — file-exists check first (nothing created), one deferred read transaction
+  per query (consistent snapshot while the writer appends in WAL), bounded pages and loads, cancellation. Never
+  migrates; schema upgrades stay with the recorder.
+- **Write path:** rename / protect / delete / import go through the recording writer queue (same thread, order kept).
+- **Schema 2:** origin, source_session_id, source_app, imported_utc; index on start_utc; retention of an imported
+  session counts from its import time.
+- **Limits:** PDF deferred; PNG only of the visible window; a review loads up to 600 000 measurements — a larger
+  session is shown truncated and cannot be exported to `.evapulse` (it would be partial).
+
 ## Requirements traceability
 
 | # | Requirement | Where |
