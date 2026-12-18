@@ -142,6 +142,38 @@ public sealed class SqliteRecordingSinkTests : IDisposable
     }
 
     [Fact]
+    public void The_bundled_native_sqlite_is_not_affected_by_CVE_2025_6965()
+    {
+        using var c = new SqliteConnection("Data Source=:memory:");
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT sqlite_version();";
+        var version = Version.Parse((string)cmd.ExecuteScalar()!);
+        Console.WriteLine($"Native SQLite loaded by the tests: {version}");
+        Assert.True(version >= new Version(3, 50, 2), $"SQLite {version} is older than 3.50.2 (CVE-2025-6965)");
+    }
+
+    [Fact]
+    public void Finalizing_a_session_never_leaves_an_open_outage_row()
+    {
+        var s = Session();
+        var start = T0.AddTicks(123_456_789);
+        using (var sink = Open())
+        {
+            sink.Write([
+                new RecordingBegin(s),
+                new RecordedOutage(s.Id, start, null, "LinkDown", "Open", null, true, "Ethernet", "Windows interface data, detected by a 1 s read"),
+                new RecordedOutage(s.Id, start, null, "AdapterUnavailable", "Open", null, true, "Ethernet", "adapter absent from Windows' adapter list"),
+                new RecordingEnd(s.Id, T0.AddMinutes(2), "stopped by the user"),
+            ]);
+        }
+
+        Assert.Equal(1, Count("SELECT COUNT(*) FROM outage;")); // same identity: one row, its kind updated
+        Assert.Equal(1, Count("SELECT COUNT(*) FROM outage WHERE kind = 'AdapterUnavailable' AND end_kind = 'ObservationEnded' AND end_utc = '2026-12-18T16:02:00.0000000Z';"));
+        Assert.Equal(0, Count("SELECT COUNT(*) FROM outage WHERE end_kind = 'Open';"));
+    }
+
+    [Fact]
     public void A_session_left_open_by_an_ended_process_is_marked_interrupted()
     {
         var crashed = Session("crashed");

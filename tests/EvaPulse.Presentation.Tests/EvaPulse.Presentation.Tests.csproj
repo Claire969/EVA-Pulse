@@ -23,6 +23,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\EvaPulse.Core\EvaPulse.Core.csproj" />
     <ProjectReference Include="..\..\src\EvaPulse.Presentation\EvaPulse.Presentation.csproj" />
+    <!-- m4.1: end-to-end recording checks against real SQLite (temporary databases only). -->
+    <ProjectReference Include="..\..\src\EvaPulse.Storage\EvaPulse.Storage.csproj" />
   </ItemGroup>
 
 </Project>

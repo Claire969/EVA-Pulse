@@ -26,9 +26,14 @@ public sealed class PulsatorRecorder
     public static readonly TimeSpan PreRollSpan = TimeSpan.FromSeconds(60);
 
     private readonly PulsatorViewModel _owner;
-    private readonly Dictionary<TimeSpan, (OutageEnd End, OutageKind Kind)> _outagesWritten = [];
+    // m4.1: one logical outage = one identity for the whole session. Keyed by the span's monotonic start (stable in the
+    // OutageLog for the span's life, whatever its kind becomes); the UTC start is computed ONCE and reused for every upsert.
+    private readonly Dictionary<TimeSpan, WrittenOutage> _outagesWritten = [];
     private long _outageVersion = -1;
     private TimeSpan _startedAt;
+    private DateTimeOffset _anchorUtc;
+
+    private sealed record WrittenOutage(DateTimeOffset StartUtc, OutageEnd End, OutageKind Kind);
 
     internal PulsatorRecorder(PulsatorViewModel owner) => _owner = owner;
 
@@ -55,9 +60,13 @@ public sealed class PulsatorRecorder
 
     private IRecordingStore? Store => _owner.Services.Recording;
 
-    /// <summary>UTC of a monotonic time (send times, event times), from the Pulse clocks at the moment it is recorded.</summary>
-    internal DateTimeOffset Utc(TimeSpan monotonic) =>
-        _owner.Services.Pulse.Time.GetUtcNow() - (_owner.Services.Pulse.Clock.Elapsed - monotonic);
+    /// <summary>
+    /// m4.1: UTC of a monotonic time on the session's fixed time base — the wall clock read ONCE at Record, plus monotonic
+    /// offsets. The same monotonic instant always maps to the same UTC within a session (m4 re-read the wall clock for
+    /// every item: a sub-millisecond drift between two reads gave one outage several start times — and several rows).
+    /// A wall-clock change during a session does not move its timestamps; order and durations stay exact.
+    /// </summary>
+    internal DateTimeOffset Utc(TimeSpan monotonic) => _anchorUtc + (monotonic - _startedAt);
 
     /// <summary>Starts a session. False (with <see cref="Error"/>) when no store is available or it refuses.</summary>
     public bool Start(string name, bool preRoll)
@@ -75,7 +84,7 @@ public sealed class PulsatorRecorder
 
         var id = Guid.NewGuid();
         var now = _owner.Services.Pulse.Clock.Elapsed;
-        var start = Utc(now);
+        var start = _owner.Services.Pulse.Time.GetUtcNow(); // the session's time base (read once)
         var session = new RecordingSessionInfo
         {
             Id = id,
@@ -102,6 +111,7 @@ public sealed class PulsatorRecorder
         Refused = 0;
         Error = null;
         _startedAt = now;
+        _anchorUtc = start;
         _outagesWritten.Clear();
         _outageVersion = -1;
         Put(new RecordedEvent(id, start, "Recording", "Recording started", Detail: Monitoring(),
@@ -124,7 +134,14 @@ public sealed class PulsatorRecorder
         }
 
         var now = _owner.Services.Pulse.Clock.Elapsed;
-        Outages(_owner.Outages); // last state of an open span (it stays open: its end was not observed while recording)
+        Outages(_owner.Outages);
+        // m4.1: an outage still ongoing when the recording stops ends *for this recording* — observation ended at the stop,
+        // never a recovery (the network may still be down; the live span itself stays open in the Pulsator).
+        foreach (var span in _owner.Outages.All().Where(o => o.IsOpen && _outagesWritten.ContainsKey(o.Start)))
+        {
+            WriteOutage(id, span with { End = now, EndKind = OutageEnd.ObservationEnded, EndReason = "recording stopped while the interface was still down" });
+        }
+
         Put(new RecordedEvent(id, Utc(now), "Recording", "Recording stopped", Detail: reason, Evidence: "user action"));
         store.End(id, Utc(now), reason);
         SessionId = null;
@@ -166,6 +183,11 @@ public sealed class PulsatorRecorder
                 continue; // a cancelled attempt is not a measurement
             }
 
+            if (!preRoll && sample.SentAt < _startedAt)
+            {
+                continue; // m4.1 boundary: a session holds attempts SENT from Record on (one in flight at Record is not backfilled)
+            }
+
             Put(new RecordedMeasurement(id, slot.ConsumerId, slot.Label, context, sample.SequenceNumber, Utc(sample.SentAt),
                 slot.RecordedTarget, slot.ProtocolName, sample.Outcome.ToString(),
                 sample.RoundTripTime is { } rtt && sample.Outcome.IsSuccess() ? rtt.TotalMilliseconds : null, preRoll));
@@ -174,9 +196,9 @@ public sealed class PulsatorRecorder
 
     internal void Event(ChartEvent item, bool preRoll = false)
     {
-        if (SessionId is not { } id)
+        if (SessionId is not { } id || (!preRoll && item.Time < _startedAt))
         {
-            return;
+            return; // m4.1 boundary: events observed before Record only through the explicit pre-roll
         }
 
         Put(new RecordedEvent(id, Utc(item.Time), item.Kind.ToString(), item.Text, item.Probe, item.Detail, item.Evidence, item.Interface,
@@ -199,15 +221,22 @@ public sealed class PulsatorRecorder
                 continue;
             }
 
-            if (_outagesWritten.TryGetValue(span.Start, out var seen) && seen == (span.EndKind, span.Kind))
+            if (_outagesWritten.TryGetValue(span.Start, out var seen) && seen.End == span.EndKind && seen.Kind == span.Kind)
             {
                 continue;
             }
 
-            _outagesWritten[span.Start] = (span.EndKind, span.Kind);
-            Put(new RecordedOutage(id, Utc(span.Start), span.End is { } e ? Utc(e) : null, span.Kind.ToString(), span.EndKind.ToString(),
-                span.EndReason, span.StartObserved, span.Interface, span.Evidence));
+            WriteOutage(id, span);
         }
+    }
+
+    /// <summary>One logical outage → one stable UTC start (its storage identity), reused by every later update.</summary>
+    private void WriteOutage(Guid id, OutageSpan span)
+    {
+        var startUtc = _outagesWritten.TryGetValue(span.Start, out var seen) ? seen.StartUtc : Utc(span.Start);
+        _outagesWritten[span.Start] = new WrittenOutage(startUtc, span.EndKind, span.Kind);
+        Put(new RecordedOutage(id, startUtc, span.End is { } e ? Utc(e) : null, span.Kind.ToString(), span.EndKind.ToString(),
+            span.EndReason, span.StartObserved, span.Interface, span.Evidence));
     }
 
     private void WritePreRoll(TimeSpan now)

@@ -115,8 +115,10 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         TogglePlayCommand = new RelayCommand(() => { if (_run == PulsatorRunState.Running) { Pause(); } else { Play(); } }, () => _adapterId is not null);
         SelectAdapterCommand = new RelayCommand<NetworkAdapterInfo>(a => { if (a is not null) { SelectedAdapterChoice = a; } });
         Recorder = new PulsatorRecorder(this);
+        RecordCommand = new RelayCommand(() => { if (Recorder.IsRecording) { StopRecording(); } else { StartRecording(DefaultRecordingName(), preRoll: false); } },
+            () => Services.Recording is not null);
         ToggleRecordPanelCommand = new RelayCommand(() => { if (Recorder.IsRecording) { StopRecording(); } else { OpenRecordPanel(!IsRecordPanelOpen); } });
-        StartRecordingCommand = new RelayCommand(StartRecording, () => !Recorder.IsRecording && Services.Recording is not null);
+        StartRecordingCommand = new RelayCommand(() => StartRecording(RecordingName, RecordPreRoll), () => !Recorder.IsRecording && Services.Recording is not null);
         StopRecordingCommand = new RelayCommand(StopRecording, () => Recorder.IsRecording);
         CancelRecordPanelCommand = new RelayCommand(() => OpenRecordPanel(false));
         RefreshAdapters();
@@ -572,6 +574,10 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     /// <summary>This instance's recorder (shared by Simple / Advanced and docked / detached views).</summary>
     public PulsatorRecorder Recorder { get; }
 
+    /// <summary>m4.1: Rec — starts recording at once (automatic name, no pre-roll); while recording, stops and finalizes.</summary>
+    public RelayCommand RecordCommand { get; }
+
+    /// <summary>m4.1: "Record options…" — the small anchored overlay (custom name, pre-roll) before starting.</summary>
     public RelayCommand ToggleRecordPanelCommand { get; }
 
     public RelayCommand StartRecordingCommand { get; }
@@ -584,8 +590,8 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     private string _recordingName = string.Empty;
     private bool _recordPreRoll;
 
-    /// <summary>The small "new recording" panel (name, pre-roll, Start) is open.</summary>
-    public bool IsRecordPanelOpen { get => _isRecordPanelOpen; private set => SetProperty(ref _isRecordPanelOpen, value); }
+    /// <summary>The small "Record options" overlay (name, pre-roll, Start) is open (closes on Escape or a click outside).</summary>
+    public bool IsRecordPanelOpen { get => _isRecordPanelOpen; set => SetProperty(ref _isRecordPanelOpen, value); }
 
     /// <summary>Editable name of the next recording (prefilled when the panel opens).</summary>
     public string RecordingName { get => _recordingName; set => SetProperty(ref _recordingName, value ?? string.Empty); }
@@ -601,12 +607,15 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
     public string? RecordingError => Recorder.Error;
 
+    /// <summary>m4.1: compact one-line state beside the control (empty when idle without error).</summary>
+    public string RecordingStatus => Recorder.IsRecording ? Recorder.StateText : Recorder.Error is { } error ? $"Not recording — {error}" : string.Empty;
+
     /// <summary>Tooltip of the Record control (what it does and does not do).</summary>
     public string RecordToolTip => !CanRecord
         ? "Recording is not available in this build"
         : Recorder.IsRecording
             ? $"{Recorder.StateText} — “{Recorder.Name}”. Click to stop and finalize the recording."
-            : "Record this Pulsator's measurements and events to the local recording database (explicit; never starts monitoring; nothing is written until you start).";
+            : "Record now: this Pulsator's measurements, events and outages go to the local recording database until you stop (never starts monitoring). Name and pre-roll: Record options… in the menu.";
 
     public string RecordGlyph => Recorder.IsRecording ? "■" : "●";
 
@@ -632,9 +641,9 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         IsRecordPanelOpen = open;
     }
 
-    private void StartRecording()
+    private void StartRecording(string name, bool preRoll)
     {
-        if (Recorder.Start(RecordingName, RecordPreRoll))
+        if (Recorder.Start(name, preRoll))
         {
             IsRecordPanelOpen = false;
         }
@@ -653,6 +662,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         OnPropertyChanged(nameof(IsRecording));
         OnPropertyChanged(nameof(RecordingText));
         OnPropertyChanged(nameof(RecordingError));
+        OnPropertyChanged(nameof(RecordingStatus));
         OnPropertyChanged(nameof(RecordToolTip));
         OnPropertyChanged(nameof(RecordGlyph));
         StartRecordingCommand.RaiseCanExecuteChanged();
