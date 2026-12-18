@@ -535,6 +535,7 @@
                         <ContextMenu>
                             <MenuItem Header="{Binding ProbeMonitor.PauseAllLabel}" Command="{Binding ToggleAllMonitoringCommand}" />
                             <MenuItem Header="Open Probe _Manager…" Command="{Binding OpenProbeManagerCommand}" />
+                            <MenuItem Header="Recorded _sessions…" Command="{Binding OpenSessionManagerCommand}" />
                             <Separator />
                             <MenuItem Header="Show / hide Probe _Launcher" Command="{Binding ToggleProbeLauncherCommand}" />
                         </ContextMenu>

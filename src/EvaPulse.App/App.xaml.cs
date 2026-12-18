@@ -121,6 +121,7 @@ public partial class App : Application
             HopProbe = _instanceIcmp, // 6.5-m2: TTL-limited echo (same native ICMP, same source binding) for upstream discovery
             HostResolver = new DnsHostResolver(), // 6.5-m2: host names through the interface's own DNS server
             Recording = _recordings, // 6.5-m4: explicit recording (Black Box), local SQLite created by the first Record
+            RecordingArchive = new EvaPulse.Storage.SqliteRecordingArchive(recordingPath), // 6.5-m5: read-only, never creates the file
             NetworkNotifier = _notifier,
             PlayApChangeSound = () => System.Media.SystemSounds.Asterisk.Play(),
             Confirm = message => MessageBox.Show(message, "EVA Pulse — Confirm", MessageBoxButton.YesNo,

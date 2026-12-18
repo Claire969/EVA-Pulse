@@ -186,6 +186,10 @@ public sealed class ChartEventLog
 {
     public const int Capacity = 256;
     private readonly Queue<ChartEvent> _events = new();
+    private readonly int _capacity;
+
+    /// <summary>Live: the last <see cref="Capacity"/> events. m5 review: a recorded session's events (bounded by its size).</summary>
+    public ChartEventLog(int capacity = Capacity) => _capacity = Math.Max(1, capacity);
 
     public long Version { get; private set; }
 
@@ -194,7 +198,7 @@ public sealed class ChartEventLog
     public void Add(ChartEvent item)
     {
         _events.Enqueue(item);
-        while (_events.Count > Capacity)
+        while (_events.Count > _capacity)
         {
             _events.Dequeue();
         }

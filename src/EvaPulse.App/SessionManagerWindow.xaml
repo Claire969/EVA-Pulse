@@ -1,0 +1,217 @@
+<Window x:Class="EvaPulse.App.SessionManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:EvaPulse.App.Controls"
+        Title="EVA Pulse — Recorded sessions"
+        Icon="pack://application:,,,/Assets/Icons/EvaPulse.ico"
+        Width="1080" Height="680" MinWidth="760" MinHeight="460"
+        ShowInTaskbar="True" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Deck.Background}" Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True"
+        AutomationProperties.Name="Session Manager — recorded Pulsator sessions">
+    <!--
+        Phase 6.5-m5 — Session Manager (DataContext: SessionManagerViewModel). Offline: it reads the recording archive and
+        runs explicit metadata actions only — no probe, no monitoring, no recording; opening it never creates the database.
+        Left: sessions (search, state, origin, sort, paging). Right: the selected session's offline review (Pulsator
+        timeline primitives), per-probe figures, incidents / outage rows as recorded, and the actions.
+    -->
+    <Window.Resources>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <!-- themed compact check box (same look as the Pulsator's) -->
+        <Style x:Key="PulseCheck" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="Box" Width="14" Height="14" CornerRadius="3" BorderThickness="1" VerticalAlignment="Center"
+                                    BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PulseTile}">
+                                <Path x:Name="Mark" Data="M 2.5,7 L 5.5,10 L 11,3.5" Stroke="{DynamicResource CyanBrush}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
+                            </Border>
+                            <ContentPresenter x:Name="Text" Margin="5,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                            <Trigger Property="Content" Value="{x:Null}">
+                                <Setter TargetName="Text" Property="Margin" Value="0" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Padding" Value="9,2" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="12">
+        <!-- Header -->
+        <DockPanel DockPanel.Dock="Top">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Import session…" Command="{Binding ImportCommand}"
+                    ToolTip="Add a session from an .evapulse file (validated completely before anything is added; never replaces an existing session)" />
+            <StackPanel>
+                <TextBlock FontSize="14" FontWeight="SemiBold" Text="RECORDED SESSIONS" />
+                <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding Location, StringFormat=Stored on this computer: {0}}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Status line -->
+        <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" FontSize="11" TextWrapping="Wrap" Text="{Binding Status}" Foreground="{DynamicResource TextSecondaryBrush}"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" MinWidth="260" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Session list ===== -->
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Search name, interface or probes"
+                             ToolTip="Search the name, interface or probes" />
+                    <WrapPanel Margin="0,6,0,6">
+                        <ComboBox Width="100" Margin="0,0,4,0" ItemsSource="{Binding StateChoices}" SelectedItem="{Binding StateFilter}" AutomationProperties.Name="State filter" />
+                        <ComboBox Width="110" Margin="0,0,4,0" ItemsSource="{Binding OriginChoices}" SelectedItem="{Binding OriginFilter}" AutomationProperties.Name="Origin filter" />
+                        <ComboBox Width="100" ItemsSource="{Binding SortChoices}" SelectedItem="{Binding Sort}" AutomationProperties.Name="Sort" />
+                    </WrapPanel>
+                </StackPanel>
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Margin="0" Content="Load more" Command="{Binding LoadMoreCommand}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Content="↻" Command="{Binding RefreshCommand}" ToolTip="Refresh" AutomationProperties.Name="Refresh" />
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding CountText}" />
+                </DockPanel>
+                <Grid>
+                    <ListBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding Selected}" Background="Transparent" BorderBrush="{DynamicResource BorderBrush}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" AutomationProperties.Name="Sessions">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,3" AutomationProperties.Name="{Binding Name}">
+                                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
+                                        <Run Text="{Binding When, Mode=OneWay}" /> · <Run Text="{Binding DurationText, Mode=OneWay}" /> · <Run Text="{Binding StateText, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Margin="12" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding EmptyText}" />
+                </Grid>
+            </DockPanel>
+
+            <!-- ===== Review ===== -->
+            <Grid Grid.Column="2">
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                           Text="Select a session to review it (offline: nothing is sent, nothing is recorded)." />
+                <DockPanel DataContext="{Binding Review}" Visibility="{Binding DataContext.HasReview, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleWhen}}"
+                           Background="{DynamicResource Deck.Background}">
+                    <!-- Actions on the selected session (manager commands) -->
+                    <WrapPanel DockPanel.Dock="Top" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <TextBox Width="220" Margin="0,0,6,6" Text="{Binding RenameText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Session name" />
+                        <Button Style="{StaticResource Action}" Content="Rename" Command="{Binding RenameCommand}" />
+                        <Button Style="{StaticResource Action}" Content="🔒 Protect" Command="{Binding ProtectCommand}"
+                                ToolTip="Retention (512 MB · 90 days · 500 sessions) never removes a protected session" />
+                        <Button Style="{StaticResource Action}" Content="Unprotect" Command="{Binding UnprotectCommand}" />
+                        <Button Style="{StaticResource Action}" Content="Delete…" Command="{Binding DeleteCommand}"
+                                ToolTip="Completed, unprotected sessions only; asks first" />
+                        <Button Style="{StaticResource Action}" Content="Export .evapulse…" Command="{Binding ExportSessionCommand}"
+                                ToolTip="This session only. It contains interface names, addresses and targets: share it with care." />
+                        <Button Style="{StaticResource Action}" Content="CSV…" Command="{Binding ExportCsvCommand}"
+                                ToolTip="Four files: measurements, events, outages, gaps (UTC, invariant format)" />
+                        <CheckBox Margin="0,0,8,6" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding CsvWindowOnly}" Content="visible window" />
+                        <Button Style="{StaticResource Action}" Content="PNG…" Command="{Binding ExportPngCommand}" ToolTip="The timeline as shown (real data, axes, legend)" />
+                    </WrapPanel>
+
+                    <!-- Summary + per-probe figures -->
+                    <TextBlock DockPanel.Dock="Top" FontSize="13" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock DockPanel.Dock="Top" Margin="0,2,0,6" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding Summary}" />
+
+                    <!-- Toolbar: metric, scale, series, window -->
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <ComboBox Width="90" Margin="0,0,6,4" ItemsSource="{Binding MetricChoices}" SelectedItem="{Binding Metric}" AutomationProperties.Name="Metric" />
+                        <Button Style="{StaticResource Action}" Content="◀" Command="{Binding PanLeftCommand}" AutomationProperties.Name="Earlier" />
+                        <Button Style="{StaticResource Action}" Content="▶" Command="{Binding PanRightCommand}" AutomationProperties.Name="Later" />
+                        <Button Style="{StaticResource Action}" Content="−" Command="{Binding ZoomOutCommand}" AutomationProperties.Name="Zoom out" />
+                        <Button Style="{StaticResource Action}" Content="+" Command="{Binding ZoomInCommand}" AutomationProperties.Name="Zoom in" />
+                        <Button Style="{StaticResource Action}" Content="Whole session" Command="{Binding FullRangeCommand}" />
+                        <CheckBox Margin="4,0,8,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding FullScale}" Content="Full range" />
+                        <CheckBox Margin="0,0,6,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding PlotGateway}" Content="Gateway" />
+                        <CheckBox Margin="0,0,6,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding PlotUpstream}" Content="Upstream" />
+                        <CheckBox Margin="0,0,6,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding PlotInternet}" Content="Internet" />
+                    </WrapPanel>
+
+                    <!-- Figures and incidents (bottom, scroll locally) -->
+                    <Grid DockPanel.Dock="Bottom" Height="190" Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Top" Style="{StaticResource PulseCheck}" IsChecked="{Binding WindowStats}" Content="Figures for the visible window (off: whole session)" />
+                            <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding Stats}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,3">
+                                            <TextBlock FontSize="12" FontWeight="SemiBold"><Run Text="{Binding Probe, Mode=OneWay}" /> <Run FontWeight="Normal" FontSize="11" Text="{Binding Target, Mode=OneWay}" /></TextBlock>
+                                            <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding CountsText}" />
+                                            <TextBlock FontSize="11"><Run Text="Latency min/avg/p95/max " /><Run Text="{Binding LatencyText, Mode=OneWay}" /> · <Run Text="Jitter " /><Run Text="{Binding JitterText, Mode=OneWay}" /> · <Run Text="Loss " /><Run Text="{Binding LossText, Mode=OneWay}" /></TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
+                        <ListBox Grid.Column="2" ItemsSource="{Binding IncidentLines}" Background="Transparent" BorderBrush="{DynamicResource BorderBrush}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Incidents and outages">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock FontSize="11" Margin="0,2" TextWrapping="Wrap" Text="{Binding}" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <!-- The timeline (rendered to PNG together with its header) -->
+                    <Border x:Name="Capture" Padding="8,6" CornerRadius="8" Background="{DynamicResource PulseTile}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
+                                <Run Text="{Binding Title, Mode=OneWay}" /> · <Run Text="{Binding RangeText, Mode=OneWay}" /> · <Run Text="{Binding Metric, Mode=OneWay}" />
+                                · <Run Foreground="{DynamicResource SlotGateway}" Text="■ Gateway" /> <Run Foreground="{DynamicResource SlotUpstream}" Text="■ Upstream" /> <Run Foreground="{DynamicResource SlotInternet}" Text="■ Internet" />
+                            </TextBlock>
+                            <controls:LatencyChart x:Name="ReviewChart" MinHeight="160" Metric="{Binding Metric}" Events="{Binding Events}" Outages="{Binding Outages}"
+                                                   ShowGateway="{Binding PlotGateway}" ShowDns="{Binding PlotUpstream}" ShowInternet="{Binding PlotInternet}"
+                                                   FullScale="{Binding FullScale}" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
+                                                   Gateway="{Binding Gateway}" Dns="{Binding Upstream}" Internet="{Binding Internet}"
+                                                   GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
+                                                   Now="{Binding ChartNow}" RangeStart="{Binding RangeStart}" RangeEnd="{Binding RangeEnd}"
+                                                   EmptyText="No measurement in this range" Hint="Recorded session (offline review): hover for details"
+                                                   AutomationProperties.Name="Recorded session timeline" />
+                        </DockPanel>
+                    </Border>
+                </DockPanel>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

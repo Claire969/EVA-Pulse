@@ -104,6 +104,9 @@ public sealed record AppServices
 
     /// <summary>6.5-m4: the shared recording store (explicit Record only; no database before the first Record). Null: unavailable.</summary>
     public EvaPulse.Core.Recording.IRecordingStore? Recording { get; init; }
+
+    /// <summary>6.5-m5: read-only access to the recordings (Session Manager). Null: unavailable.</summary>
+    public EvaPulse.Core.Recording.IRecordingArchive? RecordingArchive { get; init; }
 }
 
 /// <summary>
@@ -412,6 +415,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         WireModule(ProbeLauncher);
         ToggleProbeLauncherCommand = new RelayCommand(ToggleProbeLauncher);
         OpenProbeManagerCommand = ProbeMonitor.OpenManagerCommand;
+        RecordingArchive = services.RecordingArchive;
+        RecordingMaintenance = services.Recording as EvaPulse.Core.Recording.IRecordingMaintenance;
+        OpenSessionManagerCommand = new RelayCommand(() => SessionManagerRequested?.Invoke(this, EventArgs.Empty),
+            () => RecordingArchive is not null && RecordingMaintenance is not null);
         ToggleAllMonitoringCommand = ProbeMonitor.TogglePauseAllCommand;
 
         // ----- Phase 6.5: Pulsator instances (restored stopped; monitoring never resumes by itself) -----
@@ -429,6 +436,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             Resolver = services.HostResolver,
             Wireless = services.Wifi, // m3.1: passive WLAN attributes for Wi-Fi events (read with the interface read)
             Recording = services.Recording, // m4: one shared writer for every Pulsator
+            OpenSessions = () => SessionManagerRequested?.Invoke(this, EventArgs.Empty), // m5
         };
         if (services.Settings.ReadSection(PulsatorsSection) is JsonArray savedPulsators)
         {
@@ -688,6 +696,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>Dock satellite icon menu: the Probe Manager window.</summary>
     public RelayCommand OpenProbeManagerCommand { get; }
+
+    /// <summary>6.5-m5: opens the Session Manager (offline; never starts a probe, monitoring or a recording).</summary>
+    public RelayCommand OpenSessionManagerCommand { get; }
+
+    public event EventHandler? SessionManagerRequested;
+
+    public EvaPulse.Core.Recording.IRecordingArchive? RecordingArchive { get; }
+
+    public EvaPulse.Core.Recording.IRecordingMaintenance? RecordingMaintenance { get; }
 
     /// <summary>Dock satellite icon menu: Pause all / Resume all recurring monitoring.</summary>
     public RelayCommand ToggleAllMonitoringCommand { get; }

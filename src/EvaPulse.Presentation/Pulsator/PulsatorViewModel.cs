@@ -61,6 +61,9 @@ public sealed class PulsatorServices
     /// Null: recording unavailable (the Record control says so).
     /// </summary>
     public IRecordingStore? Recording { get; init; }
+
+    /// <summary>6.5-m5: opens the Session Manager. Null: unavailable.</summary>
+    public Action? OpenSessions { get; init; }
 }
 
 /// <summary>Monitoring state of a Pulsator instance (explicit: nothing runs before Play).</summary>
@@ -121,6 +124,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         StartRecordingCommand = new RelayCommand(() => StartRecording(RecordingName, RecordPreRoll), () => !Recorder.IsRecording && Services.Recording is not null);
         StopRecordingCommand = new RelayCommand(StopRecording, () => Recorder.IsRecording);
         CancelRecordPanelCommand = new RelayCommand(() => OpenRecordPanel(false));
+        OpenSessionsCommand = new RelayCommand(() => Services.OpenSessions?.Invoke(), () => Services.OpenSessions is not null);
         RefreshAdapters();
         LoadPresentation(floating: true, recalled: false, hidden: false, minimized: false); // default: its own window (dockable since r3)
     }
@@ -585,6 +589,9 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     public RelayCommand StopRecordingCommand { get; }
 
     public RelayCommand CancelRecordPanelCommand { get; }
+
+    /// <summary>m5: "Recorded sessions…" — the Session Manager (offline review).</summary>
+    public RelayCommand OpenSessionsCommand { get; }
 
     private bool _isRecordPanelOpen;
     private string _recordingName = string.Empty;

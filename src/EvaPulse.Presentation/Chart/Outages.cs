@@ -90,6 +90,22 @@ public sealed class OutageLog
 {
     public const int Capacity = 64;
     private readonly List<OutageSpan> _spans = [];
+    private readonly int _capacity;
+
+    public OutageLog(int capacity = Capacity) => _capacity = Math.Max(1, capacity);
+
+    /// <summary>m5 review: adds a recorded span as stored (no classification, no merging).</summary>
+    public void Restore(OutageSpan span)
+    {
+        ArgumentNullException.ThrowIfNull(span);
+        _spans.Add(span);
+        if (_spans.Count > _capacity)
+        {
+            _spans.RemoveAt(0);
+        }
+
+        Version++;
+    }
 
     /// <summary>Changes on every open / close / change (chart redraw key).</summary>
     public long Version { get; private set; }
@@ -122,7 +138,7 @@ public sealed class OutageLog
         if (current is null)
         {
             _spans.Add(new OutageSpan(at, down.Value, interfaceName, transitionObserved, evidence));
-            if (_spans.Count > Capacity)
+            if (_spans.Count > _capacity)
             {
                 _spans.RemoveAt(0);
             }
