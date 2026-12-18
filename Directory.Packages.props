@@ -9,4 +9,9 @@
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.1" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- 6.5-m4 recording storage: Microsoft.Data.Sqlite (MIT) brings SQLitePCLRaw.bundle_e_sqlite3 (Apache-2.0) and the
+         native SQLite library (public domain). See THIRD-PARTY-NOTICES.md. -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+  </ItemGroup>
 </Project>

@@ -63,7 +63,7 @@ echo.
 echo %CYAN%[3/3] Tests...%RESET%
 rem One TRX file per test project, with distinct names (no collision / overwrite).
 set "TESTFAILED="
-for %%P in (EvaPulse.Core.Tests EvaPulse.Platform.Windows.Tests EvaPulse.Presentation.Tests) do (
+for %%P in (EvaPulse.Core.Tests EvaPulse.Platform.Windows.Tests EvaPulse.Presentation.Tests EvaPulse.Storage.Tests) do (
     echo %TEAL%  - %%P%RESET%
     dotnet test "tests\%%P\%%P.csproj" -c %CONFIG% --no-build --nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=%%P.trx" --results-directory "%~dp0TestResults"
     if errorlevel 1 set "TESTFAILED=1"
@@ -74,7 +74,7 @@ echo.
 echo %GREEN%  ==============================================================%RESET%
 echo %GREEN%   SUCCESS - restore, build and all tests passed.%RESET%
 echo %GREEN%  ==============================================================%RESET%
-echo %TEAL%   Test reports: TestResults\EvaPulse.Core.Tests.trx, EvaPulse.Platform.Windows.Tests.trx, EvaPulse.Presentation.Tests.trx%RESET%
+echo %TEAL%   Test reports: TestResults\EvaPulse.Core.Tests.trx, EvaPulse.Platform.Windows.Tests.trx, EvaPulse.Presentation.Tests.trx, EvaPulse.Storage.Tests.trx%RESET%
 echo %TEAL%   Launch the application: dotnet run --project src\EvaPulse.App -c %CONFIG%%RESET%
 echo %TEAL%   Real-network smoke test: dotnet run --project src\EvaPulse.SmokeTest -c %CONFIG% -- --list%RESET%
 echo.

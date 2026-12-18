@@ -5,6 +5,7 @@ using EvaPulse.Core.Abstractions;
 using EvaPulse.Core.Ipv4;
 using EvaPulse.Core.Models;
 using EvaPulse.Core.Pulse;
+using EvaPulse.Core.Recording;
 using EvaPulse.Presentation.Chart;
 using EvaPulse.Presentation.Interfaces;
 using EvaPulse.Presentation.IpConfig;
@@ -54,6 +55,12 @@ public sealed class PulsatorServices
 
     /// <summary>6.5-m3.1: passive WLAN connection attributes (Wi-Fi adapters only), read with the interface read. Null: none.</summary>
     public IWirelessInformationService? Wireless { get; init; }
+
+    /// <summary>
+    /// 6.5-m4: the application's shared recording store (one writer, one local database created by the first Record).
+    /// Null: recording unavailable (the Record control says so).
+    /// </summary>
+    public IRecordingStore? Recording { get; init; }
 }
 
 /// <summary>Monitoring state of a Pulsator instance (explicit: nothing runs before Play).</summary>
@@ -107,6 +114,11 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         RediscoverCommand = new RelayCommand(Rediscover, () => _run == PulsatorRunState.Running);
         TogglePlayCommand = new RelayCommand(() => { if (_run == PulsatorRunState.Running) { Pause(); } else { Play(); } }, () => _adapterId is not null);
         SelectAdapterCommand = new RelayCommand<NetworkAdapterInfo>(a => { if (a is not null) { SelectedAdapterChoice = a; } });
+        Recorder = new PulsatorRecorder(this);
+        ToggleRecordPanelCommand = new RelayCommand(() => { if (Recorder.IsRecording) { StopRecording(); } else { OpenRecordPanel(!IsRecordPanelOpen); } });
+        StartRecordingCommand = new RelayCommand(StartRecording, () => !Recorder.IsRecording && Services.Recording is not null);
+        StopRecordingCommand = new RelayCommand(StopRecording, () => Recorder.IsRecording);
+        CancelRecordPanelCommand = new RelayCommand(() => OpenRecordPanel(false));
         RefreshAdapters();
         LoadPresentation(floating: true, recalled: false, hidden: false, minimized: false); // default: its own window (dockable since r3)
     }
@@ -446,6 +458,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
         while (_pendingEvents.TryDequeue(out var item))
         {
             _events.Add(item);
+            Recorder.Event(item); // m4: written only while a recording session is open
             added = true;
             if (item.Kind == ChartEventKind.Sleep && item.Text.StartsWith("Computer going", StringComparison.Ordinal))
             {
@@ -553,6 +566,98 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
     public string AdapterText => _adapter is { } a ? $"{a.Name} · {_snapshot?.PrimaryAddress?.Address.ToString() ?? "no IPv4 address"}" : "Choose an interface";
 
     public PulsatorRunState RunState => _run;
+
+    // ----- 6.5-m4 explicit recording (Black Box) --------------------------------------------------------------------
+
+    /// <summary>This instance's recorder (shared by Simple / Advanced and docked / detached views).</summary>
+    public PulsatorRecorder Recorder { get; }
+
+    public RelayCommand ToggleRecordPanelCommand { get; }
+
+    public RelayCommand StartRecordingCommand { get; }
+
+    public RelayCommand StopRecordingCommand { get; }
+
+    public RelayCommand CancelRecordPanelCommand { get; }
+
+    private bool _isRecordPanelOpen;
+    private string _recordingName = string.Empty;
+    private bool _recordPreRoll;
+
+    /// <summary>The small "new recording" panel (name, pre-roll, Start) is open.</summary>
+    public bool IsRecordPanelOpen { get => _isRecordPanelOpen; private set => SetProperty(ref _isRecordPanelOpen, value); }
+
+    /// <summary>Editable name of the next recording (prefilled when the panel opens).</summary>
+    public string RecordingName { get => _recordingName; set => SetProperty(ref _recordingName, value ?? string.Empty); }
+
+    /// <summary>Explicit pre-roll (default off): copy up to 60 s still held in memory. Never synthesized.</summary>
+    public bool RecordPreRoll { get => _recordPreRoll; set => SetProperty(ref _recordPreRoll, value); }
+
+    public bool IsRecording => Recorder.IsRecording;
+
+    public bool CanRecord => Services.Recording is not null;
+
+    public string RecordingText => Recorder.StateText;
+
+    public string? RecordingError => Recorder.Error;
+
+    /// <summary>Tooltip of the Record control (what it does and does not do).</summary>
+    public string RecordToolTip => !CanRecord
+        ? "Recording is not available in this build"
+        : Recorder.IsRecording
+            ? $"{Recorder.StateText} — “{Recorder.Name}”. Click to stop and finalize the recording."
+            : "Record this Pulsator's measurements and events to the local recording database (explicit; never starts monitoring; nothing is written until you start).";
+
+    public string RecordGlyph => Recorder.IsRecording ? "■" : "●";
+
+    /// <summary>Practical default name: interface and local start time.</summary>
+    internal string DefaultRecordingName() =>
+        $"Pulsator {(_adapter?.Name ?? "no interface")} — {LocalDateTime(_clock.Elapsed)}";
+
+    private string LocalDateTime(TimeSpan at) =>
+        (Services.Pulse.Time.GetLocalNow() - (_clock.Elapsed - at)).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The monitoring context at Record (probes, targets, protocols, intervals) — written once with the session.</summary>
+    internal string RecordingContext() => string.Join("; ", Slots.Select(s =>
+        $"{s.Label} {s.ProtocolName} {s.RecordedTarget} every {s.Config.Interval.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s"));
+
+    private void OpenRecordPanel(bool open)
+    {
+        if (open)
+        {
+            RecordingName = DefaultRecordingName();
+            RecordPreRoll = false; // default off, chosen each time
+        }
+
+        IsRecordPanelOpen = open;
+    }
+
+    private void StartRecording()
+    {
+        if (Recorder.Start(RecordingName, RecordPreRoll))
+        {
+            IsRecordPanelOpen = false;
+        }
+
+        RaiseRecording();
+    }
+
+    private void StopRecording()
+    {
+        Recorder.Stop();
+        RaiseRecording();
+    }
+
+    private void RaiseRecording()
+    {
+        OnPropertyChanged(nameof(IsRecording));
+        OnPropertyChanged(nameof(RecordingText));
+        OnPropertyChanged(nameof(RecordingError));
+        OnPropertyChanged(nameof(RecordToolTip));
+        OnPropertyChanged(nameof(RecordGlyph));
+        StartRecordingCommand.RaiseCanExecuteChanged();
+        StopRecordingCommand.RaiseCanExecuteChanged();
+    }
 
     public string RunText => _run switch
     {
@@ -726,6 +831,12 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
 
         SyncSlots();
         FlushEvents();
+        if (Recorder.IsRecording)
+        {
+            Recorder.Tick();
+            RaiseRecording();
+        }
+
         OnPropertyChanged(nameof(ChartNow));
         if (HasOutage)
         {
@@ -888,6 +999,7 @@ public sealed class PulsatorViewModel : HostedModule, IDisposable
             return;
         }
 
+        Recorder.Stop("Pulsator closed"); // bounded: queued to the shared writer, which finalizes in order
         _disposed = true;
         Services.Pulse.SystemPowerChanged -= OnPowerChanged;
         PropertyChanged -= OnOwnPropertyChanged;

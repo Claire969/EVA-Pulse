@@ -9,8 +9,12 @@ EVA Pulse is licensed under the GNU General Public License v3.0 or later (see `L
 | Microsoft.NET.Test.Sdk | tests only | MIT |
 | xunit | tests only | Apache-2.0 |
 | xunit.runner.visualstudio | tests only | Apache-2.0 |
+| Microsoft.Data.Sqlite (6.5-m4) | recording storage (`EvaPulse.Storage`) | MIT (Microsoft / .NET Foundation) |
+| SQLitePCLRaw (bundle_e_sqlite3, core, provider) — brought by Microsoft.Data.Sqlite | recording storage | Apache-2.0 (Eric Sink) |
+| SQLite native library (`e_sqlite3`) — shipped in `runtimes/<rid>/native` | recording storage | Public domain (sqlite.org) |
 
-The application itself has no runtime NuGet dependency. Apache-2.0 and MIT components are compatible with GPL-3.0.
+Since 6.5-m4 the application has one runtime NuGet dependency, for the explicit recording feature only (no database is
+created until the user records). Apache-2.0, MIT and public-domain components are compatible with GPL-3.0.
 
 ## Data
 - **IEEE Registration Authority listings** (MA-L, MA-M, MA-S, IAB) used to name access points by manufacturer are
