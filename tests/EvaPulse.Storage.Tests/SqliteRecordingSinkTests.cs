@@ -117,7 +117,7 @@ public sealed class SqliteRecordingSinkTests : IDisposable
     public void Events_outages_and_gaps_are_stored_as_observed_in_utc()
     {
         var s = Session();
-        var start = T0.AddSeconds(30.1234567);
+        var start = T0.AddTicks(301_234_567); // 30.1234567 s, exact to the tick (no floating-point rounding)
         using (var sink = Open())
         {
             sink.Write([
@@ -230,6 +230,7 @@ public sealed class SqliteRecordingSinkTests : IDisposable
                 new RecordingEnd(recent.Id, recent.StartUtc.AddMinutes(1), "stopped by the user"),
             ]);
             sink.ApplyRetention(new RecordingRetention(), [open.Id]);
+            Assert.Equal(1, Count("SELECT COUNT(*) FROM measurement;")); // the removed session's own measurement went with it
             var names = sink.ListSessions().Select(x => x.Name).ToHashSet();
             Assert.DoesNotContain("old", names);
             Assert.Contains("protected", names);
@@ -240,7 +241,8 @@ public sealed class SqliteRecordingSinkTests : IDisposable
             Assert.Contains("open", sink.ListSessions().Select(x => x.Name)); // the active session is never removed
         }
 
-        Assert.Equal(1, Count("SELECT COUNT(*) FROM measurement;")); // the removed session's own measurement went with it
+        // the count limit then also removed "recent" (only "open" and "protected" may stay): its measurement went too
+        Assert.Equal(0, Count("SELECT COUNT(*) FROM measurement;"));
         Assert.True(File.Exists(other));
     }
 

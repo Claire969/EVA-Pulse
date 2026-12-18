@@ -73,8 +73,12 @@ public sealed class PulsatorRecordingTests : IAsyncLifetime
     private readonly FakeStore _store = new();
     private Func<ProbeRequest, ProbeResponse> _icmp = _ => ProbeResponse.Success(TimeSpan.FromMilliseconds(6));
 
+    private readonly FakeProbe _icmpProbe;
+    private readonly FakeProbe _dnsProbe = FakeProbe.Responding(ProbeKind.Dns, 1);
+
     public PulsatorRecordingTests()
     {
+        _icmpProbe = new FakeProbe(ProbeKind.Internet, (r, _) => Task.FromResult(_icmp(r))); // one transport: equivalent requests share a stream
         _core = new PulseCore(_clock, _time, new PulseCoreOptions { ManualScheduling = true });
         _reader.Set(Adapters.EthernetId, Snap4.Dhcp(Adapters.EthernetId, "192.0.2.37", "192.0.2.1"));
     }
@@ -88,8 +92,8 @@ public sealed class PulsatorRecordingTests : IAsyncLifetime
         Pulse = _core,
         Adapters = () => [Adapters.Ethernet, Adapters.Wifi],
         Reader = _reader,
-        Icmp = new FakeProbe(ProbeKind.Internet, (r, _) => Task.FromResult(_icmp(r))),
-        Dns = FakeProbe.Responding(ProbeKind.Dns, 1),
+        Icmp = _icmpProbe,
+        Dns = _dnsProbe,
         Confirm = _ => true,
         ReadInterval = TimeSpan.FromSeconds(1),
         Recording = _store,
