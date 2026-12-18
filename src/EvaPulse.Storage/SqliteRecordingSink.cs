@@ -248,7 +248,7 @@ public sealed class SqliteRecordingSink : IRecordingSink
                     ON CONFLICT(session_id, start_utc) DO UPDATE SET end_utc = excluded.end_utc, kind = excluded.kind,
                         end_kind = excluded.end_kind, end_reason = excluded.end_reason;
                     """,
-                    ("$session", Id(o.SessionId)), ("$start", Utc(o.StartUtc)), ("$end", o.EndUtc is { } end ? Utc(end) : null),
+                    ("$session", Id(o.SessionId)), ("$start", Utc(o.StartUtc)), ("$end", o.EndUtc is { } spanEnd ? Utc(spanEnd) : null),
                     ("$kind", o.Kind), ("$endkind", o.EndKind), ("$reason", o.EndReason), ("$observed", o.StartObserved ? 1 : 0),
                     ("$interface", o.Interface), ("$evidence", o.Evidence));
                 break;
