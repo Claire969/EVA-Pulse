@@ -226,20 +226,22 @@ public sealed class SqliteRecordingSinkTests : IDisposable
             sink.Write([new RecordingBegin(s)]);
         }
 
-        (int, string)[] broken = [(1, "SELECT 1;"), (2, "ALTER TABLE session ADD COLUMN note TEXT; THIS IS NOT SQL;")];
+        // m5: the built-in schema is now 2, so the test steps one version beyond it (2 → 3), same assertions.
+        var current = SqliteRecordingSink.BuiltInMigrations.Max(m => m.Version);
+        (int, string)[] broken = [.. SqliteRecordingSink.BuiltInMigrations, (current + 1, "ALTER TABLE session ADD COLUMN note TEXT; THIS IS NOT SQL;")];
         Assert.Throws<RecordingStorageException>(() => new SqliteRecordingSink(DbPath, broken).Open());
-        Assert.Equal(1, Count("PRAGMA user_version;"));
+        Assert.Equal(current, Count("PRAGMA user_version;"));
         Assert.Equal(0, Count("SELECT COUNT(*) FROM pragma_table_info('session') WHERE name = 'note';")); // rolled back
 
-        (int, string)[] upgrade = [(1, "SELECT 1;"), (2, "ALTER TABLE session ADD COLUMN note TEXT;")];
+        (int, string)[] upgrade = [.. SqliteRecordingSink.BuiltInMigrations, (current + 1, "ALTER TABLE session ADD COLUMN note TEXT;")];
         using (var sink = new SqliteRecordingSink(DbPath, upgrade))
         {
             sink.Open();
             Assert.Single(sink.ListSessions());
         }
 
-        Assert.Equal(2, Count("PRAGMA user_version;"));
-        Assert.True(File.Exists(DbPath + ".v1.bak"));
+        Assert.Equal(current + 1, Count("PRAGMA user_version;"));
+        Assert.True(File.Exists(DbPath + $".v{current}.bak"));
     }
 
     [Fact]

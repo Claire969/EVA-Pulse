@@ -5,6 +5,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Added — Phase 6.5-m5: Pulsator Session Manager and historical review
+- **Recorded sessions…** (Pulsator menu and main menu) opens the Session Manager. Opening it sends nothing, starts no
+  monitoring or recording and never creates the recordings database ("No recordings yet" until the first ● Rec).
+- **List:** name, local start / end (UTC kept in the file), duration, interface, state (Recording, Finalized,
+  Interrupted, degraded or lost data), imported or local, counts. Newest first; search (name, interface, context),
+  filters (state, origin), sort (newest, oldest, name, longest), pages of 100 with **Load more**. Reads use a
+  consistent snapshot while a recording continues and never block the window.
+- **Actions:** rename, protect / unprotect, delete after confirmation. A session that is still recording is
+  read-only; a protected session cannot be deleted; a measurement shared with another session stays for it.
+- **Offline review** on the Pulsator timeline: the whole recorded duration (beyond the 15 min of live memory) with
+  zoom, pan, whole session, metric, scale and per-probe toggles. Per probe, for the visible window: sent, answered,
+  failed, local errors, loss, min / avg / max latency and jitter, with their definitions. Outages, pauses, stops,
+  writer gaps and local errors are never counted as loss; a missing RTT stays missing (never 0); nothing is
+  interpolated and a context change starts a new curve. Incidents list the recorded outage rows, the incidents
+  rebuilt from the recorded events and the writer gaps.
+- **Sessions written by m4** are shown exactly as stored. An outage row still Open in a finalized session is flagged
+  *legacy m4 row, end not recorded*; rows starting within 2 ms of each other are flagged *possible legacy duplicate*.
+  Nothing is merged, closed or rewritten. An Open row in an **Interrupted** session is shown as *end not observed*.
+- **Portable sessions** (`.evapulse`, format version 1): export of a completed session to a place you choose
+  (atomic write, asks before replacing); import with full validation and limits — a refused file adds nothing. An
+  imported session gets a new id and its own measurement namespace, keeps its provenance (original id, source
+  application, import time) and is marked *imported*.
+- **CSV** export: four files (measurements, events, outages, gaps), RFC 4180, UTF-8, invariant numbers and ISO 8601
+  UTC times, formula-injection protection; the whole session or the visible window. **PNG** of the visible timeline
+  (axes, legend, real data). PDF is deferred.
+- Recording database **schema 2** (forward-only, backup `EvaPulse.recordings.db.v1.bak` before the upgrade): session
+  origin and provenance columns, an index on the start time. The upgrade runs only when the recorder opens the
+  database; the Session Manager reads schema 1 as it is.
+
 ### Fixed — Phase 6.5-m4.1: Black Box Windows acceptance hotfix
 - **One observed outage is one stored row.** Kura's Windows test database showed one 26 s interruption stored as three
   `outage` rows (starts 37 µs and 463 µs apart; one Restored, two left Open). Cause: m4 converted each monotonic time

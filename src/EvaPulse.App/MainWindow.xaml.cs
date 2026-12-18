@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private HistoryWindow? _history;
     private IpProfilesWindow? _profiles;
     private ProbeManagerWindow? _probeManager;
+    private SessionManagerWindow? _sessions;
 
     public MainWindow(MainViewModel viewModel)
     {
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
         viewModel.IpFocusRequested += (_, instance) => FocusInstance(instance);
         viewModel.ModuleFocusRequested += (_, module) => ShowDocked(module);
         viewModel.ProbeMonitor.ManagerRequested += (_, _) => OpenProbeManager();
+        viewModel.SessionManagerRequested += (_, _) => OpenSessionManager();
 
         _saveTimer = new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(1), System.Windows.Threading.DispatcherPriority.Background,
             (_, _) => SaveBoundsNow(), Dispatcher);
@@ -144,7 +146,44 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Quit: the Probe Manager closes with the application (its refresh stops; no probe is affected).</summary>
-    internal void CloseProbeManager() => _probeManager?.Close();
+    internal void CloseProbeManager()
+    {
+        _probeManager?.Close();
+        _sessions?.Close(); // 6.5-m5
+    }
+
+    /// <summary>6.5-m5: one reusable Session Manager window (offline: never a probe, monitoring or recording).</summary>
+    private void OpenSessionManager()
+    {
+        if (_sessions is { IsLoaded: true })
+        {
+            _sessions.BringToFront();
+            return;
+        }
+
+        if (_viewModel.RecordingArchive is not { } archive || _viewModel.RecordingMaintenance is not { } maintenance)
+        {
+            return;
+        }
+
+        SessionManagerWindow? window = null;
+        var sessions = new EvaPulse.Presentation.Sessions.SessionManagerViewModel(new EvaPulse.Presentation.Sessions.SessionManagerServices
+        {
+            Archive = archive,
+            Maintenance = maintenance,
+            SaveFile = (title, name, filter) => SessionManagerWindow.Save(window!, title, name, filter),
+            OpenFile = (title, filter) => SessionManagerWindow.Open(window!, title, filter),
+            Confirm = message => MessageBox.Show(window!, message, "EVA Pulse — Recorded sessions", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) == MessageBoxResult.Yes,
+            AppName = "EVA Pulse " + (System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                is [System.Reflection.AssemblyInformationalVersionAttribute version, ..] ? version.InformationalVersion.Split('+')[0] : string.Empty),
+        });
+        window = new SessionManagerWindow(sessions);
+        _sessions = window;
+        window.Closed += (_, _) => _sessions = null;
+        window.Show();
+        window.Activate();
+    }
 
     /// <summary>One AP History window, independent of the main window (stays open while working).</summary>
     private void OpenHistory()

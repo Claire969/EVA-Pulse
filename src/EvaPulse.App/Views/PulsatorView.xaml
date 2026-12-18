@@ -413,6 +413,7 @@
                         <MenuItem Header="Record _options…" Command="{Binding ToggleRecordPanelCommand}"
                                   ToolTip="Start a recording with a custom name and, if wanted, the last 60 s still in memory (pre-roll)" />
                         <MenuItem Header="Stop _recording" Command="{Binding StopRecordingCommand}" />
+                        <MenuItem Header="Recorded _sessions…" Command="{Binding OpenSessionsCommand}" ToolTip="Browse and review recorded sessions (offline)" />
                         <Separator />
                         <MenuItem Header="_Interface" ItemsSource="{Binding AdapterChoices}">
                             <MenuItem.ItemContainerStyle>

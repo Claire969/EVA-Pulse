@@ -96,7 +96,16 @@ shows it is recording; press it again (**■**) to stop and finalize. To choose 
 memory (pre-roll), use **Record options…** in the Pulsator menu. Record never starts monitoring (press Play for
 that) and never restarts on its own after EVA Pulse is reopened. Recordings are stored only on this computer, in
 `%LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings` (nothing is created before your first recording); delete that
-folder, with EVA Pulse closed, to remove them. Viewing recordings comes in a later version.
+folder, with EVA Pulse closed, to remove them.
+
+Recorded sessions (m5): **Recorded sessions…** (Pulsator menu or main menu) lists them, newest first, with search,
+filters and sort. Select one to review it offline on the timeline (whole session, zoom, pan, per-probe figures for
+the visible window, incidents). Rename, protect (a protected session cannot be deleted) or delete after
+confirmation; a session still recording is read-only. **Export .evapulse…** saves a completed session to share it;
+**Import .evapulse…** adds one as a new, *imported* session (a damaged or unknown file is refused and adds nothing).
+**CSV…** writes four files (measurements, events, outages, gaps) for the whole session or the visible window, and
+**PNG…** saves the visible timeline. Exports contain addresses, interface and network names: share them with care.
+Sessions recorded by m4 are shown as they were stored; odd outage rows are labelled, never corrected.
 
 When the network cuts (m3.2): the lights turn red and the Pulsator says what it observed — **LINK DOWN**, **WI-FI
 DISCONNECTED** or **ADAPTER UNAVAILABLE** with its duration. The timeline shows a red dotted rail on top and a red band

@@ -1029,6 +1029,34 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 54. Phase 6.5-m5 — Session Manager / historical review
+
+Keep the existing `EvaPulse.recordings.db` (from m4 / m4.1). Use synthetic or your own test data; do not commit
+customer screenshots.
+1. **Before the first launch of m5**, copy the database aside. Open **Recorded sessions…** from a Pulsator menu: the
+   list shows the m4 / m4.1 sessions newest first, nothing is sent, no Pulsator starts, the file is unchanged
+   (no `.v1.bak` yet). On a computer with no recordings: "No recordings yet…" and no `Recordings` folder is created.
+2. Press **● Rec** once on a Pulsator: the recorder upgrades the database to schema 2 and writes
+   `EvaPulse.recordings.db.v1.bak` first. The previous sessions are still listed, unchanged.
+3. **List:** search (part of a name, the interface), filter (state, origin), sort (oldest, name, longest), **Load
+   more** past 100. Local times shown; the live recording shows *Recording* and refreshes without freezing the window.
+4. **Review** the m4.1 test session (and one longer than 15 min if you have one): whole session shown; zoom − +,
+   ◀ ▶, *Whole session*; Latency / Jitter / Loss; *Full range*; probe toggles. Spikes, failures (red), outage bands,
+   writer gaps and context changes appear; no curve is drawn across an outage. Per-probe figures change with the
+   window; an outage period shows no loss.
+5. **m4 session with duplicated outage rows (§53):** the incidents list shows each row as stored, labelled *legacy m4
+   row, end not recorded* and/or *possible legacy duplicate*; nothing is merged. Close and reopen: still unchanged.
+6. **Actions:** rename; protect → Delete is disabled; unprotect → Delete asks first; Cancel keeps it; OK removes it.
+   A session still recording cannot be renamed, deleted or exported (CSV / PNG of its snapshot are allowed).
+7. **Export .evapulse…** to a folder you choose; replacing a file asks first. **Import .evapulse…** of that file: a new
+   session marked *imported*, same figures and timeline as the original, original untouched. Import a damaged copy
+   (truncate it in Notepad): "Import refused, nothing was added" and the list is unchanged.
+8. **CSV…** (whole session, then *visible window only*): four files open in Excel with correct columns, decimal
+   points and UTC times; a session named `=1+1` stays text. **PNG…**: the visible timeline with axes and legend, sharp
+   at 100 % and 150 % display scaling, in light and dark themes.
+9. Session Manager window: theme-aware, resizes cleanly, closes with the main window; recording and monitoring
+   continue while it is open.
+
 ## 53. Phase 6.5-m4.1 — Black Box acceptance hotfix (fresh retest, no reset)
 
 Keep the existing `EvaPulse.recordings.db` (nothing is migrated or rewritten). Use **new** test recordings:

@@ -156,6 +156,23 @@ recording module. The r4 rules still apply:
 - The provider and native dependency, their licences and the portable-runtime check are part of m4. r4 adds no
   dependency, no database and no generic CRUD layer.
 
+## Recorded sessions (m5)
+
+Reading and maintenance are separate contracts in `EvaPulse.Core.Recording`:
+- `IRecordingArchive` (`SqliteRecordingArchive`) only reads: `ListAsync(RecordingQuery)` returns a bounded
+  `RecordingPage`; `LoadAsync(id, maxMeasurements)` returns a `RecordedSessionData` snapshot (one deferred read
+  transaction, `Truncated` when the bound is reached). It never creates the database file and never migrates; a
+  schema newer than the build is refused.
+- `IRecordingMaintenance` (implemented by `RecordingWriter`) queues rename / protect / delete / import **in order with
+  the recording writes**, on the same writer thread. A session still recording refuses destructive changes; delete
+  keeps measurements shared with another session; import is one transaction under a new id and a namespaced context
+  (`SHA-256(new id, original context)`), so it never merges with live samples. Only an import may create the store.
+- Portable format `.evapulse` v1 (`PortableSessionFile`): line 1 is a manifest (format, version, counts, data size,
+  SHA-256 of the data line); line 2 the data. Limits: 128 MB, 2 000 000 measurements, 200 000 events, 50 000 outages
+  and gaps, 4096 characters per text. Outcomes are names; an RTT only on a success, finite and ≤ 600 000 ms; UTC times
+  only; no duplicated (consumer, context, sequence); no control characters. A session still recording is never
+  exported.
+
 ## Anchored overlays (r5.4.4)
 
 `ConfigurationOverlayHost` (App) shows one contextual overlay at a time, anchored to a module view: an owned, opaque,

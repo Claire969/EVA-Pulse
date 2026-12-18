@@ -47,6 +47,14 @@ public sealed class RecordingWriterTests
 
         public IReadOnlyList<RecordingSessionInfo> ListSessions() => [];
 
+        public RecordingActionResult Rename(Guid sessionId, string name) => RecordingActionResult.Ok("renamed");
+
+        public RecordingActionResult SetProtected(Guid sessionId, bool isProtected) => RecordingActionResult.Ok("protected");
+
+        public RecordingActionResult Delete(Guid sessionId) => RecordingActionResult.Ok("deleted");
+
+        public RecordingActionResult Import(PortableSession session, string? sourceApp, DateTimeOffset importedUtc) => RecordingActionResult.Ok("imported", Guid.NewGuid());
+
         public void Dispose()
         {
         }

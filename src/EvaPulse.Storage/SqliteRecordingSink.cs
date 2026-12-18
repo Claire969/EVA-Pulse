@@ -52,7 +52,17 @@ public sealed class SqliteRecordingSink : IRecordingSink
                 id INTEGER PRIMARY KEY, session_id TEXT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
                 from_utc TEXT NOT NULL, to_utc TEXT NOT NULL, items INTEGER NOT NULL, reason TEXT NOT NULL);
             """),
+        (2, """
+            ALTER TABLE session ADD COLUMN origin TEXT NOT NULL DEFAULT 'local';
+            ALTER TABLE session ADD COLUMN source_session_id TEXT;
+            ALTER TABLE session ADD COLUMN source_app TEXT;
+            ALTER TABLE session ADD COLUMN imported_utc TEXT;
+            CREATE INDEX ix_session_start ON session(start_utc);
+            """),
     ];
+
+    /// <summary>Tests: the built-in migrations (e.g. to build a schema-1 database).</summary>
+    internal static (int Version, string Sql)[] BuiltInMigrations => BuiltIn;
 
     private readonly (int Version, string Sql)[] _migrations;
     private SqliteConnection? _connection;
@@ -286,7 +296,7 @@ public sealed class SqliteRecordingSink : IRecordingSink
                 var candidates = new List<(string Id, string Start)>();
                 using (var query = connection.CreateCommand())
                 {
-                    query.CommandText = "SELECT id, start_utc FROM session WHERE state <> 'Recording' AND protected = 0 ORDER BY start_utc;";
+                    query.CommandText = "SELECT id, COALESCE(imported_utc, start_utc) AS age FROM session WHERE state <> 'Recording' AND protected = 0 ORDER BY age;";
                     using var reader = query.ExecuteReader();
                     while (reader.Read())
                     {
@@ -330,46 +340,158 @@ public sealed class SqliteRecordingSink : IRecordingSink
         var connection = _connection ?? throw new RecordingStorageException("the recording database is not open.", fatal: true);
         try
         {
-            var list = new List<RecordingSessionInfo>();
-            using var query = connection.CreateCommand();
-            query.CommandText = """
-                SELECT s.id, s.name, s.module_kind, s.module_instance, s.schema_version, s.start_utc, s.end_utc, s.state, s.end_reason,
-                       s.interface_id, s.interface_name, s.context, s.preroll_ms, s.protected, s.lost,
-                       (SELECT COUNT(*) FROM session_measurement m WHERE m.session_id = s.id),
-                       (SELECT COUNT(*) FROM event e WHERE e.session_id = s.id)
-                FROM session s ORDER BY s.start_utc DESC;
-                """;
-            using var reader = query.ExecuteReader();
-            while (reader.Read())
-            {
-                list.Add(new RecordingSessionInfo
-                {
-                    Id = Guid.Parse(reader.GetString(0)),
-                    Name = reader.GetString(1),
-                    ModuleKind = reader.GetString(2),
-                    ModuleInstanceId = Guid.Parse(reader.GetString(3)),
-                    SchemaVersion = reader.GetInt32(4),
-                    StartUtc = ParseUtc(reader.GetString(5)),
-                    EndUtc = reader.IsDBNull(6) ? null : ParseUtc(reader.GetString(6)),
-                    State = Enum.Parse<RecordingSessionState>(reader.GetString(7)),
-                    EndReason = reader.IsDBNull(8) ? null : reader.GetString(8),
-                    InterfaceId = reader.IsDBNull(9) ? null : reader.GetString(9),
-                    InterfaceName = reader.IsDBNull(10) ? null : reader.GetString(10),
-                    Context = reader.IsDBNull(11) ? null : reader.GetString(11),
-                    PreRoll = TimeSpan.FromMilliseconds(reader.GetInt64(12)),
-                    Protected = reader.GetInt64(13) != 0,
-                    Lost = reader.GetInt64(14),
-                    Measurements = reader.GetInt64(15),
-                    Events = reader.GetInt64(16),
-                });
-            }
-
-            return list;
+            return RecordingQueries.List(connection, null, new RecordingQuery { Limit = int.MaxValue }, CurrentVersion).Sessions;
         }
         catch (SqliteException ex)
         {
             throw Translate(ex, "read");
         }
+    }
+
+    // ----- m5: explicit metadata actions --------------------------------------------------------------------------
+
+    public RecordingActionResult Rename(Guid sessionId, string name) => Change(
+        "UPDATE session SET name = $value WHERE id = $id AND state <> 'Recording';", sessionId, name, $"Renamed to “{name}”.");
+
+    public RecordingActionResult SetProtected(Guid sessionId, bool isProtected) => Change(
+        "UPDATE session SET protected = $value WHERE id = $id AND state <> 'Recording';", sessionId, isProtected ? 1 : 0,
+        isProtected ? "Protected: retention will never remove this session." : "No longer protected: retention may remove it when it is the oldest.");
+
+    public RecordingActionResult Delete(Guid sessionId)
+    {
+        var connection = _connection ?? throw new RecordingStorageException("the recording database is not open.", fatal: true);
+        try
+        {
+            using var transaction = connection.BeginTransaction();
+            var state = ScalarIn(connection, transaction, "SELECT state || '|' || protected FROM session WHERE id = $id;", ("$id", Id(sessionId))) as string;
+            if (state is null)
+            {
+                return RecordingActionResult.Refused("This session no longer exists.");
+            }
+
+            if (state.StartsWith("Recording", StringComparison.Ordinal))
+            {
+                return RecordingActionResult.Refused("This session is still recording: stop it first.");
+            }
+
+            if (state.EndsWith("|1", StringComparison.Ordinal))
+            {
+                return RecordingActionResult.Refused("This session is protected: unprotect it first.");
+            }
+
+            var own = Convert.ToInt64(ScalarIn(connection, transaction, "SELECT COUNT(*) FROM session_measurement WHERE session_id = $id;", ("$id", Id(sessionId))), CultureInfo.InvariantCulture);
+            Run(connection, transaction, "DELETE FROM session WHERE id = $id;", ("$id", Id(sessionId)));
+            var before = Convert.ToInt64(ScalarIn(connection, transaction, "SELECT COUNT(*) FROM measurement;"), CultureInfo.InvariantCulture);
+            Run(connection, transaction, "DELETE FROM measurement WHERE id NOT IN (SELECT measurement_id FROM session_measurement);");
+            var removed = before - Convert.ToInt64(ScalarIn(connection, transaction, "SELECT COUNT(*) FROM measurement;"), CultureInfo.InvariantCulture);
+            transaction.Commit();
+            Exec("PRAGMA incremental_vacuum;");
+            return RecordingActionResult.Ok(
+                $"Deleted: {own} measurement attributions, its events, outages and gaps; {removed} measurements no longer used by any other session were removed"
+                + (own > removed ? $", {own - removed} stay for the other sessions that share them." : "."));
+        }
+        catch (SqliteException ex)
+        {
+            throw Translate(ex, "delete");
+        }
+    }
+
+    /// <summary>
+    /// Imports a validated portable session in ONE transaction: new local session id, origin "imported" with the source id,
+    /// application and import time, its own measurement namespace (context ids derived from the new session id, so it can
+    /// never merge with live samples or another import), consumers prefixed "imported:". All or nothing.
+    /// </summary>
+    public RecordingActionResult Import(PortableSession session, string? sourceApp, DateTimeOffset importedUtc)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var connection = _connection ?? throw new RecordingStorageException("the recording database is not open.", fatal: true);
+        var id = Guid.NewGuid();
+        var s = session.Session;
+        try
+        {
+            using var transaction = connection.BeginTransaction();
+            Run(connection, transaction, """
+                INSERT INTO session(id, name, module_kind, module_instance, schema_version, start_utc, end_utc, state, end_reason, interface_id,
+                    interface_name, context, preroll_ms, protected, lost, last_utc, origin, source_session_id, source_app, imported_utc)
+                VALUES($id, $name, $kind, $instance, $schema, $start, $end, $state, $reason, $ifid, $ifname, $context, $preroll, 0, 0, $end,
+                    'imported', $source, $app, $imported);
+                """,
+                ("$id", Id(id)), ("$name", s.Name), ("$kind", s.ModuleKind), ("$instance", Id(s.ModuleInstanceId)), ("$schema", s.SchemaVersion),
+                ("$start", Utc(s.StartUtc)), ("$end", s.EndUtc is { } end ? Utc(end) : null), ("$state", s.State.ToString()), ("$reason", s.EndReason),
+                ("$ifid", s.InterfaceId), ("$ifname", s.InterfaceName), ("$context", s.Context), ("$preroll", (long)s.PreRoll.TotalMilliseconds),
+                ("$source", Id(s.Id)), ("$app", sourceApp), ("$imported", Utc(importedUtc)));
+            var contexts = new Dictionary<Guid, Guid>();
+            foreach (var m in session.Measurements)
+            {
+                if (!contexts.TryGetValue(m.ContextId, out var local))
+                {
+                    local = Namespaced(id, m.ContextId);
+                    contexts[m.ContextId] = local;
+                }
+
+                Write(connection, transaction, m with { SessionId = id, ContextId = local, Consumer = "imported:" + m.Consumer });
+            }
+
+            foreach (var item in session.Events.Select(e => (RecordingItem)(e with { SessionId = id }))
+                         .Concat(session.Outages.Select(o => (RecordingItem)(o with { SessionId = id })))
+                         .Concat(session.Gaps.Select(g => (RecordingItem)(g with { SessionId = id }))))
+            {
+                Write(connection, transaction, item);
+            }
+
+            transaction.Commit();
+            return RecordingActionResult.Ok(
+                $"Imported “{s.Name}” as a new {s.State.ToString().ToLowerInvariant()} session ({session.Measurements.Count} measurements, {session.Events.Count} events, "
+                + $"{session.Outages.Count} outages, {session.Gaps.Count} gaps). Retention counts its age from today.", id);
+        }
+        catch (SqliteException ex)
+        {
+            throw Translate(ex, "import");
+        }
+    }
+
+    /// <summary>A context id of an imported session, derived from the new session id: stable, and never equal to a live one.</summary>
+    internal static Guid Namespaced(Guid session, Guid context)
+    {
+        Span<byte> input = stackalloc byte[32];
+        session.TryWriteBytes(input[..16]);
+        context.TryWriteBytes(input[16..]);
+        var hash = System.Security.Cryptography.SHA256.HashData(input);
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
+    private RecordingActionResult Change(string sql, Guid sessionId, object value, string done)
+    {
+        var connection = _connection ?? throw new RecordingStorageException("the recording database is not open.", fatal: true);
+        try
+        {
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            command.Parameters.AddWithValue("$value", value);
+            command.Parameters.AddWithValue("$id", Id(sessionId));
+            var changed = command.ExecuteNonQuery();
+            transaction.Commit();
+            return changed == 1 ? RecordingActionResult.Ok(done, sessionId) : RecordingActionResult.Refused("Not changed: the session does not exist or is still recording.");
+        }
+        catch (SqliteException ex)
+        {
+            throw Translate(ex, "update");
+        }
+    }
+
+    private static object? ScalarIn(SqliteConnection connection, SqliteTransaction transaction, string sql, params (string Name, object? Value)[] parameters)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        }
+
+        return command.ExecuteScalar();
     }
 
     public void Dispose()

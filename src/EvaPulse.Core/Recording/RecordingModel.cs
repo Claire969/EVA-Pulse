@@ -63,6 +63,28 @@ public sealed record RecordingSessionInfo
 
     /// <summary>Items that could not be recorded (writer overload, storage error) — shown, never hidden.</summary>
     public long Lost { get; init; }
+
+    /// <summary>m5: "local" (recorded here) or "imported" (from a .evapulse file).</summary>
+    public string Origin { get; init; } = RecordingOrigin.Local;
+
+    /// <summary>m5: imported sessions — the session id in the source file (the local id is always new).</summary>
+    public Guid? SourceSessionId { get; init; }
+
+    /// <summary>m5: imported sessions — the application that exported it.</summary>
+    public string? SourceApp { get; init; }
+
+    /// <summary>m5: imported sessions — when it was imported (retention age counts from here).</summary>
+    public DateTimeOffset? ImportedUtc { get; init; }
+
+    public bool IsImported => Origin == RecordingOrigin.Imported;
+
+    public TimeSpan? Duration => EndUtc - StartUtc;
+}
+
+public static class RecordingOrigin
+{
+    public const string Local = "local";
+    public const string Imported = "imported";
 }
 
 /// <summary>Anything written for a session. Ordered per session by the writer (FIFO).</summary>
@@ -105,8 +127,8 @@ public sealed record RecordingGap(Guid SessionId, DateTimeOffset FromUtc, DateTi
 
 public static class RecordingSchema
 {
-    /// <summary>Current storage schema version (SQLite <c>user_version</c>).</summary>
-    public const int Version = 1;
+    /// <summary>Current storage schema version (SQLite <c>user_version</c>). 2 (m5): session origin / provenance.</summary>
+    public const int Version = 2;
 }
 
 /// <summary>Store health, polled by the UI (never blocks).</summary>
@@ -164,4 +186,85 @@ public interface IRecordingStore
 
     /// <summary>Finalizes open sessions ("application closed"), writes what it can within the timeout, then stops.</summary>
     Task ShutdownAsync(TimeSpan timeout);
+}
+
+// ----- 6.5-m5: archive (read side) and maintenance (explicit metadata actions) ----------------------------------------
+
+public enum RecordingSort
+{
+    NewestFirst,
+    OldestFirst,
+    Name,
+    LongestFirst,
+}
+
+/// <summary>Session list query: text (name, interface, context), state, origin, sort, page.</summary>
+public sealed record RecordingQuery
+{
+    public string? Text { get; init; }
+
+    public RecordingSessionState? State { get; init; }
+
+    public string? Origin { get; init; }
+
+    public RecordingSort Sort { get; init; } = RecordingSort.NewestFirst;
+
+    public int Offset { get; init; }
+
+    public int Limit { get; init; } = 100;
+}
+
+/// <summary>One page of sessions and the total matching the query.</summary>
+public sealed record RecordingPage(IReadOnlyList<RecordingSessionInfo> Sessions, int Total, int Offset)
+{
+    public static readonly RecordingPage Empty = new([], 0, 0);
+}
+
+/// <summary>
+/// A session's stored content, read in one read transaction (a consistent snapshot, also while other sessions record).
+/// Measurements are this session's attributions (probe, consumer, pre-roll), oldest first.
+/// </summary>
+public sealed record RecordedSessionData(RecordingSessionInfo Session, IReadOnlyList<RecordedMeasurement> Measurements, IReadOnlyList<RecordedEvent> Events,
+    IReadOnlyList<RecordedOutage> Outages, IReadOnlyList<RecordingGap> Gaps, DateTimeOffset SnapshotUtc)
+{
+    /// <summary>More measurements exist than the review limit: the first <see cref="Measurements"/> are loaded, and it says so.</summary>
+    public bool Truncated { get; init; }
+
+    public long StoredMeasurements { get; init; }
+}
+
+/// <summary>Read-only access to the recordings (never creates or modifies the database).</summary>
+public interface IRecordingArchive
+{
+    /// <summary>True when a recording database exists.</summary>
+    bool Exists { get; }
+
+    string? Location { get; }
+
+    Task<RecordingPage> ListAsync(RecordingQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Null when the session does not exist (or no database).</summary>
+    Task<RecordedSessionData?> LoadAsync(Guid sessionId, int maxMeasurements, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Result of an explicit metadata action (rename, protect, delete, import).</summary>
+public sealed record RecordingActionResult(bool Succeeded, string Message, Guid? SessionId = null)
+{
+    public static RecordingActionResult Ok(string message, Guid? id = null) => new(true, message, id);
+
+    public static RecordingActionResult Refused(string message) => new(false, message);
+}
+
+/// <summary>Explicit actions, run in order on the shared writer (never concurrently with recording writes).</summary>
+public interface IRecordingMaintenance
+{
+    Task<RecordingActionResult> RenameAsync(Guid sessionId, string name);
+
+    Task<RecordingActionResult> SetProtectedAsync(Guid sessionId, bool isProtected);
+
+    /// <summary>Completed (Finalized / Interrupted), unprotected sessions only; shared measurements stay for other sessions.</summary>
+    Task<RecordingActionResult> DeleteAsync(Guid sessionId);
+
+    /// <summary>Adds an imported session under a new local id and namespace (all or nothing).</summary>
+    Task<RecordingActionResult> ImportAsync(PortableSession session, string? sourceApp);
 }

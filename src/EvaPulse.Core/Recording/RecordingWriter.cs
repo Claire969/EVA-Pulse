@@ -21,6 +21,15 @@ public interface IRecordingSink : IDisposable
     void ApplyRetention(RecordingRetention retention, IReadOnlyCollection<Guid> active);
 
     IReadOnlyList<RecordingSessionInfo> ListSessions();
+
+    // m5: explicit metadata actions (writer thread, one transaction each)
+    RecordingActionResult Rename(Guid sessionId, string name);
+
+    RecordingActionResult SetProtected(Guid sessionId, bool isProtected);
+
+    RecordingActionResult Delete(Guid sessionId);
+
+    RecordingActionResult Import(PortableSession session, string? sourceApp, DateTimeOffset importedUtc);
 }
 
 /// <summary>A storage failure. <see cref="Fatal"/>: recording cannot continue (unreadable / newer schema, no permission).</summary>
@@ -57,7 +66,7 @@ public sealed class RecordingStorageException : Exception
 /// "Recording" in storage and is marked Interrupted at the next start.</item>
 /// </list>
 /// </summary>
-public sealed class RecordingWriter : IRecordingStore, IDisposable
+public sealed class RecordingWriter : IRecordingStore, IRecordingMaintenance, IDisposable
 {
     public const int DefaultCapacity = 20_000;
     public const int BatchSize = 500;
@@ -167,6 +176,41 @@ public sealed class RecordingWriter : IRecordingStore, IDisposable
         EnsureLoop();
         Wake();
         return marker.Sessions.Task.WaitAsync(cancellationToken);
+    }
+
+    // ----- m5: explicit metadata actions, queued in order with the recording writes --------------------------------------
+
+    public Task<RecordingActionResult> RenameAsync(Guid sessionId, string name) =>
+        string.IsNullOrWhiteSpace(name) || name.Length > 200
+            ? Task.FromResult(RecordingActionResult.Refused("A name of 1 to 200 characters is required."))
+            : RunAsync(sink => sink.Rename(sessionId, name.Trim()), createsStore: false);
+
+    public Task<RecordingActionResult> SetProtectedAsync(Guid sessionId, bool isProtected) =>
+        RunAsync(sink => sink.SetProtected(sessionId, isProtected), createsStore: false);
+
+    public Task<RecordingActionResult> DeleteAsync(Guid sessionId) =>
+        _active.ContainsKey(sessionId)
+            ? Task.FromResult(RecordingActionResult.Refused("This session is still recording: stop it first."))
+            : RunAsync(sink => sink.Delete(sessionId), createsStore: false);
+
+    public Task<RecordingActionResult> ImportAsync(PortableSession session, string? sourceApp)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return RunAsync(sink => sink.Import(session, sourceApp, _time.GetUtcNow()), createsStore: true); // explicit: may create the store
+    }
+
+    private Task<RecordingActionResult> RunAsync(Func<IRecordingSink, RecordingActionResult> operation, bool createsStore)
+    {
+        if (_closing || _stopped)
+        {
+            return Task.FromResult(RecordingActionResult.Refused("EVA Pulse is closing."));
+        }
+
+        var marker = new Marker(Marker.Kinds.Operation) { Operation = operation, CreatesStore = createsStore };
+        _queue.Enqueue(marker);
+        EnsureLoop();
+        Wake();
+        return marker.Result.Task;
     }
 
     public async Task<bool> FlushAsync(TimeSpan timeout)
@@ -546,7 +590,14 @@ public sealed class RecordingWriter : IRecordingStore, IDisposable
         {
             Flush,
             List,
+            Operation,
         }
+
+        public Func<IRecordingSink, RecordingActionResult>? Operation { get; init; }
+
+        public bool CreatesStore { get; init; }
+
+        public TaskCompletionSource<RecordingActionResult> Result { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -565,6 +616,21 @@ public sealed class RecordingWriter : IRecordingStore, IDisposable
                 catch (RecordingStorageException ex)
                 {
                     Sessions.TrySetException(ex);
+                }
+            }
+
+            if (Kind == Kinds.Operation && Operation is { } operation)
+            {
+                try
+                {
+                    var exists = writer._sink is not null || writer.SinkExists();
+                    Result.TrySetResult(!exists && !CreatesStore
+                        ? RecordingActionResult.Refused("There are no recordings yet.")
+                        : writer.EnsureSink() ? operation(writer._sink!) : RecordingActionResult.Refused(writer.Status.Message));
+                }
+                catch (RecordingStorageException ex)
+                {
+                    Result.TrySetResult(RecordingActionResult.Refused(ex.Message));
                 }
             }
 
