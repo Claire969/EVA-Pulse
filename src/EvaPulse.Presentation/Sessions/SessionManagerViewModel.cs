@@ -27,8 +27,8 @@ public sealed class SessionManagerServices
 
     public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
 
-    /// <summary>Review limit: measurements loaded for one session.</summary>
-    public int ReviewLimit { get; init; } = 600_000;
+    /// <summary>m5.1: review sizes (windows are read from the archive; nothing is loaded whole).</summary>
+    public SessionReviewOptions Review { get; init; } = new();
 
     public PortableSessionFile.Limits ImportLimits { get; init; } = new();
 }
@@ -81,6 +81,8 @@ public sealed class SessionManagerViewModel : ObservableObject
     private string _renameText = string.Empty;
     private int _total;
     private bool _csvWindowOnly = true;
+    private CancellationTokenSource? _export;
+    private double _exportProgress;
 
     public SessionManagerViewModel(SessionManagerServices services)
     {
@@ -91,8 +93,10 @@ public sealed class SessionManagerViewModel : ObservableObject
         ProtectCommand = new AsyncRelayCommand(() => ProtectAsync(true), () => _selected is { IsActive: false, Info.Protected: false });
         UnprotectCommand = new AsyncRelayCommand(() => ProtectAsync(false), () => _selected is { IsActive: false, Info.Protected: true });
         DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => _selected is { IsActive: false, Info.Protected: false });
-        ExportSessionCommand = new AsyncRelayCommand(ExportSessionAsync, () => _selected is { IsActive: false });
-        ExportCsvCommand = new AsyncRelayCommand(ExportCsvAsync, () => _review is not null);
+        ExportSessionCommand = new AsyncRelayCommand(ExportSessionAsync, () => _selected is { IsActive: false } && _review is not null && !IsExporting);
+        ExportCsvCommand = new AsyncRelayCommand(() => ExportCsvAsync(archive: false), () => _review is not null && !IsExporting);
+        ExportCsvArchiveCommand = new AsyncRelayCommand(() => ExportCsvAsync(archive: true), () => _review is not null && !IsExporting);
+        CancelExportCommand = new RelayCommand(() => _export?.Cancel(), () => IsExporting);
         ExportPngCommand = new RelayCommand(ExportPng, () => _review is not null);
         ImportCommand = new AsyncRelayCommand(ImportAsync);
     }
@@ -121,6 +125,24 @@ public sealed class SessionManagerViewModel : ObservableObject
 
     public AsyncRelayCommand ExportCsvCommand { get; }
 
+    /// <summary>m5.1: one ZIP with the four related CSV files (measurements, events, outages, gaps).</summary>
+    public AsyncRelayCommand ExportCsvArchiveCommand { get; }
+
+    public RelayCommand CancelExportCommand { get; }
+
+    public bool IsExporting => _export is not null;
+
+    /// <summary>0–1 while an export runs (by time position in the session).</summary>
+    public double ExportProgress { get => _exportProgress; private set => SetProperty(ref _exportProgress, value); }
+
+    /// <summary>Why the selected session's actions are limited (shown next to the actions and in their tooltips).</summary>
+    public string? ActionsHint => _selected switch
+    {
+        { IsActive: true } => "Still recording: rename, protect, delete and session-file export are available once the recording is stopped. CSV and PNG export the current snapshot.",
+        { Info.Protected: true } => "Protected: retention never removes it. Unprotect it to delete it.",
+        _ => null,
+    };
+
     public RelayCommand ExportPngCommand { get; }
 
     public AsyncRelayCommand ImportCommand { get; }
@@ -134,7 +156,23 @@ public sealed class SessionManagerViewModel : ObservableObject
 
     public string OriginFilter { get => _originFilter; set { if (SetProperty(ref _originFilter, value ?? "All")) { _ = LoadPageAsync(reset: true); } } }
 
-    public RecordingSort Sort { get => _sort; set { if (SetProperty(ref _sort, value)) { _ = LoadPageAsync(reset: true); } } }
+    public RecordingSort Sort { get => _sort; set { if (SetProperty(ref _sort, value)) { OnPropertyChanged(nameof(SortLabel)); _ = LoadPageAsync(reset: true); } } }
+
+    /// <summary>m5.1: readable sort names for the list header (same order as <see cref="SortChoices"/>).</summary>
+    public IReadOnlyList<string> SortLabels { get; } = ["Newest first", "Oldest first", "Name", "Longest first"];
+
+    public string SortLabel
+    {
+        get => SortLabels[SortChoices.ToList().IndexOf(_sort)];
+        set
+        {
+            var index = SortLabels.ToList().IndexOf(value);
+            if (index >= 0)
+            {
+                Sort = SortChoices[index];
+            }
+        }
+    }
 
     public bool IsLoading { get => _isLoading; private set => SetProperty(ref _isLoading, value); }
 
@@ -151,7 +189,7 @@ public sealed class SessionManagerViewModel : ObservableObject
 
     public string RenameText { get => _renameText; set { if (SetProperty(ref _renameText, value ?? string.Empty)) { RenameCommand.RaiseCanExecuteChanged(); } } }
 
-    /// <summary>CSV of the visible window (true) or of the whole session (false).</summary>
+    /// <summary>CSV (single file and archive) of the visible window (true) or of the whole session (false).</summary>
     public bool CsvWindowOnly { get => _csvWindowOnly; set => SetProperty(ref _csvWindowOnly, value); }
 
     public SessionListItem? Selected
@@ -161,6 +199,7 @@ public sealed class SessionManagerViewModel : ObservableObject
         {
             if (SetProperty(ref _selected, value))
             {
+                OnPropertyChanged(nameof(ActionsHint));
                 RenameText = value?.Name ?? string.Empty;
                 RaiseCommands();
                 _ = LoadReviewAsync(value);
@@ -249,14 +288,26 @@ public sealed class SessionManagerViewModel : ObservableObject
         Status = $"Loading “{item.Name}”…";
         try
         {
-            var data = await _services.Archive.LoadAsync(item.Id, _services.ReviewLimit, cts.Token).ConfigureAwait(true);
+            var overview = await _services.Archive.OverviewAsync(item.Id, cts.Token).ConfigureAwait(true);
             if (cts.IsCancellationRequested)
             {
                 return;
             }
 
-            Review = data is null ? null : new SessionReviewViewModel(data, _services.Zone);
-            Status = data is null ? "This session no longer exists." : null;
+            if (overview is null)
+            {
+                Status = "This session no longer exists.";
+                return;
+            }
+
+            var archive = _services.Archive;
+            var review = new SessionReviewViewModel(overview, (request, token) => archive.WindowAsync(item.Id, request, token), _services.Review, _services.Zone);
+            Review = review;
+            await review.InitializeAsync().ConfigureAwait(true);
+            if (!cts.IsCancellationRequested)
+            {
+                Status = review.LoadError;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -315,8 +366,19 @@ public sealed class SessionManagerViewModel : ObservableObject
 
     private async Task ExportSessionAsync()
     {
-        if (_selected is not { } item)
+        if (_selected is not { } item || _review is not { } review)
         {
+            return;
+        }
+
+        // m5.1: the whole session is streamed from one snapshot (independent of the visible window); a session above the
+        // file limits is refused before anything is written, with the reason and the complete alternative.
+        var limits = _services.ImportLimits;
+        var estimate = PortableSessionFile.StreamingWriter.Estimate(review.Overview.Counts);
+        if (review.Overview.Counts.Measurements > limits.MaxMeasurements || estimate > limits.MaxBytes * 1.15)
+        {
+            Status = string.Create(CultureInfo.InvariantCulture,
+                $"Export refused: this session ({review.Overview.Counts.Measurements:N0} measurements, about {estimate / (1024 * 1024)} MB) is larger than a session file can hold ({limits.MaxBytes / (1024 * 1024)} MB, {limits.MaxMeasurements:N0} measurements). Nothing was written. Use “Complete CSV archive…” to export all of it.");
             return;
         }
 
@@ -326,23 +388,15 @@ public sealed class SessionManagerViewModel : ObservableObject
             return;
         }
 
-        try
+        await RunExport(path, "session file", async (stream, progress, token) =>
         {
-            var data = await _services.Archive.LoadAsync(item.Id, _services.ImportLimits.MaxMeasurements, CancellationToken.None).ConfigureAwait(true)
-                       ?? throw new PortableSessionException("This session no longer exists.");
-            if (data.Truncated)
-            {
-                throw new PortableSessionException($"This session has more measurements than a session file can hold ({_services.ImportLimits.MaxMeasurements}).");
-            }
-
-            var portable = new PortableSession(data.Session, data.Measurements, data.Events, data.Outages, data.Gaps);
-            await Task.Run(() => WriteAtomically(path, stream => PortableSessionFile.Write(stream, portable, _services.AppName, _services.Time.GetUtcNow()))).ConfigureAwait(true);
-            Status = $"Exported to {path}. It contains this session only — including interface names, addresses and targets; share it with care.";
-        }
-        catch (Exception ex) when (ex is PortableSessionException or IOException or UnauthorizedAccessException or RecordingStorageException)
-        {
-            Status = $"Export failed: {ex.Message}";
-        }
+            var scratchPath = path + ".data-" + Guid.NewGuid().ToString("N")[..8];
+            await using var scratch = new FileStream(scratchPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose);
+            using var writer = new PortableSessionFile.StreamingWriter(scratch, _services.AppName, _services.Time.GetUtcNow(), limits);
+            _ = await _services.Archive.ReadAsync(item.Id, null, writer, progress, token).ConfigureAwait(false)
+                ?? throw new PortableSessionException("This session no longer exists.");
+            writer.Finish(stream);
+        }).ConfigureAwait(true);
     }
 
     private async Task ImportAsync()
@@ -375,43 +429,79 @@ public sealed class SessionManagerViewModel : ObservableObject
         }
     }
 
-    private async Task ExportCsvAsync()
+    private async Task ExportCsvAsync(bool archive)
     {
-        if (_review is not { } review)
+        if (_review is not { } review || _selected is not { } item)
         {
             return;
         }
 
-        var path = _services.SaveFile("Export CSV", FileName(review.Title) + ".csv", "CSV (*.csv)|*.csv");
+        var window = _csvWindowOnly && review.Window < review.Duration;
+        var name = FileName(review.Title) + (window ? " (window)" : string.Empty);
+        var path = archive
+            ? _services.SaveFile("Export complete CSV archive", name + ".zip", "ZIP archive of CSV files (*.zip)|*.zip")
+            : _services.SaveFile("Export measurements CSV", name + ".csv", "CSV (*.csv)|*.csv");
         if (path is null)
         {
             return;
         }
 
-        var stem = path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path;
-        var files = new[] { ".measurements.csv", ".events.csv", ".outages.csv", ".gaps.csv" }.Select(suffix => stem + suffix).ToArray();
-        var existing = files.Where(File.Exists).ToArray();
-        if (existing.Length > 0 && !_services.Confirm("Replace these files?\n\n" + string.Join("\n", existing.Select(Path.GetFileName))))
+        var range = window ? review.VisibleRange : null;
+        await RunExport(path, archive ? "CSV archive" : "CSV", async (stream, progress, token) =>
         {
-            return;
-        }
+            if (archive)
+            {
+                using var zip = new RecordingCsvArchiveWriter(stream);
+                _ = await _services.Archive.ReadAsync(item.Id, range, zip, progress, token).ConfigureAwait(false)
+                    ?? throw new PortableSessionException("This session no longer exists.");
+            }
+            else
+            {
+                await using var text = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), 65536, leaveOpen: true);
+                _ = await _services.Archive.ReadAsync(item.Id, range, new RecordingCsvWriter(text), progress, token).ConfigureAwait(false)
+                    ?? throw new PortableSessionException("This session no longer exists.");
+            }
+        }, window ? "visible window" : "whole session").ConfigureAwait(true);
+    }
 
-        var window = _csvWindowOnly;
+    /// <summary>Runs one export to a temporary file next to the destination, with progress and cancel; replaces the destination only when complete.</summary>
+    private async Task RunExport(string path, string what, Func<Stream, IProgress<double>, CancellationToken, Task> write, string? scope = null)
+    {
+        var cts = _export = new CancellationTokenSource();
+        ExportProgress = 0;
+        RaiseExportState();
+        Status = $"Exporting the {what}…";
         try
         {
-            await Task.Run(() =>
-            {
-                WriteText(files[0], w => RecordingCsv.WriteMeasurements(w, review.MeasurementsIn(window)));
-                WriteText(files[1], w => RecordingCsv.WriteEvents(w, review.EventsIn(window)));
-                WriteText(files[2], w => RecordingCsv.WriteOutages(w, review.OutagesIn(window)));
-                WriteText(files[3], w => RecordingCsv.WriteGaps(w, review.GapsIn(window)));
-            }).ConfigureAwait(true);
-            Status = $"CSV ({(window ? "visible window" : "whole session")}) written: {string.Join(", ", files.Select(Path.GetFileName))}.";
+            var progress = new Progress<double>(value => ExportProgress = value);
+            await WriteAtomicallyAsync(path, stream => write(stream, progress, cts.Token), cts.Token).ConfigureAwait(true);
+            ExportProgress = 1;
+            Status = $"{char.ToUpperInvariant(what[0])}{what[1..]}{(scope is null ? string.Empty : $" ({scope})")} written: {path}. "
+                + "It contains interface names, addresses and targets — share it with care.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException)
         {
-            Status = $"CSV export failed: {ex.Message}";
+            Status = $"Export cancelled: nothing was written ({Path.GetFileName(path)} unchanged).";
         }
+        catch (Exception ex) when (ex is PortableSessionException or IOException or UnauthorizedAccessException or RecordingStorageException or InvalidDataException)
+        {
+            Status = $"Export failed, nothing was written: {ex.Message}";
+        }
+        finally
+        {
+            _export = null;
+            cts.Dispose();
+            RaiseExportState();
+        }
+    }
+
+    private void RaiseExportState()
+    {
+        OnPropertyChanged(nameof(IsExporting));
+        CancelExportCommand.RaiseCanExecuteChanged();
+        ExportSessionCommand.RaiseCanExecuteChanged();
+        ExportCsvCommand.RaiseCanExecuteChanged();
+        ExportCsvArchiveCommand.RaiseCanExecuteChanged();
     }
 
     private void ExportPng()
@@ -431,12 +521,30 @@ public sealed class SessionManagerViewModel : ObservableObject
     /// <summary>The view reports the PNG result.</summary>
     public void ReportStatus(string message) => Status = message;
 
-    private static void WriteText(string path, Action<TextWriter> write) =>
-        WriteAtomically(path, stream =>
+    /// <summary>m5.1: as <see cref="WriteAtomically"/>, asynchronous and cancellable; a cancelled or failed export leaves the destination untouched.</summary>
+    public static async Task WriteAtomicallyAsync(string path, Func<Stream, Task> write, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        var temp = path + ".tmp-" + Guid.NewGuid().ToString("N")[..8];
+        try
         {
-            using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), leaveOpen: true);
-            write(writer);
-        });
+            await using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                await write(stream).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+            {
+                File.Delete(temp);
+            }
+        }
+    }
 
     /// <summary>Writes to a temporary file next to the destination, then replaces it: never a half-written file.</summary>
     public static void WriteAtomically(string path, Action<Stream> write)
@@ -476,6 +584,7 @@ public sealed class SessionManagerViewModel : ObservableObject
         DeleteCommand.RaiseCanExecuteChanged();
         ExportSessionCommand.RaiseCanExecuteChanged();
         ExportCsvCommand.RaiseCanExecuteChanged();
+        ExportCsvArchiveCommand.RaiseCanExecuteChanged();
         ExportPngCommand.RaiseCanExecuteChanged();
     }
 }

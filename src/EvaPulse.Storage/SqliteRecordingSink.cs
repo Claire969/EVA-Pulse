@@ -59,6 +59,10 @@ public sealed class SqliteRecordingSink : IRecordingSink
             ALTER TABLE session ADD COLUMN imported_utc TEXT;
             CREATE INDEX ix_session_start ON session(start_utc);
             """),
+        // 6.5-m5.1: time-bounded reads of long sessions (a window is read through this index; measured in the benchmark)
+        (3, """
+            CREATE INDEX ix_measurement_sent ON measurement(sent_utc);
+            """),
     ];
 
     /// <summary>Tests: the built-in migrations (e.g. to build a schema-1 database).</summary>
@@ -549,8 +553,50 @@ public sealed class SqliteRecordingSink : IRecordingSink
         value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
 
     /// <summary>Reads a stored UTC time.</summary>
-    public static DateTimeOffset ParseUtc(string value) =>
-        DateTimeOffset.ParseExact(value, "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+    public static DateTimeOffset ParseUtc(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return TryParseFixed(value, out var parsed)
+            ? parsed
+            : DateTimeOffset.ParseExact(value, "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+    }
+
+    /// <summary>m5.1: fast path for the stored fixed-width form (long sessions read millions of times); anything else uses the exact parser.</summary>
+    private static bool TryParseFixed(string v, out DateTimeOffset parsed)
+    {
+        parsed = default;
+        if (v.Length != 28 || v[4] != '-' || v[7] != '-' || v[10] != 'T' || v[13] != ':' || v[16] != ':' || v[19] != '.' || v[27] != 'Z')
+        {
+            return false;
+        }
+
+        static int Digits(string s, int at, int count)
+        {
+            var n = 0;
+            for (var i = at; i < at + count; i++)
+            {
+                var d = s[i] - '0';
+                if ((uint)d > 9)
+                {
+                    return -1;
+                }
+
+                n = (n * 10) + d;
+            }
+
+            return n;
+        }
+
+        int year = Digits(v, 0, 4), month = Digits(v, 5, 2), day = Digits(v, 8, 2), hour = Digits(v, 11, 2), minute = Digits(v, 14, 2), second = Digits(v, 17, 2),
+            fraction = Digits(v, 20, 7);
+        if (year < 1 || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month) || hour is < 0 or > 23 || minute is < 0 or > 59 || second is < 0 or > 59 || fraction < 0)
+        {
+            return false;
+        }
+
+        parsed = new DateTimeOffset(new DateTime(year, month, day, hour, minute, second, DateTimeKind.Utc).AddTicks(fraction));
+        return true;
+    }
 
     private static string Id(Guid id) => id.ToString("D", CultureInfo.InvariantCulture);
 

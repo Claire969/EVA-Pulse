@@ -300,40 +300,230 @@ public static class PortableSessionFile
 
     private static DataDto ToDto(PortableSession s) => new()
     {
-        Session = new SessionDto
-        {
-            Id = s.Session.Id.ToString("D"),
-            SchemaVersion = s.Session.SchemaVersion,
-            Name = s.Session.Name,
-            ModuleKind = s.Session.ModuleKind,
-            ModuleInstanceId = s.Session.ModuleInstanceId.ToString("D"),
-            StartUtc = Time(s.Session.StartUtc),
-            EndUtc = s.Session.EndUtc is { } end ? Time(end) : null,
-            State = s.Session.State.ToString(),
-            EndReason = s.Session.EndReason,
-            InterfaceId = s.Session.InterfaceId,
-            InterfaceName = s.Session.InterfaceName,
-            Context = s.Session.Context,
-            PreRollMs = (long)s.Session.PreRoll.TotalMilliseconds,
-            Lost = s.Session.Lost,
-        },
-        Measurements = s.Measurements.Select(m => new MeasurementDto
-        {
-            Consumer = m.Consumer, Probe = m.Probe, ContextId = m.ContextId.ToString("D"), Sequence = m.Sequence, SentUtc = Time(m.SentUtc),
-            Target = m.Target, Protocol = m.Protocol, Outcome = m.Outcome, RttMs = m.RoundTripMs, PreRoll = m.PreRoll,
-        }).ToList(),
-        Events = s.Events.Select(e => new EventDto
-        {
-            AtUtc = Time(e.AtUtc), Kind = e.Kind, Text = e.Text, Probe = e.Probe, Detail = e.Detail, Evidence = e.Evidence, Interface = e.Interface,
-            Protocol = e.Protocol, Count = e.Count, PreRoll = e.PreRoll,
-        }).ToList(),
-        Outages = s.Outages.Select(o => new OutageDto
-        {
-            StartUtc = Time(o.StartUtc), EndUtc = o.EndUtc is { } end ? Time(end) : null, Kind = o.Kind, EndKind = o.EndKind, EndReason = o.EndReason,
-            StartObserved = o.StartObserved, Interface = o.Interface, Evidence = o.Evidence,
-        }).ToList(),
-        Gaps = s.Gaps.Select(g => new GapDto { FromUtc = Time(g.FromUtc), ToUtc = Time(g.ToUtc), Items = g.Items, Reason = g.Reason }).ToList(),
+        Session = ToDto(s.Session),
+        Measurements = s.Measurements.Select(ToDto).ToList(),
+        Events = s.Events.Select(ToDto).ToList(),
+        Outages = s.Outages.Select(ToDto).ToList(),
+        Gaps = s.Gaps.Select(ToDto).ToList(),
     };
+
+    private static SessionDto ToDto(RecordingSessionInfo session) => new()
+    {
+        Id = session.Id.ToString("D"),
+        SchemaVersion = session.SchemaVersion,
+        Name = session.Name,
+        ModuleKind = session.ModuleKind,
+        ModuleInstanceId = session.ModuleInstanceId.ToString("D"),
+        StartUtc = Time(session.StartUtc),
+        EndUtc = session.EndUtc is { } end ? Time(end) : null,
+        State = session.State.ToString(),
+        EndReason = session.EndReason,
+        InterfaceId = session.InterfaceId,
+        InterfaceName = session.InterfaceName,
+        Context = session.Context,
+        PreRollMs = (long)session.PreRoll.TotalMilliseconds,
+        Lost = session.Lost,
+    };
+
+    private static MeasurementDto ToDto(RecordedMeasurement m) => new()
+    {
+        Consumer = m.Consumer, Probe = m.Probe, ContextId = m.ContextId.ToString("D"), Sequence = m.Sequence, SentUtc = Time(m.SentUtc),
+        Target = m.Target, Protocol = m.Protocol, Outcome = m.Outcome, RttMs = m.RoundTripMs, PreRoll = m.PreRoll,
+    };
+
+    private static EventDto ToDto(RecordedEvent e) => new()
+    {
+        AtUtc = Time(e.AtUtc), Kind = e.Kind, Text = e.Text, Probe = e.Probe, Detail = e.Detail, Evidence = e.Evidence, Interface = e.Interface,
+        Protocol = e.Protocol, Count = e.Count, PreRoll = e.PreRoll,
+    };
+
+    private static OutageDto ToDto(RecordedOutage o) => new()
+    {
+        StartUtc = Time(o.StartUtc), EndUtc = o.EndUtc is { } end ? Time(end) : null, Kind = o.Kind, EndKind = o.EndKind, EndReason = o.EndReason,
+        StartObserved = o.StartObserved, Interface = o.Interface, Evidence = o.Evidence,
+    };
+
+    private static GapDto ToDto(RecordingGap g) => new() { FromUtc = Time(g.FromUtc), ToUtc = Time(g.ToUtc), Items = g.Items, Reason = g.Reason };
+
+    /// <summary>
+    /// m5.1 — streaming export of one completed session (any length within the file limits): the data line is written to
+    /// a scratch stream element by element (bounded memory), checked against the limits as it grows, then
+    /// <see cref="Finish"/> writes the manifest (counts, size, SHA-256) and copies the data. Same format version 1 as
+    /// <see cref="Write"/>; files are read by <see cref="Read"/> unchanged. A session above the limits is refused with
+    /// its reason — never cut, split or written partially.
+    /// </summary>
+    public sealed class StreamingWriter : IRecordedSessionVisitor, IDisposable
+    {
+        private readonly Stream _scratch;
+        private readonly Utf8JsonWriter _json;
+        private readonly string _app;
+        private readonly DateTimeOffset _exportedUtc;
+        private readonly Limits _limits;
+        private readonly long _budget;
+        private RecordingSessionInfo? _session;
+        private int _section = -1; // -1 before Begin, 0 measurements, 1 events, 2 outages, 3 gaps, 4 ended
+        private long _measurements;
+        private long _events;
+        private long _outages;
+        private long _gaps;
+
+        /// <param name="scratch">Empty, readable, writable and seekable stream for the data line (e.g. a temporary file).</param>
+        /// <param name="app">Application name recorded in the manifest.</param>
+        /// <param name="exportedUtc">Export time.</param>
+        /// <param name="limits">The import limits the file must respect (defaults: the documented limits).</param>
+        public StreamingWriter(Stream scratch, string app, DateTimeOffset exportedUtc, Limits? limits = null)
+        {
+            _scratch = scratch ?? throw new ArgumentNullException(nameof(scratch));
+            _app = app;
+            _exportedUtc = exportedUtc;
+            _limits = limits ?? new Limits();
+            _budget = _limits.MaxBytes - _limits.MaxManifestBytes - 1;
+            _json = new Utf8JsonWriter(scratch, new JsonWriterOptions { Indented = false, SkipValidation = false });
+        }
+
+        /// <summary>Bytes of the data line so far.</summary>
+        public long DataBytes => _json.BytesCommitted + _json.BytesPending;
+
+        /// <summary>Approximate file size of a session before exporting it (measured average sizes; a guide, the real check is while writing).</summary>
+        public static long Estimate(RecordedCounts counts)
+        {
+            ArgumentNullException.ThrowIfNull(counts);
+            return 2048 + (counts.Measurements * 290) + (counts.Events * 420) + (counts.Outages * 360) + (counts.Gaps * 140);
+        }
+
+        public void Begin(RecordingSessionInfo session, RecordedCounts counts, RecordingRange? range)
+        {
+            ArgumentNullException.ThrowIfNull(session);
+            ArgumentNullException.ThrowIfNull(counts);
+            if (range is not null)
+            {
+                throw new ArgumentException("A session file always holds the whole session.", nameof(range));
+            }
+
+            if (session.State == RecordingSessionState.Recording)
+            {
+                throw new PortableSessionException("A session that is still recording cannot be exported. Stop the recording first.");
+            }
+
+            if (counts.Measurements > _limits.MaxMeasurements || counts.Events > _limits.MaxEvents || counts.Outages > _limits.MaxOutages || counts.Gaps > _limits.MaxGaps)
+            {
+                throw new PortableSessionException(string.Create(CultureInfo.InvariantCulture,
+                    $"This session ({counts.Measurements:N0} measurements, {counts.Events:N0} events) is larger than a session file can hold (at most {_limits.MaxMeasurements:N0} measurements, {_limits.MaxEvents:N0} events). Nothing was written. Use “Complete CSV archive…” to export all of it."));
+            }
+
+            _session = session;
+            _json.WriteStartObject();
+            _json.WritePropertyName("session");
+            JsonSerializer.Serialize(_json, ToDto(session), Json);
+            _json.WriteStartArray("measurements");
+            _section = 0;
+            Check();
+        }
+
+        public void Measurement(RecordedMeasurement measurement)
+        {
+            Advance(0);
+            JsonSerializer.Serialize(_json, ToDto(measurement), Json);
+            _measurements++;
+            Check();
+        }
+
+        public void Event(RecordedEvent recordedEvent)
+        {
+            Advance(1);
+            JsonSerializer.Serialize(_json, ToDto(recordedEvent), Json);
+            _events++;
+            Check();
+        }
+
+        public void Outage(RecordedOutage outage)
+        {
+            Advance(2);
+            JsonSerializer.Serialize(_json, ToDto(outage), Json);
+            _outages++;
+            Check();
+        }
+
+        public void Gap(RecordingGap gap)
+        {
+            Advance(3);
+            JsonSerializer.Serialize(_json, ToDto(gap), Json);
+            _gaps++;
+            Check();
+        }
+
+        public void End()
+        {
+            Advance(3);
+            _json.WriteEndArray();
+            _json.WriteEndObject();
+            _json.Flush();
+            _section = 4;
+            Check();
+        }
+
+        /// <summary>Writes the manifest and the data line to <paramref name="output"/>.</summary>
+        public void Finish(Stream output)
+        {
+            ArgumentNullException.ThrowIfNull(output);
+            if (_section != 4 || _session is null)
+            {
+                throw new InvalidOperationException("The session was not read completely.");
+            }
+
+            _scratch.Position = 0;
+            var hash = SHA256.HashData(_scratch);
+            var manifest = new ManifestDto
+            {
+                Format = Format,
+                Version = Version,
+                ExportedUtc = Time(_exportedUtc),
+                App = _app,
+                SessionId = _session.Id.ToString("D"),
+                Measurements = checked((int)_measurements),
+                Events = checked((int)_events),
+                Outages = checked((int)_outages),
+                Gaps = checked((int)_gaps),
+                DataBytes = _scratch.Length,
+                DataSha256 = Convert.ToHexStringLower(hash),
+            };
+            output.Write(JsonSerializer.SerializeToUtf8Bytes(manifest, Json));
+            output.WriteByte((byte)'\n');
+            _scratch.Position = 0;
+            _scratch.CopyTo(output);
+        }
+
+        public void Dispose() => _json.Dispose();
+
+        private void Advance(int section)
+        {
+            if (_section < 0 || _section > section || _section == 4)
+            {
+                throw new InvalidOperationException("Session items must come in order: measurements, events, outages, gaps.");
+            }
+
+            while (_section < section)
+            {
+                _json.WriteEndArray();
+                _section++;
+                _json.WriteStartArray(_section switch { 1 => "events", 2 => "outages", _ => "gaps" });
+            }
+        }
+
+        private void Check()
+        {
+            if (_json.BytesPending > 64 * 1024)
+            {
+                _json.Flush();
+            }
+
+            if (DataBytes > _budget)
+            {
+                throw new PortableSessionException(string.Create(CultureInfo.InvariantCulture,
+                    $"This session does not fit in a session file: it would exceed the {_limits.MaxBytes / (1024 * 1024)} MB import limit. Nothing was written. Use “Complete CSV archive…” to export all of it."));
+            }
+        }
+    }
 
     private sealed class ManifestDto
     {
@@ -446,10 +636,17 @@ public static class RecordingCsv
         writer.Write(MeasurementsHeader + "\r\n");
         foreach (var m in rows)
         {
-            Row(writer, PortableSessionFile.Time(m.SentUtc), Cell(m.Probe), Cell(m.Target), Cell(m.Protocol), Cell(m.Outcome),
-                m.RoundTripMs is { } rtt ? rtt.ToString("0.###", CultureInfo.InvariantCulture) : string.Empty,
-                m.ContextId.ToString("D"), m.Sequence.ToString(CultureInfo.InvariantCulture), Cell(m.Consumer), m.PreRoll ? "true" : "false");
+            Write(writer, m);
         }
+    }
+
+    /// <summary>m5.1: one measurement row (streaming exports).</summary>
+    public static void Write(TextWriter writer, RecordedMeasurement m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        Row(writer, PortableSessionFile.Time(m.SentUtc), Cell(m.Probe), Cell(m.Target), Cell(m.Protocol), Cell(m.Outcome),
+            m.RoundTripMs is { } rtt ? rtt.ToString("0.###", CultureInfo.InvariantCulture) : string.Empty,
+            m.ContextId.ToString("D"), m.Sequence.ToString(CultureInfo.InvariantCulture), Cell(m.Consumer), m.PreRoll ? "true" : "false");
     }
 
     public static void WriteEvents(TextWriter writer, IEnumerable<RecordedEvent> rows)
@@ -459,9 +656,16 @@ public static class RecordingCsv
         writer.Write(EventsHeader + "\r\n");
         foreach (var e in rows)
         {
-            Row(writer, PortableSessionFile.Time(e.AtUtc), Cell(e.Kind), Cell(e.Text), Cell(e.Probe), Cell(e.Detail), Cell(e.Evidence), Cell(e.Interface),
-                Cell(e.Protocol), e.Count.ToString(CultureInfo.InvariantCulture), e.PreRoll ? "true" : "false");
+            Write(writer, e);
         }
+    }
+
+    /// <summary>m5.1: one event row.</summary>
+    public static void Write(TextWriter writer, RecordedEvent e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        Row(writer, PortableSessionFile.Time(e.AtUtc), Cell(e.Kind), Cell(e.Text), Cell(e.Probe), Cell(e.Detail), Cell(e.Evidence), Cell(e.Interface),
+            Cell(e.Protocol), e.Count.ToString(CultureInfo.InvariantCulture), e.PreRoll ? "true" : "false");
     }
 
     public static void WriteOutages(TextWriter writer, IEnumerable<RecordedOutage> rows)
@@ -471,9 +675,16 @@ public static class RecordingCsv
         writer.Write(OutagesHeader + "\r\n");
         foreach (var o in rows)
         {
-            Row(writer, PortableSessionFile.Time(o.StartUtc), o.EndUtc is { } end ? PortableSessionFile.Time(end) : string.Empty, Cell(o.Kind), Cell(o.EndKind),
-                Cell(o.EndReason), o.StartObserved ? "true" : "false", Cell(o.Interface), Cell(o.Evidence));
+            Write(writer, o);
         }
+    }
+
+    /// <summary>m5.1: one outage row (as stored).</summary>
+    public static void Write(TextWriter writer, RecordedOutage o)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        Row(writer, PortableSessionFile.Time(o.StartUtc), o.EndUtc is { } end ? PortableSessionFile.Time(end) : string.Empty, Cell(o.Kind), Cell(o.EndKind),
+            Cell(o.EndReason), o.StartObserved ? "true" : "false", Cell(o.Interface), Cell(o.Evidence));
     }
 
     public static void WriteGaps(TextWriter writer, IEnumerable<RecordingGap> rows)
@@ -483,8 +694,15 @@ public static class RecordingCsv
         writer.Write(GapsHeader + "\r\n");
         foreach (var g in rows)
         {
-            Row(writer, PortableSessionFile.Time(g.FromUtc), PortableSessionFile.Time(g.ToUtc), g.Items.ToString(CultureInfo.InvariantCulture), Cell(g.Reason));
+            Write(writer, g);
         }
+    }
+
+    /// <summary>m5.1: one writer-gap row.</summary>
+    public static void Write(TextWriter writer, RecordingGap g)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        Row(writer, PortableSessionFile.Time(g.FromUtc), PortableSessionFile.Time(g.ToUtc), g.Items.ToString(CultureInfo.InvariantCulture), Cell(g.Reason));
     }
 
     /// <summary>Quotes when needed and neutralizes spreadsheet formulas in untrusted text.</summary>

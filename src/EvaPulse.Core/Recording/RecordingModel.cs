@@ -128,7 +128,7 @@ public sealed record RecordingGap(Guid SessionId, DateTimeOffset FromUtc, DateTi
 public static class RecordingSchema
 {
     /// <summary>Current storage schema version (SQLite <c>user_version</c>). 2 (m5): session origin / provenance.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 }
 
 /// <summary>Store health, polled by the UI (never blocks).</summary>
@@ -209,6 +209,9 @@ public sealed record RecordingQuery
 
     public RecordingSort Sort { get; init; } = RecordingSort.NewestFirst;
 
+    /// <summary>m5.1: one session only (reads of one session).</summary>
+    public Guid? Id { get; init; }
+
     public int Offset { get; init; }
 
     public int Limit { get; init; } = 100;
@@ -243,8 +246,21 @@ public interface IRecordingArchive
 
     Task<RecordingPage> ListAsync(RecordingQuery query, CancellationToken cancellationToken = default);
 
-    /// <summary>Null when the session does not exist (or no database).</summary>
+    /// <summary>Null when the session does not exist (or no database). Bounded (first <paramref name="maxMeasurements"/>); the review no longer uses it (m5.1).</summary>
     Task<RecordedSessionData?> LoadAsync(Guid sessionId, int maxMeasurements, CancellationToken cancellationToken = default);
+
+    /// <summary>m5.1: the session, its true first / last times, counts, outage rows and gaps (bounded). Null when absent.</summary>
+    Task<RecordingOverview?> OverviewAsync(Guid sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>m5.1: one time window (raw or reduced) with exact statistics, read from one snapshot. Null when absent.</summary>
+    Task<RecordedWindow?> WindowAsync(Guid sessionId, RecordingWindowRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// m5.1: streams the session (or a range) to <paramref name="visitor"/> from one snapshot, off the caller's thread,
+    /// cancellable; <paramref name="progress"/> reports 0–1 by time position. Null when absent.
+    /// </summary>
+    Task<RecordedCounts?> ReadAsync(Guid sessionId, RecordingRange? range, IRecordedSessionVisitor visitor, IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Result of an explicit metadata action (rename, protect, delete, import).</summary>
