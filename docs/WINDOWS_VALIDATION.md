@@ -1029,6 +1029,31 @@ preservation). Real rendering, pickers, keyboard and DPI need Windows:
 - [ ] Space Shipyard test with large radius / spacing: no growth, nothing clipped, back after Stop.
 - [ ] Stacked modules in a constrained zone: all reachable by scrolling; headers and grips usable.
 
+## 55. Phase 6.5-m5.1 — long sessions, one CSV, readability
+
+Close EVA Pulse first. Use a **separate test folder** (your normal recordings are not touched):
+1. `EvaPulse.exe --recordings "D:\EVA test" --synthetic-session 8` → OK → after about 10 s: "Done: 225 200 measurements…".
+   Then `--synthetic-session 72` (about 1–3 min). Trying `--recordings "%LOCALAPPDATA%\Clearcomputing\EVA Pulse\Recordings"
+   --synthetic-session 8` is refused.
+2. `EvaPulse.exe --recordings "D:\EVA test"` → Recorded sessions…: the header shows the test folder. Select the 72 h
+   session: the window stays responsive; the chart shows the **whole 72 h** (dates on the axis, e.g. "Tue 01 Dec 08:00");
+   "drawn as … buckets" is stated; figures (whole session) show ~2.07 M sent in total.
+3. Near the end: **Last hour** → the 1500 ms spike (2 min before the end), the 45 s link-down band (10 min before the end)
+   and the Internet failure burst (5 min before the end) are visible; zoom **+** until "Every attempt shown". Pan ◀ fast
+   several times: no freeze; the last request wins. The pause (40 %) and the writer gap (75 %) show no line across them.
+4. Switch Latency / Jitter / Loss on the whole session and zoomed: values stay plausible, failures stay marked.
+5. Figures table: all columns readable (no "…"), aligned; untick "visible window" → whole session; Loss / p95 present.
+6. Readability in **Upper Deck, Clear Lab, Crystal Blue** and a custom theme: list names, selected row, focus, incident
+   rows and disabled buttons are legible; hover a disabled Rename on a recording session: the reason is shown.
+7. **CSV…** (whole session): one `.csv` file only, opens in Excel, rows = sent total. **Complete CSV archive…** (visible
+   window): one `.zip` with measurements / events / outages / gaps.csv. Cancel a whole-session export with **Cancel**:
+   "nothing was written", no file. **Export .evapulse…** on the 72 h session: refused with the reason (too large);
+   on the 8 h session: written, re-import works.
+8. **PNG…** at 100 %, 150 % and 200 % display scaling, light and dark: title, time range, legend, y-axis with unit and the
+   full bottom time labels are visible and not clipped.
+9. The live Pulsator timeline still shows "−1 min … now" (unchanged).
+10. Retention (known, reported): do not use your real folder for synthetic data; protect real event sessions.
+
 ## 54. Phase 6.5-m5 — Session Manager / historical review
 
 Keep the existing `EvaPulse.recordings.db` (from m4 / m4.1). Use synthetic or your own test data; do not commit

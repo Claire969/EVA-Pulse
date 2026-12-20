@@ -36,7 +36,7 @@ jobs:
   build-test:
     name: Build and test
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
@@ -86,12 +86,27 @@ jobs:
           $failed = $false
           foreach ($project in Get-ChildItem tests -Filter *.csproj -Recurse) {
             $name = $project.BaseName
-            dotnet test $project.FullName -c $env:CONFIGURATION --no-build --nologo `
+            # 6.5-m5.1: the long-session benchmark runs in its own step below (Category=Benchmark)
+            dotnet test $project.FullName -c $env:CONFIGURATION --no-build --nologo --filter "Category!=Benchmark" `
               --logger "trx;LogFileName=$name.trx" --results-directory TestResults `
               --blame-hang-timeout 10m 2>&1 | Tee-Object -FilePath "TestResults/$name.log" -Append
             if ($LASTEXITCODE -ne 0) { $failed = $true }
           }
           if ($failed) { exit 1 }
+
+      - name: Long-session benchmark (synthetic 8 h and 72 h, temporary databases)
+        # 6.5-m5.1: reproducible scale check, separate from the routine suites. Results (time, size, allocations, counts)
+        # go to TestResults/LongSessionBenchmark.log (part of the delivery) and the job summary.
+        if: success()
+        shell: pwsh
+        run: |
+          $env:EVAPULSE_BENCHMARK_REPORT = Join-Path (Resolve-Path TestResults) 'LongSessionBenchmark.log'
+          dotnet test tests/EvaPulse.Storage.Tests/EvaPulse.Storage.Tests.csproj -c $env:CONFIGURATION --no-build --nologo --filter "Category=Benchmark" `
+            --logger "trx;LogFileName=EvaPulse.Storage.Tests.Benchmark.trx" --results-directory TestResults `
+            --blame-hang-timeout 20m 2>&1 | Tee-Object -FilePath "TestResults/EvaPulse.Storage.Tests.Benchmark.console.log"
+          $code = $LASTEXITCODE
+          if (Test-Path $env:EVAPULSE_BENCHMARK_REPORT) { Get-Content $env:EVAPULSE_BENCHMARK_REPORT | Tee-Object -Variable report | Out-Null; $report -join "`n" >> $env:GITHUB_STEP_SUMMARY; $report }
+          exit $code
 
       - name: Test summary and annotations
         if: always()

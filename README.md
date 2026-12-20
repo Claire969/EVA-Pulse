@@ -107,6 +107,16 @@ confirmation; a session still recording is read-only. **Export .evapulse…** sa
 **PNG…** saves the visible timeline. Exports contain addresses, interface and network names: share them with care.
 Sessions recorded by m4 are shown as they were stored; odd outage rows are labelled, never corrected.
 
+Long events (m5.1): a session of any length opens on its whole duration (drawn as time buckets that keep the real
+peaks and every failure); zoom (+ −), pan (◀ ▶) or **Last hour** to see single attempts — each view is read from the
+database when you move. Figures are exact for the visible window or the whole session. **CSV…** writes one file (the
+measurements); **Complete CSV archive…** writes one ZIP with measurements, events, outages and gaps; both work for any
+length. A session file (.evapulse) holds up to 128 MB (about 16 h at the default rate); a longer session is refused with
+the reason — use the CSV archive. Recordings are kept within 512 MB / 90 days / 500 sessions: **protect** an event's
+session to keep it (see the known limit in the CHANGELOG for recordings longer than about 44 h). To try a long session
+without waiting, start `EvaPulse.exe --recordings "D:\EVA test" --synthetic-session 72` once, then
+`EvaPulse.exe --recordings "D:\EVA test"` (your normal recordings are not touched).
+
 When the network cuts (m3.2): the lights turn red and the Pulsator says what it observed — **LINK DOWN**, **WI-FI
 DISCONNECTED** or **ADAPTER UNAVAILABLE** with its duration. The timeline shows a red dotted rail on top and a red band
 for the whole interruption (nothing is invented: the curves keep their gap, no fake loss or 0 ms). Red diamonds are

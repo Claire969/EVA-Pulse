@@ -26,7 +26,9 @@ public enum ChartPointKind
 /// <param name="RttMs">Response time; null when the target did not answer.</param>
 /// <param name="Kind">What happened.</param>
 /// <param name="ContextId">Measurement context: lines are never drawn across contexts.</param>
-public readonly record struct ChartPoint(TimeSpan Time, double? RttMs, ChartPointKind Kind, Guid ContextId)
+/// <param name="Weight">m5.1: attempts this point stands for (a reduced historical window counts its failures; live points are 1).</param>
+/// <param name="BreakBefore">m5.1: missing data precedes this point (a reduced window marks holes explicitly): no line across.</param>
+public readonly record struct ChartPoint(TimeSpan Time, double? RttMs, ChartPointKind Kind, Guid ContextId, int Weight = 1, bool BreakBefore = false)
 {
     public static ChartPoint? From(FinalizedSample sample, Guid contextId) => sample.Outcome switch
     {
@@ -59,6 +61,28 @@ public sealed class ChartSeries
 
     /// <summary>Increases whenever points are added; the chart redraws only when it changes.</summary>
     public long Version { get; private set; }
+
+    /// <summary>
+    /// m5.1: the points already hold the values of the chart's selected metric (a reduced historical window gives real
+    /// minima / maxima of latency, jitter or trailing loss per bucket): the chart draws them as they are, without deriving.
+    /// </summary>
+    public bool PreDerived { get; private set; }
+
+    /// <summary>m5.1: replaces the content with ready points, oldest first (historical review only).</summary>
+    public void Replace(IReadOnlyList<ChartPoint> points, bool preDerived)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        _points.Clear();
+        foreach (var point in points)
+        {
+            _points.Add(point);
+        }
+
+        _context = points.Count > 0 ? points[^1].ContextId : null;
+        _lastSequence = 0;
+        PreDerived = preDerived;
+        Version++;
+    }
 
     /// <summary>Adds the samples of a batch. A new context id starts a new segment (no line across it).</summary>
     public void Append(Guid? contextId, IReadOnlyList<FinalizedSample> samples)
@@ -163,7 +187,7 @@ public static class ChartDecimator
         ArgumentNullException.ThrowIfNull(points);
         var columns = new List<ChartColumn>();
         var markers = new Dictionary<(int X, ChartMarkerKind Kind), int>();
-        void Mark(int at, ChartMarkerKind kind) => markers[(at, kind)] = markers.GetValueOrDefault((at, kind)) + 1;
+        void Mark(int at, ChartMarkerKind kind, int weight = 1) => markers[(at, kind)] = markers.GetValueOrDefault((at, kind)) + Math.Max(1, weight);
         if (width <= 0 || end <= start)
         {
             return new DecimatedSeries(columns, [], 0);
@@ -214,19 +238,23 @@ public static class ChartDecimator
             }
 
             lastContext = point.ContextId;
+            if (point.BreakBefore)
+            {
+                broken = true;
+            }
 
             switch (point.Kind)
             {
                 case ChartPointKind.Loss:
-                    Mark(x, ChartMarkerKind.Loss);
+                    Mark(x, ChartMarkerKind.Loss, point.Weight);
                     broken = true;
                     continue;
                 case ChartPointKind.LocalError:
-                    Mark(x, ChartMarkerKind.LocalError);
+                    Mark(x, ChartMarkerKind.LocalError, point.Weight);
                     broken = true;
                     continue;
                 case ChartPointKind.ResponseError:
-                    Mark(x, ChartMarkerKind.ResponseError);
+                    Mark(x, ChartMarkerKind.ResponseError, point.Weight);
                     break;
             }
 

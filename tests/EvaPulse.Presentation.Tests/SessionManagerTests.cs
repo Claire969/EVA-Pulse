@@ -46,8 +46,9 @@ public sealed class SessionManagerTests : IAsyncLifetime
         }
     }
 
-    private SessionManagerViewModel Manager() => new(new SessionManagerServices
+    private SessionManagerViewModel Manager(SessionReviewOptions? review = null) => new(new SessionManagerServices
     {
+        Review = review ?? new SessionReviewOptions(),
         Archive = new SqliteRecordingArchive(DbPath),
         Maintenance = _writer,
         SaveFile = (_, _, _) => _savePath,
@@ -116,12 +117,15 @@ public sealed class SessionManagerTests : IAsyncLifetime
     {
         await manager.LoadAsync();
         manager.Selected = manager.Sessions.Single(s => s.Id == id);
-        for (var i = 0; i < 200 && manager.Review is null; i++)
+        // m5.1: the review reads its first (whole-session) window asynchronously
+        for (var i = 0; i < 500 && (manager.Review is null || (manager.Review.LoadedWindow is null && manager.Review.LoadError is null)); i++)
         {
             await Task.Delay(20);
         }
 
-        return manager.Review ?? throw new InvalidOperationException(manager.Status);
+        var review = manager.Review ?? throw new InvalidOperationException(manager.Status);
+        await review.CurrentLoad;
+        return review;
     }
 
     [Fact]
@@ -143,7 +147,8 @@ public sealed class SessionManagerTests : IAsyncLifetime
         var review = await Select(Manager(), s.Id);
         Assert.True(review.Duration >= TimeSpan.FromMinutes(40)); // beyond the 15 min live memory
         Assert.Equal(review.Duration, review.Window);
-        Assert.Contains("whole session", review.RangeText, StringComparison.Ordinal);
+        Assert.StartsWith("Whole session", review.RangeText, StringComparison.Ordinal); // m5.1 wording: "Whole session · <from> → <to>"
+        Assert.True(review.LoadedWindow!.IsRaw); // 4 762 measurements: every attempt drawn
         Assert.True(review.Gateway.Count > 2300);
 
         var gateway = review.Stats.Single(x => x.Probe == "Gateway");
@@ -154,6 +159,7 @@ public sealed class SessionManagerTests : IAsyncLifetime
         Assert.Equal(2400 - 19, gateway.Sent);
 
         review.SetWindow(TimeSpan.FromSeconds(580), TimeSpan.FromSeconds(640)); // around the outage
+        await review.CurrentLoad; // m5.1: the window is read from the archive
         var during = review.Stats.Single(x => x.Probe == "Gateway");
         Assert.Equal(0, during.Failed); // 19 s without a sample is not 19 failures
         Assert.Single(review.Outages.All());
@@ -162,6 +168,44 @@ public sealed class SessionManagerTests : IAsyncLifetime
         review.FullRangeCommand.Execute(null);
         Assert.Equal(review.Duration, review.Window);
         Assert.Contains(review.IncidentLines, l => l.StartsWith("Outage LinkDown", StringComparison.Ordinal) && l.Contains("Restored", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_wide_window_is_reduced_honestly_and_zooming_in_reaches_single_attempts()
+    {
+        var s = await Seed();
+        var review = await Select(Manager(new SessionReviewOptions { RawLimit = 1000, Buckets = 200 }), s.Id);
+        var whole = review.LoadedWindow!;
+        Assert.False(whole.IsRaw); // 4 762 measurements > 1 000: reduced
+        Assert.Equal(4762, whole.Measurements);
+        Assert.True(review.Gateway.PreDerived);
+        Assert.InRange(review.Gateway.Count, 10, 200 * 8);
+        Assert.Contains("buckets", review.DetailText, StringComparison.Ordinal);
+
+        // figures are exact (same as the raw review of the same session), never computed from the drawn points
+        var gateway = review.Stats.Single(x => x.Probe == "Gateway");
+        Assert.Equal(2381, gateway.Sent);
+        Assert.Equal(1, gateway.Failed);
+        Assert.Equal(1, gateway.LocalErrors);
+        Assert.Equal(850, gateway.MaxMs);
+
+        // the chart keeps the spike and counts every failure (weighted marks), without a line across the outage
+        var drawn = ChartDecimator.Decimate(review.Gateway.Since(TimeSpan.Zero), TimeSpan.Zero, review.Duration, 400, review.GatewayInterval);
+        Assert.Equal(850, drawn.MaximumMs);
+        Assert.Equal(1, drawn.Markers.Where(m => m.Kind == ChartMarkerKind.Loss).Sum(m => m.Count));
+        var after = (int)(620.0 / review.Duration.TotalSeconds * 400); // first column after the 19 s without samples
+        Assert.Contains(drawn.Columns, c => Math.Abs(c.X - after) <= 1 && !c.ConnectToPrevious);
+
+        review.Metric = ChartMetric.Loss;
+        Assert.True(review.Gateway.PreDerived);
+        Assert.InRange(review.Gateway.Since(TimeSpan.Zero).Where(p => p.Kind == ChartPointKind.Success).Max(p => p.RttMs!.Value), 9, 11); // 1 failure in its 10 s window
+
+        review.SetWindow(TimeSpan.FromSeconds(880), TimeSpan.FromSeconds(940));
+        await review.CurrentLoad;
+        Assert.True(review.LoadedWindow!.IsRaw); // zoomed in: every attempt
+        Assert.False(review.Gateway.PreDerived);
+        review.FullRangeCommand.Execute(null);
+        Assert.Same(whole, review.LoadedWindow); // the whole session is read once
     }
 
     [Fact]
@@ -207,27 +251,41 @@ public sealed class SessionManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Csv_exports_four_tables_and_destructive_actions_ask_first()
+    public async Task Csv_exports_one_file_or_one_archive_and_destructive_actions_ask_first()
     {
+        // m5.1 (Kura): CSV… writes ONE measurements file; the four tables go into ONE ZIP ("Complete CSV archive…"). The
+        // m5 "Replace these files?" confirmation of the four loose files is gone: one destination, asked by the save dialog.
         var s = await Seed();
         var manager = Manager();
         var review = await Select(manager, s.Id);
         review.SetWindow(TimeSpan.FromSeconds(500), TimeSpan.FromSeconds(700));
-        _savePath = Path.Combine(_folder, "csv", "hall.csv");
-        Directory.CreateDirectory(Path.GetDirectoryName(_savePath)!);
+        await review.CurrentLoad;
+        var folder = Path.Combine(_folder, "csv");
+        Directory.CreateDirectory(folder);
+        _savePath = Path.Combine(folder, "hall.csv");
         await manager.ExportCsvCommand.ExecuteAsync();
-        foreach (var table in new[] { "measurements", "events", "outages", "gaps" })
-        {
-            Assert.True(File.Exists(Path.Combine(_folder, "csv", $"hall.{table}.csv")), manager.Status);
-        }
-
-        var rows = File.ReadAllLines(Path.Combine(_folder, "csv", "hall.measurements.csv"));
+        Assert.Equal(["hall.csv"], Directory.GetFiles(folder).Select(Path.GetFileName)); // one file, no leftovers
+        var rows = File.ReadAllLines(_savePath);
         Assert.Equal(RecordingCsv.MeasurementsHeader, rows[0].TrimStart('\uFEFF'));
         Assert.InRange(rows.Length - 1, 300, 400); // the visible window only (~181 s × 2 probes)
-        Assert.Single(File.ReadAllLines(Path.Combine(_folder, "csv", "hall.outages.csv")).Skip(1));
+        Assert.Contains("visible window", manager.Status, StringComparison.Ordinal);
 
-        await manager.ExportCsvCommand.ExecuteAsync(); // existing files: asks before replacing
-        Assert.Contains(_confirmations, c => c.StartsWith("Replace these files?", StringComparison.Ordinal));
+        manager.CsvWindowOnly = false;
+        await manager.ExportCsvCommand.ExecuteAsync(); // replaces the file atomically
+        Assert.Equal(2 * 2381 + 1, File.ReadAllLines(_savePath).Length); // the whole session: every measurement of both probes
+
+        _savePath = Path.Combine(folder, "hall.zip");
+        manager.CsvWindowOnly = true;
+        await manager.ExportCsvArchiveCommand.ExecuteAsync();
+        using (var zip = System.IO.Compression.ZipFile.OpenRead(_savePath))
+        {
+            Assert.Equal(RecordingCsvArchiveWriter.EntryNames, zip.Entries.Select(e => e.FullName));
+            using var outages = new StreamReader(zip.GetEntry("outages.csv")!.Open());
+            Assert.Equal(2, outages.ReadToEnd().Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length); // header + the outage meeting the window
+        }
+
+        Assert.Equal(["hall.csv", "hall.zip"], Directory.GetFiles(folder).Select(Path.GetFileName).Order());
+        Assert.Empty(_confirmations);
 
         await manager.ProtectCommand.ExecuteAsync();
         Assert.False(manager.DeleteCommand.CanExecute(null)); // protected: no delete

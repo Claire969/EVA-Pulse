@@ -82,6 +82,35 @@ public sealed class LatencyChart : FrameworkElement
 
     public string HiddenText { get => (string)GetValue(HiddenTextProperty); set => SetValue(HiddenTextProperty, value); }
 
+    /// <summary>
+    /// 6.5-m5.1 (recorded sessions): real clock labels for the time axis — given the drawn range and the most ticks that fit,
+    /// returns the ticks. Null (default, live Pulsator): the relative labels ("−1 min … now") are kept unchanged.
+    /// </summary>
+    public static readonly DependencyProperty AxisTicksProperty = Register(nameof(AxisTicks), typeof(Func<TimeSpan, TimeSpan, int, IReadOnlyList<AxisTick>>), null);
+
+    public Func<TimeSpan, TimeSpan, int, IReadOnlyList<AxisTick>>? AxisTicks
+    {
+        get => (Func<TimeSpan, TimeSpan, int, IReadOnlyList<AxisTick>>?)GetValue(AxisTicksProperty);
+        set => SetValue(AxisTicksProperty, value);
+    }
+
+    /// <summary>6.5-m5.1: draws now, also when the chart is not shown on screen (image export of a chart built off-screen).</summary>
+    public void RenderNow()
+    {
+        _drawn = null;
+        _forceDraw = true;
+        try
+        {
+            Redraw();
+        }
+        finally
+        {
+            _forceDraw = false;
+        }
+    }
+
+    private bool _forceDraw;
+
     /// <summary>m3.1: tooltip when the pointer is not on a mark (the chart's own tooltip shows mark details).</summary>
     public static readonly DependencyProperty HintProperty = DependencyProperty.Register(nameof(Hint), typeof(string), typeof(LatencyChart),
         new PropertyMetadata(null, (d, e) =>
@@ -244,7 +273,7 @@ public sealed class LatencyChart : FrameworkElement
         EnsurePens();
         var width = ActualWidth;
         var height = ActualHeight;
-        if (!IsVisible)
+        if (!IsVisible && !_forceDraw)
         {
             _drawn = null; // m3: a hidden chart (other mode, hidden zone) does no work; it redraws when shown
             return;
@@ -301,11 +330,18 @@ public sealed class LatencyChart : FrameworkElement
                 DrawText(dc, Tick(tick), new Point(4, y - 7), Palette.TextSecondary, 10, dip);
             }
 
-            // Time labels relative to the end of the range ("now" only when it is now).
-            var live = RangeEnd is null || RangeEnd >= Now - TimeSpan.FromMilliseconds(500);
-            DrawText(dc, "-" + Label(span), new Point(plot.Left, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
-            DrawText(dc, "-" + Label(span / 2), new Point(plot.Left + (plot.Width / 2) - 12, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
-            DrawText(dc, live ? "now" : "end", new Point(plot.Right - 22, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
+            if (AxisTicks is { } ticks)
+            {
+                DrawClockAxis(dc, ticks(start, end, Math.Max(2, (int)(plot.Width / 120))), start, end, plot, dip);
+            }
+            else
+            {
+                // Time labels relative to the end of the range ("now" only when it is now).
+                var live = RangeEnd is null || RangeEnd >= Now - TimeSpan.FromMilliseconds(500);
+                DrawText(dc, "-" + Label(span), new Point(plot.Left, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
+                DrawText(dc, "-" + Label(span / 2), new Point(plot.Left + (plot.Width / 2) - 12, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
+                DrawText(dc, live ? "now" : "end", new Point(plot.Right - 22, plot.Bottom + 3), Palette.TextSecondary, 10, dip);
+            }
         }
 
         var outages = Outages?.Between(start, end, Now) ?? [];
@@ -336,6 +372,26 @@ public sealed class LatencyChart : FrameworkElement
         if (!Lifeline && !FullScale && Metric != ChartMetric.Loss && highest > scale.MaximumMs)
         {
             DrawText(dc, "▲ " + ChartScale.Label(highest) + " clipped", new Point(plot.Right - 92, plot.Top + 1), Palette.TextSecondary, 9.5, dip);
+        }
+    }
+
+    /// <summary>m5.1: clock labels under small tick marks; a label that would overlap the previous one or leave the chart is skipped.</summary>
+    private void DrawClockAxis(DrawingContext dc, IReadOnlyList<AxisTick> ticks, TimeSpan start, TimeSpan end, Rect plot, double dip)
+    {
+        var right = double.MinValue;
+        foreach (var tick in ticks)
+        {
+            var x = X(tick.At, start, end, plot);
+            dc.DrawLine(_gridPen, new Point(x, plot.Bottom), new Point(x, plot.Bottom + 3));
+            var text = new FormattedText(tick.Label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, 10, Palette.TextSecondary, dip);
+            var left = Math.Clamp(x - (text.Width / 2), 0, Math.Max(0, ActualWidth - text.Width));
+            if (left < right + 8)
+            {
+                continue;
+            }
+
+            dc.DrawText(text, new Point(left, plot.Bottom + 4));
+            right = left + text.Width;
         }
     }
 
@@ -555,7 +611,7 @@ public sealed class LatencyChart : FrameworkElement
 
         // A gap longer than 2.5 sampling intervals is missing data: the line is broken there.
         var maximumGap = TimeSpan.FromTicks((long)(interval.Ticks * 2.5)) + TimeSpan.FromMilliseconds(50);
-        if (metric == ChartMetric.Latency)
+        if (metric == ChartMetric.Latency || source.PreDerived)
         {
             target.Add((ChartDecimator.Decimate(source.Since(start), start, end, columns, maximumGap), brush, name));
             return;

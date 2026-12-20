@@ -57,9 +57,53 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- m5.1: themed rows — the default ListBoxItem colours were near-black on the dark themes (also when selected) -->
+        <Style x:Key="Row" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Deck.Surface}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Deck.Hover}" />
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Deck.Focus}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Cell" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Margin" Value="10,1,0,1" />
+        </Style>
+        <Style x:Key="HeadCell" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
         <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Margin" Value="0,0,6,6" />
             <Setter Property="Padding" Value="9,2" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
         </Style>
     </Window.Resources>
 
@@ -91,9 +135,9 @@
                     <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Search name, interface or probes"
                              ToolTip="Search the name, interface or probes" />
                     <WrapPanel Margin="0,6,0,6">
-                        <ComboBox Width="100" Margin="0,0,4,0" ItemsSource="{Binding StateChoices}" SelectedItem="{Binding StateFilter}" AutomationProperties.Name="State filter" />
-                        <ComboBox Width="110" Margin="0,0,4,0" ItemsSource="{Binding OriginChoices}" SelectedItem="{Binding OriginFilter}" AutomationProperties.Name="Origin filter" />
-                        <ComboBox Width="100" ItemsSource="{Binding SortChoices}" SelectedItem="{Binding Sort}" AutomationProperties.Name="Sort" />
+                        <ComboBox MinWidth="96" Margin="0,0,4,4" ItemsSource="{Binding StateChoices}" SelectedItem="{Binding StateFilter}" AutomationProperties.Name="State filter" ToolTip="State" />
+                        <ComboBox MinWidth="112" Margin="0,0,4,4" ItemsSource="{Binding OriginChoices}" SelectedItem="{Binding OriginFilter}" AutomationProperties.Name="Origin filter" ToolTip="Origin" />
+                        <ComboBox MinWidth="112" Margin="0,0,0,4" ItemsSource="{Binding SortLabels}" SelectedItem="{Binding SortLabel}" AutomationProperties.Name="Sort" ToolTip="Sort" />
                     </WrapPanel>
                 </StackPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
@@ -103,11 +147,12 @@
                 </DockPanel>
                 <Grid>
                     <ListBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding Selected}" Background="Transparent" BorderBrush="{DynamicResource BorderBrush}"
+                             Foreground="{DynamicResource TextBrush}" ItemContainerStyle="{StaticResource Row}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" AutomationProperties.Name="Sessions">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="2,3" AutomationProperties.Name="{Binding Name}">
-                                    <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                     <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
                                         <Run Text="{Binding When, Mode=OneWay}" /> · <Run Text="{Binding DurationText, Mode=OneWay}" /> · <Run Text="{Binding StateText, Mode=OneWay}" />
                                     </TextBlock>
@@ -128,86 +173,160 @@
                 <DockPanel DataContext="{Binding Review}" Visibility="{Binding DataContext.HasReview, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleWhen}}"
                            Background="{DynamicResource Deck.Background}">
                     <!-- Actions on the selected session (manager commands) -->
-                    <WrapPanel DockPanel.Dock="Top" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
-                        <TextBox Width="220" Margin="0,0,6,6" Text="{Binding RenameText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Session name" />
-                        <Button Style="{StaticResource Action}" Content="Rename" Command="{Binding RenameCommand}" />
-                        <Button Style="{StaticResource Action}" Content="🔒 Protect" Command="{Binding ProtectCommand}"
-                                ToolTip="Retention (512 MB · 90 days · 500 sessions) never removes a protected session" />
-                        <Button Style="{StaticResource Action}" Content="Unprotect" Command="{Binding UnprotectCommand}" />
-                        <Button Style="{StaticResource Action}" Content="Delete…" Command="{Binding DeleteCommand}"
-                                ToolTip="Completed, unprotected sessions only; asks first" />
-                        <Button Style="{StaticResource Action}" Content="Export .evapulse…" Command="{Binding ExportSessionCommand}"
-                                ToolTip="This session only. It contains interface names, addresses and targets: share it with care." />
-                        <Button Style="{StaticResource Action}" Content="CSV…" Command="{Binding ExportCsvCommand}"
-                                ToolTip="Four files: measurements, events, outages, gaps (UTC, invariant format)" />
-                        <CheckBox Margin="0,0,8,6" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding CsvWindowOnly}" Content="visible window" />
-                        <Button Style="{StaticResource Action}" Content="PNG…" Command="{Binding ExportPngCommand}" ToolTip="The timeline as shown (real data, axes, legend)" />
-                    </WrapPanel>
+                    <StackPanel DockPanel.Dock="Top" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <WrapPanel>
+                            <TextBox Width="220" Margin="0,0,6,6" Text="{Binding RenameText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Session name" />
+                            <Button Style="{StaticResource Action}" Content="Rename" Command="{Binding RenameCommand}" ToolTip="{Binding ActionsHint}" />
+                            <Button Style="{StaticResource Action}" Content="🔒 Protect" Command="{Binding ProtectCommand}"
+                                    ToolTip="Retention (512 MB · 90 days · 500 sessions) never removes a protected session" />
+                            <Button Style="{StaticResource Action}" Content="Unprotect" Command="{Binding UnprotectCommand}" />
+                            <Button Style="{StaticResource Action}" Content="Delete…" Command="{Binding DeleteCommand}"
+                                    ToolTip="Completed, unprotected sessions only; asks first" />
+                            <Button Style="{StaticResource Action}" Content="Export .evapulse…" Command="{Binding ExportSessionCommand}"
+                                    ToolTip="The whole session as one file to re-import in EVA Pulse (limit 128 MB — about 16 h at the default rate). Contains interface names, addresses and targets: share it with care." />
+                            <Button Style="{StaticResource Action}" Content="CSV…" Command="{Binding ExportCsvCommand}"
+                                    ToolTip="One CSV file: the measurements (UTC, invariant format, empty rtt when unanswered)" />
+                            <Button Style="{StaticResource Action}" Content="Complete CSV archive…" Command="{Binding ExportCsvArchiveCommand}"
+                                    ToolTip="One ZIP file with four CSV files: measurements, events, outages, gaps" />
+                            <CheckBox Margin="0,0,8,6" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding CsvWindowOnly}" Content="CSV: visible window only"
+                                      ToolTip="Off: the whole session" />
+                            <Button Style="{StaticResource Action}" Content="PNG…" Command="{Binding ExportPngCommand}" ToolTip="The visible timeline (real data, axes, legend, time range)" />
+                        </WrapPanel>
+                        <TextBlock Margin="0,0,0,4" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Text="{Binding ActionsHint}"
+                                   Visibility="{Binding ActionsHint, Converter={StaticResource VisibleWhen}}" />
+                        <DockPanel Margin="0,0,0,6" Visibility="{Binding IsExporting, Converter={StaticResource VisibleWhen}}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Margin="6,0,0,0" Content="Cancel" Command="{Binding CancelExportCommand}" />
+                            <ProgressBar Height="6" Minimum="0" Maximum="1" Value="{Binding ExportProgress, Mode=OneWay}" AutomationProperties.Name="Export progress" />
+                        </DockPanel>
+                    </StackPanel>
 
-                    <!-- Summary + per-probe figures -->
-                    <TextBlock DockPanel.Dock="Top" FontSize="13" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <!-- Summary -->
+                    <TextBlock DockPanel.Dock="Top" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                     <TextBlock DockPanel.Dock="Top" Margin="0,2,0,6" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding Summary}" />
 
-                    <!-- Toolbar: metric, scale, series, window -->
-                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                        <ComboBox Width="90" Margin="0,0,6,4" ItemsSource="{Binding MetricChoices}" SelectedItem="{Binding Metric}" AutomationProperties.Name="Metric" />
-                        <Button Style="{StaticResource Action}" Content="◀" Command="{Binding PanLeftCommand}" AutomationProperties.Name="Earlier" />
-                        <Button Style="{StaticResource Action}" Content="▶" Command="{Binding PanRightCommand}" AutomationProperties.Name="Later" />
-                        <Button Style="{StaticResource Action}" Content="−" Command="{Binding ZoomOutCommand}" AutomationProperties.Name="Zoom out" />
-                        <Button Style="{StaticResource Action}" Content="+" Command="{Binding ZoomInCommand}" AutomationProperties.Name="Zoom in" />
+                    <!-- Toolbar: metric, window, scale, series -->
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+                        <ComboBox MinWidth="90" Margin="0,0,6,4" ItemsSource="{Binding MetricChoices}" SelectedItem="{Binding Metric}" AutomationProperties.Name="Metric" ToolTip="{Binding MetricText}" />
+                        <Button Style="{StaticResource Action}" Content="◀" Command="{Binding PanLeftCommand}" AutomationProperties.Name="Earlier" ToolTip="Earlier" />
+                        <Button Style="{StaticResource Action}" Content="▶" Command="{Binding PanRightCommand}" AutomationProperties.Name="Later" ToolTip="Later" />
+                        <Button Style="{StaticResource Action}" Content="−" Command="{Binding ZoomOutCommand}" AutomationProperties.Name="Zoom out" ToolTip="Zoom out" />
+                        <Button Style="{StaticResource Action}" Content="+" Command="{Binding ZoomInCommand}" AutomationProperties.Name="Zoom in" ToolTip="Zoom in" />
                         <Button Style="{StaticResource Action}" Content="Whole session" Command="{Binding FullRangeCommand}" />
-                        <CheckBox Margin="4,0,8,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding FullScale}" Content="Full range" />
+                        <Button Style="{StaticResource Action}" Content="Last hour" Command="{Binding LastHourCommand}" />
+                        <CheckBox Margin="4,0,8,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding FullScale}" Content="Full range"
+                                  ToolTip="Scale to the highest value (off: a rare spike is clipped and marked ▲)" />
                         <CheckBox Margin="0,0,6,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding PlotGateway}" Content="Gateway" />
                         <CheckBox Margin="0,0,6,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding PlotUpstream}" Content="Upstream" />
                         <CheckBox Margin="0,0,6,4" VerticalAlignment="Center" Style="{StaticResource PulseCheck}" IsChecked="{Binding PlotInternet}" Content="Internet" />
                     </WrapPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,4" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}">
+                        <Run FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="{Binding RangeText, Mode=OneWay}" /> · <Run Text="{Binding DetailText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,4" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" Text="{Binding LoadError}"
+                               Visibility="{Binding LoadError, Converter={StaticResource VisibleWhen}}" />
 
-                    <!-- Figures and incidents (bottom, scroll locally) -->
-                    <Grid DockPanel.Dock="Bottom" Height="190" Margin="0,6,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                    <!-- Figures (aligned table, local horizontal scroll) and incidents -->
+                    <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="130" />
+                        </Grid.RowDefinitions>
                         <DockPanel>
-                            <CheckBox DockPanel.Dock="Top" Style="{StaticResource PulseCheck}" IsChecked="{Binding WindowStats}" Content="Figures for the visible window (off: whole session)" />
-                            <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding Stats}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,3">
-                                            <TextBlock FontSize="12" FontWeight="SemiBold"><Run Text="{Binding Probe, Mode=OneWay}" /> <Run FontWeight="Normal" FontSize="11" Text="{Binding Target, Mode=OneWay}" /></TextBlock>
-                                            <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding CountsText}" />
-                                            <TextBlock FontSize="11"><Run Text="Latency min/avg/p95/max " /><Run Text="{Binding LatencyText, Mode=OneWay}" /> · <Run Text="Jitter " /><Run Text="{Binding JitterText, Mode=OneWay}" /> · <Run Text="Loss " /><Run Text="{Binding LossText, Mode=OneWay}" /></TextBlock>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <TextBlock DockPanel.Dock="Right" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding StatsScopeText}" />
+                            <CheckBox Style="{StaticResource PulseCheck}" IsChecked="{Binding WindowStats}" Content="Figures for the visible window (off: whole session)"
+                                      ToolTip="Exact over every stored measurement of the scope (never from the drawn points). Loss = failed ÷ (answered + failed); local errors, outages, pauses and writer gaps are not loss. p95: nearest rank. Jitter: mean |Δ| of consecutive answers of one context." />
                         </DockPanel>
-                        <ListBox Grid.Column="2" ItemsSource="{Binding IncidentLines}" Background="Transparent" BorderBrush="{DynamicResource BorderBrush}"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Incidents and outages">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock FontSize="11" Margin="0,2" TextWrapping="Wrap" Text="{Binding}" />
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                        <ScrollViewer Grid.Row="1" Margin="0,4,0,6" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                            <Grid Grid.IsSharedSizeScope="True">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition SharedSizeGroup="Probe" MinWidth="90" />
+                                        <ColumnDefinition SharedSizeGroup="Sent" /><ColumnDefinition SharedSizeGroup="Answered" /><ColumnDefinition SharedSizeGroup="Failed" />
+                                        <ColumnDefinition SharedSizeGroup="Local" /><ColumnDefinition SharedSizeGroup="Loss" /><ColumnDefinition SharedSizeGroup="Min" />
+                                        <ColumnDefinition SharedSizeGroup="Avg" /><ColumnDefinition SharedSizeGroup="P95" /><ColumnDefinition SharedSizeGroup="Max" />
+                                        <ColumnDefinition SharedSizeGroup="Jitter" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource HeadCell}" TextAlignment="Left" Margin="0,1" Text="Probe" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource HeadCell}" Text="Sent" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource HeadCell}" Text="Answered" />
+                                    <TextBlock Grid.Column="3" Style="{StaticResource HeadCell}" Text="Failed" />
+                                    <TextBlock Grid.Column="4" Style="{StaticResource HeadCell}" Text="Local err." ToolTip="Could not be sent from this computer — not loss" />
+                                    <TextBlock Grid.Column="5" Style="{StaticResource HeadCell}" Text="Loss" />
+                                    <TextBlock Grid.Column="6" Style="{StaticResource HeadCell}" Text="Min" />
+                                    <TextBlock Grid.Column="7" Style="{StaticResource HeadCell}" Text="Avg" />
+                                    <TextBlock Grid.Column="8" Style="{StaticResource HeadCell}" Text="p95" />
+                                    <TextBlock Grid.Column="9" Style="{StaticResource HeadCell}" Text="Max" />
+                                    <TextBlock Grid.Column="10" Style="{StaticResource HeadCell}" Text="Jitter" />
+                                </Grid>
+                                <ItemsControl Grid.Row="1" ItemsSource="{Binding Stats}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid AutomationProperties.Name="{Binding CountsText}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition SharedSizeGroup="Probe" MinWidth="90" />
+                                                    <ColumnDefinition SharedSizeGroup="Sent" /><ColumnDefinition SharedSizeGroup="Answered" /><ColumnDefinition SharedSizeGroup="Failed" />
+                                                    <ColumnDefinition SharedSizeGroup="Local" /><ColumnDefinition SharedSizeGroup="Loss" /><ColumnDefinition SharedSizeGroup="Min" />
+                                                    <ColumnDefinition SharedSizeGroup="Avg" /><ColumnDefinition SharedSizeGroup="P95" /><ColumnDefinition SharedSizeGroup="Max" />
+                                                    <ColumnDefinition SharedSizeGroup="Jitter" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Style="{StaticResource Cell}" TextAlignment="Left" Margin="0,1" FontWeight="SemiBold" Text="{Binding Probe}" ToolTip="{Binding Target}" />
+                                                <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding SentText}" />
+                                                <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="{Binding ReceivedText}" />
+                                                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{Binding FailedText}" />
+                                                <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="{Binding LocalErrorsText}" />
+                                                <TextBlock Grid.Column="5" Style="{StaticResource Cell}" Text="{Binding LossText}" />
+                                                <TextBlock Grid.Column="6" Style="{StaticResource Cell}" Text="{Binding MinText}" />
+                                                <TextBlock Grid.Column="7" Style="{StaticResource Cell}" Text="{Binding AvgText}" />
+                                                <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="{Binding P95Text}" />
+                                                <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="{Binding MaxText}" />
+                                                <TextBlock Grid.Column="10" Style="{StaticResource Cell}" Text="{Binding JitterText}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </ScrollViewer>
+                        <Grid Grid.Row="2">
+                            <ListBox ItemsSource="{Binding IncidentLines}" Background="Transparent" BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}"
+                                     ItemContainerStyle="{StaticResource Row}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True"
+                                     AutomationProperties.Name="Incidents, outages and writer gaps">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock FontSize="11" Margin="0,2" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" Text="{Binding}" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
+                                       Text="{Binding IncidentsEmptyText}" Visibility="{Binding ShowIncidentsEmpty, Converter={StaticResource VisibleWhen}}" />
+                        </Grid>
                     </Grid>
 
-                    <!-- The timeline (rendered to PNG together with its header) -->
+                    <!-- The timeline -->
                     <Border x:Name="Capture" Padding="8,6" CornerRadius="8" Background="{DynamicResource PulseTile}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
-                                <Run Text="{Binding Title, Mode=OneWay}" /> · <Run Text="{Binding RangeText, Mode=OneWay}" /> · <Run Text="{Binding Metric, Mode=OneWay}" />
-                                · <Run Foreground="{DynamicResource SlotGateway}" Text="■ Gateway" /> <Run Foreground="{DynamicResource SlotUpstream}" Text="■ Upstream" /> <Run Foreground="{DynamicResource SlotInternet}" Text="■ Internet" />
+                                <Run Text="{Binding Metric, Mode=OneWay}" /> ·
+                                <Run Foreground="{DynamicResource SlotGateway}" Text="■ Gateway" /> <Run Foreground="{DynamicResource SlotUpstream}" Text="■ Upstream" /> <Run Foreground="{DynamicResource SlotInternet}" Text="■ Internet" />
+                                · <Run Foreground="{DynamicResource ErrorBrush}" Text="◆ failed attempts  ▬ outage" />
                             </TextBlock>
-                            <controls:LatencyChart x:Name="ReviewChart" MinHeight="160" Metric="{Binding Metric}" Events="{Binding Events}" Outages="{Binding Outages}"
-                                                   ShowGateway="{Binding PlotGateway}" ShowDns="{Binding PlotUpstream}" ShowInternet="{Binding PlotInternet}"
-                                                   FullScale="{Binding FullScale}" TimeFormatter="{Binding TimeFormatter}" DnsLabel="Upstream"
-                                                   Gateway="{Binding Gateway}" Dns="{Binding Upstream}" Internet="{Binding Internet}"
-                                                   GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
-                                                   Now="{Binding ChartNow}" RangeStart="{Binding RangeStart}" RangeEnd="{Binding RangeEnd}"
-                                                   EmptyText="No measurement in this range" Hint="Recorded session (offline review): hover for details"
-                                                   AutomationProperties.Name="Recorded session timeline" />
+                            <Grid>
+                                <controls:LatencyChart x:Name="ReviewChart" MinHeight="160" Metric="{Binding Metric}" Events="{Binding Events}" Outages="{Binding Outages}"
+                                                       ShowGateway="{Binding PlotGateway}" ShowDns="{Binding PlotUpstream}" ShowInternet="{Binding PlotInternet}"
+                                                       FullScale="{Binding FullScale}" TimeFormatter="{Binding TimeFormatter}" AxisTicks="{Binding AxisTicks}" DnsLabel="Upstream"
+                                                       Gateway="{Binding Gateway}" Dns="{Binding Upstream}" Internet="{Binding Internet}"
+                                                       GatewayInterval="{Binding GatewayInterval}" DnsInterval="{Binding UpstreamInterval}" InternetInterval="{Binding InternetInterval}"
+                                                       GatewayBrush="{DynamicResource SlotGateway}" DnsBrush="{DynamicResource SlotUpstream}" InternetBrush="{DynamicResource SlotInternet}"
+                                                       Now="{Binding ChartNow}" RangeStart="{Binding RangeStart}" RangeEnd="{Binding RangeEnd}"
+                                                       EmptyText="No measurement in this range" Hint="Recorded session (offline review): hover for details"
+                                                       AutomationProperties.Name="Recorded session timeline" />
+                                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,12,0" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Text="Reading…" Visibility="{Binding IsLoading, Converter={StaticResource VisibleWhen}}" />
+                            </Grid>
                         </DockPanel>
                     </Border>
                 </DockPanel>
