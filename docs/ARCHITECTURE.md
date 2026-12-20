@@ -1612,6 +1612,30 @@ dependency.
 - **Limits:** PDF deferred; PNG only of the visible window; a review loads up to 600 000 measurements — a larger
   session is shown truncated and cannot be exported to `.evapulse` (it would be partial).
 
+## Phase 6.5-m5.1 — long sessions (event endurance)
+
+- **Read by time window.** Schema 3 adds `ix_measurement_sent`; a window is read with the index as the outer loop and the
+  session attribution as a covering lookup (`measurement INDEXED BY ix_measurement_sent CROSS JOIN session_measurement`),
+  so its cost follows the window, not the session (a 3 min window at the end of 72 h is milliseconds). The overview
+  proves the true first / last times with an exact count over the index range (fallback: a session scan).
+- **Reduction** (`RecordingWindowBuilder`): ≤ 60 000 rows raw, otherwise 1 600 buckets; per probe and bucket segment the
+  real min / max latency, jitter and trailing 10 s loss (at their times), failures / local errors counted, explicit
+  breaks at holes (> 2.5 × the observed cadence + 50 ms) and context changes. Statistics are accumulated over every row
+  in the same pass (p95 exact from the answers kept for the pass: 8 bytes each, released after).
+- **Streaming exports** read the same snapshot row by row into a visitor (single CSV, CSV ZIP, session file); a session
+  file is checked against its limits before and while writing and is never cut.
+- **Review** caches the whole-session window (read once) and loads other windows on demand with cancellation; live RAM
+  buffers and monitoring are untouched.
+- **Benchmark** (`LongSessionBenchmark`, CI step "Long-session benchmark", report `TestResults/LongSessionBenchmark.log`):
+  8 h (225 200 attempts) and 72 h (2 068 400) at 8 attempts/s through the real sink, measuring write throughput, file
+  sizes, overview / window / export times, allocations and cancellation.
+- **Retention audit (decision needed, not changed):** the budget (512 MB / 90 days / 500 sessions) is applied by the
+  writer at each Begin / End, with the sessions still recording excluded. Observed: 8 h ≈ 93 MB, so a single recording
+  over about 44 h exceeds 512 MB and is removed **at its own stop** (72 h benchmark: removed, after 86 s of deletion
+  work on the writer thread); a shorter one that brings the file over the budget removes older unprotected sessions.
+  Proposed: never remove the session that has just ended (nor any session ended within the last 24 h); when the
+  budget cannot be met without it, keep it and show a visible "over budget" warning; run deletions in bounded steps.
+
 ## Requirements traceability
 
 | # | Requirement | Where |

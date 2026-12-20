@@ -127,8 +127,11 @@ foreach ($trx in Get-ChildItem $results -Filter *.trx) {
     }
 }
 
-if ($suites.Count -ne $testProjects.Count) {
-    Stop-Delivery "$($suites.Count) TRX file(s) for $($testProjects.Count) test project(s)"
+# 6.5-m5.1: one routine TRX per test project, plus the optional long-session benchmark run (*.Benchmark.trx)
+$routine = @($suites | Where-Object { $_.suite -notlike '*.Benchmark' })
+$benchmarks = @($suites | Where-Object { $_.suite -like '*.Benchmark' })
+if ($routine.Count -ne $testProjects.Count -or $benchmarks.Count -gt 1) {
+    Stop-Delivery "$($routine.Count) routine TRX file(s) for $($testProjects.Count) test project(s), $($benchmarks.Count) benchmark TRX"
 }
 
 if (@($suites | Where-Object { $_.failed -ne 0 -or $_.total -eq 0 }).Count -ne 0) {

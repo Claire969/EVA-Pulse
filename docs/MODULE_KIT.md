@@ -173,6 +173,19 @@ Reading and maintenance are separate contracts in `EvaPulse.Core.Recording`:
   only; no duplicated (consumer, context, sequence); no control characters. A session still recording is never
   exported.
 
+## Long sessions (m5.1)
+
+- `IRecordingArchive.OverviewAsync` (session, true first / last time proven by exact counts, counts, outage rows and
+  gaps up to 50 000 each), `WindowAsync(RecordingWindowRequest)` (one window: raw up to `RawLimit`, otherwise
+  `RecordedReducedPoint`s per bucket; events bounded by `MaxEvents` with their total; exact `RecordedProbeStats`) and
+  `ReadAsync(range, IRecordedSessionVisitor, progress)` (streams measurements, events, outage rows, gaps — in that order —
+  from one snapshot). With a range: measurements and events inside it, outage rows and gaps that meet it, whole.
+- `RecordingWindowBuilder` (Core, pure) is the reduction and statistics; `PortableSessionFile.StreamingWriter`,
+  `RecordingCsvWriter` and `RecordingCsvArchiveWriter` are visitors. Charts take reduced points as pre-derived
+  `ChartPoint`s (`Weight` = attempts a mark stands for, `BreakBefore` = no line across).
+- Schema 3 adds `ix_measurement_sent`. The archive never creates or migrates: a database not yet upgraded is read by a
+  session scan (same results, slower), until the recorder opens it.
+
 ## Anchored overlays (r5.4.4)
 
 `ConfigurationOverlayHost` (App) shows one contextual overlay at a time, anchored to a module view: an owned, opaque,

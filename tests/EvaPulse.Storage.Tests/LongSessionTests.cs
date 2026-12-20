@@ -28,15 +28,15 @@ public sealed class LongSessionTests : IDisposable
         }
     }
 
-    private SyntheticSession Generate(TimeSpan duration, (int Version, string Sql)[]? migrations = null, bool finalize = true)
+    private SyntheticRecording Generate(TimeSpan duration, (int Version, string Sql)[]? migrations = null, bool finalize = true)
     {
         Directory.CreateDirectory(_folder);
         using var sink = migrations is null ? new SqliteRecordingSink(DbPath) : new SqliteRecordingSink(DbPath, migrations);
         sink.Open();
-        return SyntheticSession.Write(sink, duration, finalize);
+        return SyntheticRecording.Write(sink, duration, finalize);
     }
 
-    private static void AssertExact(SyntheticSession data, IReadOnlyList<RecordedProbeStats> stats)
+    private static void AssertExact(SyntheticRecording data, IReadOnlyList<RecordedProbeStats> stats)
     {
         Assert.Equal(["Gateway", "Upstream", "Internet"], stats.Select(s => s.Probe));
         foreach (var s in stats)
@@ -173,10 +173,10 @@ public sealed class LongSessionTests : IDisposable
         Directory.CreateDirectory(_folder);
         using var sink = new SqliteRecordingSink(DbPath);
         sink.Open();
-        SyntheticSession.Write(sink, TimeSpan.FromMinutes(5), name: "old, completed");
-        var kept = SyntheticSession.Write(sink, TimeSpan.FromMinutes(5), name: "protected");
+        SyntheticRecording.Write(sink, TimeSpan.FromMinutes(5), name: "old, completed");
+        var kept = SyntheticRecording.Write(sink, TimeSpan.FromMinutes(5), name: "protected");
         Assert.True(sink.SetProtected(kept.Session.Id, true).Succeeded);
-        var active = SyntheticSession.Write(sink, TimeSpan.FromMinutes(30), finalize: false, name: "active long recording");
+        var active = SyntheticRecording.Write(sink, TimeSpan.FromMinutes(30), finalize: false, name: "active long recording");
         sink.ApplyRetention(new RecordingRetention { MaxBytes = 1 }, [active.Session.Id]);
         var names = sink.ListSessions().Select(s => s.Name).ToArray();
         Assert.Contains("active long recording", names);

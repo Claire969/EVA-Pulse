@@ -1,6 +1,6 @@
 using EvaPulse.Core.Recording;
 
-namespace EvaPulse.Storage.Tests;
+namespace EvaPulse.Storage;
 
 /// <summary>
 /// 6.5-m5.1 — a deterministic synthetic Pulsator session of any length, written through the real SQLite sink (batches,
@@ -8,8 +8,10 @@ namespace EvaPulse.Storage.Tests;
 /// what a long event shows: genuine loss (1 gateway attempt in 997, a 20-attempt Internet burst near the end), local
 /// errors, a 10 min pause (no samples), a context change at 60 %, a writer gap at 75 %, a late 45 s link outage and a late
 /// 1500 ms spike. Expected figures are computed while generating. Documentation addresses only; no customer data.
+/// Used by the tests, the benchmark and the Windows validation (<c>EvaPulse.exe --recordings &lt;test folder&gt;
+/// --synthetic-session &lt;hours&gt;</c>, which refuses the normal recordings folder): never by a normal recording.
 /// </summary>
-internal sealed class SyntheticSession
+public sealed class SyntheticRecording
 {
     public static readonly DateTimeOffset T0 = new(2026, 12, 1, 7, 0, 0, TimeSpan.Zero);
 
@@ -37,8 +39,9 @@ internal sealed class SyntheticSession
     /// <summary>Items per second written by the sink while generating (batches of 5 000, one transaction each).</summary>
     public double ItemsPerSecond { get; init; }
 
-    public static SyntheticSession Write(SqliteRecordingSink sink, TimeSpan duration, bool finalize = true, string name = "Synthetic event")
+    public static SyntheticRecording Write(SqliteRecordingSink sink, TimeSpan duration, bool finalize = true, string name = "Synthetic event")
     {
+        ArgumentNullException.ThrowIfNull(sink);
         var session = new RecordingSessionInfo
         {
             Id = Guid.NewGuid(), Name = name, ModuleKind = "pulsator", ModuleInstanceId = Guid.NewGuid(), StartUtc = T0, InterfaceName = "Ethernet",
@@ -150,7 +153,7 @@ internal sealed class SyntheticSession
 
         Flush(force: true);
         watch.Stop();
-        return new SyntheticSession
+        return new SyntheticRecording
         {
             Session = session, First = first, Last = finalize ? end : last, Measurements = total, Expected = expected, SpikeUtc = spike, Outage = outage, Pause = pause,
             Events = 7, ItemsPerSecond = items / Math.Max(0.001, watch.Elapsed.TotalSeconds),

@@ -5,6 +5,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased] — 0.1.0 "Network Pulse"
 
+### Changed — Phase 6.5-m5.1: Session Manager · event endurance & presentation
+- **Long sessions are read by time window, never loaded whole** (the m5 limit — first 600 000 measurements, then
+  truncated — is gone). Opening a session reads its true first and last times, counts, outage rows and gaps; the
+  visible window is then read from SQLite through a new time index (schema 3, forward-only, backup before the upgrade)
+  in one read snapshot, off the UI thread, cancelled when you pan or zoom again. Up to 60 000 measurements a window is
+  drawn raw (every attempt); a wider window is drawn as 1 600 time buckets that keep, per probe, the real lowest and
+  highest latency, jitter and 10 s loss at their real times, every measured failure (counted), local errors, context
+  changes and holes as breaks — never a line across an outage, pause, writer gap or context change. Zoom in to reach
+  single attempts; **Last hour** jumps to the end.
+- **Figures are exact** for the visible window or the whole session: computed over every stored measurement of the
+  scope, never from the drawn points (p95 nearest rank; reported "n/a" rather than estimated beyond 4 million answers
+  per probe in one scope).
+- **CSV…** now writes **one** file: the measurements (visible window or whole session). **Complete CSV archive…** writes
+  one ZIP with four CSV files (measurements, events, outages, gaps — header-only when empty). Both, and **Export
+  .evapulse…**, stream from one snapshot of the database (bounded memory, progress, Cancel; nothing is written when
+  cancelled or refused). A session too large for a session file (128 MB, about 16 h at the default rate) is refused
+  before anything is written, with the reason and the CSV archive as the complete alternative.
+- **Readability:** session and incident rows follow the theme (they were near-black on dark themes), figures are an
+  aligned table (no truncated "Loss"), sort names are readable, the reason why an action is disabled is shown, an empty
+  incident list says so.
+- **Time axis of recordings:** real local clock times (with the date across midnight and multi-day events) instead of
+  the live chart's "−5 min … now" labels; the live Pulsator axis is unchanged.
+- **PNG:** composed off-screen at a fixed layout size (title, time range, what is shown, legend, the chart with its full
+  axes, footer) and rendered at the screen's scale — no clipped labels at 100 / 150 / 200 %.
+- **Validation without waiting 72 h:** `EvaPulse.exe --recordings "<test folder>"` uses a separate recordings database;
+  adding `--synthetic-session <hours>` (1–168) writes one protected synthetic session there and exits (refused for the
+  normal recordings folder).
+- **Known — retention and long recordings (reported, unchanged):** the 512 MB budget is applied when a recording starts
+  or stops. A finished recording larger than the budget by itself (about 44 h at the default rate) is then removed at
+  its own stop, and any recording that brings the file over the budget removes older unprotected sessions. See
+  `docs/ARCHITECTURE.md` (m5.1) for the measurements and the proposed change, awaiting a decision.
+
 ### Added — Phase 6.5-m5: Pulsator Session Manager and historical review
 - **Recorded sessions…** (Pulsator menu and main menu) opens the Session Manager. Opening it sends nothing, starts no
   monitoring or recording and never creates the recordings database ("No recordings yet" until the first ● Rec).

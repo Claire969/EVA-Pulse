@@ -71,13 +71,13 @@ public sealed class LongSessionBenchmark(ITestOutputHelper output) : IDisposable
         Line("| Step | Time | Managed allocations | Detail |");
         Line("|---|---|---|---|");
 
-        SyntheticSession data;
+        SyntheticRecording data;
         long walBeforeClose;
         var gen = Stopwatch.StartNew();
         using (var sink = new SqliteRecordingSink(db))
         {
             sink.Open();
-            data = SyntheticSession.Write(sink, duration);
+            data = SyntheticRecording.Write(sink, duration);
             walBeforeClose = Size(db + "-wal");
             // the session is protected while it is measured (the retention audit, unprotected, runs last)
             Assert.True(sink.SetProtected(data.Session.Id, true).Succeeded);

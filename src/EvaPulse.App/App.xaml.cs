@@ -54,6 +54,23 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandledException;
 
+        // 6.5-m5.1 (Windows validation only): "--recordings <folder>" uses a separate recordings database (the normal one is
+        // not touched); "--synthetic-session <hours>" with it writes one long synthetic session there and exits.
+        var defaultRecordings = EvaPulse.Storage.SqliteRecordingSink.DefaultPath(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
+        if (!ValidationOptions.TryParse(e.Args, out var validation, out var usage))
+        {
+            MessageBox.Show(usage, "EVA Pulse", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown(1);
+            return;
+        }
+
+        if (validation.SyntheticHours is { } hours)
+        {
+            Shutdown(ValidationOptions.GenerateSynthetic(validation.RecordingsFolder!, hours, defaultRecordings));
+            return;
+        }
+
         _singleInstance = new Mutex(initiallyOwned: true, @"Local\Clearcomputing.EvaPulse", out var created);
         if (!created)
         {
@@ -86,8 +103,9 @@ public partial class App : Application
         _notifier = new EvaPulse.Platform.Windows.Ipv4.WindowsNetworkChangeNotifier();
         _instanceIcmp = new IcmpProbe(EvaPulse.Core.Models.ProbeKind.Internet); // IP instances' Play / Stop and the pre-write check
 
-        var recordingPath = EvaPulse.Storage.SqliteRecordingSink.DefaultPath(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
+        var recordingPath = validation.RecordingsFolder is { } folder
+            ? System.IO.Path.Combine(folder, EvaPulse.Storage.SqliteRecordingSink.FileName)
+            : defaultRecordings;
         _recordings = new EvaPulse.Core.Recording.RecordingWriter(() => new EvaPulse.Storage.SqliteRecordingSink(recordingPath), location: recordingPath);
 
         var services = new AppServices
