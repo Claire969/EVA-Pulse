@@ -79,10 +79,12 @@ public sealed class LongSessionBenchmark(ITestOutputHelper output) : IDisposable
             sink.Open();
             data = SyntheticSession.Write(sink, duration);
             walBeforeClose = Size(db + "-wal");
+            // the session is protected while it is measured (the retention audit, unprotected, runs last)
+            Assert.True(sink.SetProtected(data.Session.Id, true).Succeeded);
             var retention = Stopwatch.StartNew();
             sink.ApplyRetention(new RecordingRetention(), []);
-            Line(Row("Retention check at End (default 512 MB / 90 d / 500)", retention.Elapsed, 0,
-                $"database {(Size(db) > 512L * 1024 * 1024 ? "over" : "within")} budget; {sink.ListSessions().Count} session(s) kept"));
+            Line(Row("Retention check (default 512 MB / 90 d / 500), session protected", retention.Elapsed, 0,
+                $"database {Mb(Size(db))}, {(Size(db) > 512L * 1024 * 1024 ? "over" : "within")} budget; {sink.ListSessions().Count} session(s) kept"));
         }
 
         gen.Stop();
@@ -195,6 +197,25 @@ public sealed class LongSessionBenchmark(ITestOutputHelper output) : IDisposable
         {
             Assert.StartsWith("refused", outcome, StringComparison.Ordinal); // never a cut or partial file
             Assert.False(File.Exists(filePath)); // nothing written
+        }
+
+        // Retention audit (reported, not changed in m5.1): what happens at the End of this recording with the defaults when
+        // it is not protected — the writer removes the finished session from the active set, then applies retention.
+        SqliteConnection.ClearAllPools();
+        using (var sink = new SqliteRecordingSink(db))
+        {
+            sink.Open();
+            Assert.True(sink.SetProtected(id, false).Succeeded);
+            var before = Size(db);
+            var audit = Stopwatch.StartNew();
+            sink.ApplyRetention(new RecordingRetention(), []);
+            var kept = sink.ListSessions().Any(x => x.Id == id);
+            Line(Row("AUDIT — default retention right after End, session not protected", audit.Elapsed, 0,
+                kept ? "the finished session is kept" : "the finished session is REMOVED (it alone exceeds 512 MB)"));
+            if (before <= 400L * 1024 * 1024)
+            {
+                Assert.True(kept); // within the budget the finished session stays
+            }
         }
 
         Line(string.Create(CultureInfo.InvariantCulture, $"Process peak working set: {Mb(Process.GetCurrentProcess().PeakWorkingSet64)} (whole test process)."));
