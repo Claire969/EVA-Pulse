@@ -93,7 +93,8 @@ public sealed class LongSessionTests : IDisposable
         Assert.Equal(1500, window.Stats.Single(s => s.Probe == "Gateway").MaxMs);
         Assert.Contains(window.Raw!, m => m.Consumer.StartsWith("pulsator:", StringComparison.Ordinal) && m.Sequence > 0); // full rows when raw
 
-        var during = (await archive.WindowAsync(data.Session.Id, new RecordingWindowRequest(new RecordingRange(data.Outage.From, data.Outage.To), 800, 5_000)))!;
+        // [start, end) of the outage (a range is closed: the first attempts after it, at its end time, would be included)
+        var during = (await archive.WindowAsync(data.Session.Id, new RecordingWindowRequest(new RecordingRange(data.Outage.From, data.Outage.To.AddTicks(-1)), 800, 5_000)))!;
         Assert.Equal(0, during.Measurements); // the outage holds no attempt: 0 sent, never "45 s of loss"
         Assert.All(during.Stats, s => Assert.Equal(0, s.Failed));
 

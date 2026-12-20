@@ -202,21 +202,21 @@ public sealed class RecordingWindowBuilderTests
     [Fact]
     public void The_single_csv_holds_measurements_only_and_the_archive_holds_four_files()
     {
-        var rows = Long(out _, out _).Take(300).ToList();
+        var rows = Long(out _, out _).Take(1200).ToList(); // includes a measured failure (attempt 1000)
         var text = new StringWriter();
         var single = new RecordingCsvWriter(text);
         Feed(single, Info(), rows);
         var lines = text.ToString().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(RecordingCsv.MeasurementsHeader, lines[0]);
-        Assert.Equal(300, lines.Length - 1); // no event / outage rows disguised as samples
-        Assert.Equal(300, single.Rows);
+        Assert.Equal(1200, lines.Length - 1); // no event / outage rows disguised as samples
+        Assert.Equal(1200, single.Rows);
         Assert.Contains(lines, l => l.Contains(",Timeout,,", StringComparison.Ordinal)); // unanswered: empty rtt, never 0
 
         using var zipped = new MemoryStream();
         using (var archive = new RecordingCsvArchiveWriter(zipped))
         {
             Feed(archive, Info(), rows, events: 0, outages: 2, gaps: 0);
-            Assert.Equal([300L, 0L, 2L, 0L], archive.Rows);
+            Assert.Equal([1200L, 0L, 2L, 0L], archive.Rows);
         }
 
         zipped.Position = 0;
@@ -228,7 +228,7 @@ public sealed class RecordingWindowBuilderTests
             return reader.ReadToEnd();
         }
 
-        Assert.Equal(301, Entry("measurements.csv").Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(1201, Entry("measurements.csv").Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Equal(RecordingCsv.EventsHeader + "\r\n", Entry("events.csv")); // header-only when empty
         Assert.Equal(3, Entry("outages.csv").Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Equal(RecordingCsv.GapsHeader + "\r\n", Entry("gaps.csv"));
